@@ -28,21 +28,24 @@ def test_a_tap_clicks_without_moving_the_pointer():
     assert play.controller.last_action == "click"
 
 
-def test_a_double_tap_is_one_double_click():
+def test_every_tap_clicks_at_once_so_windows_sees_double_clicks():
     play = ready()
-    for _ in range(2):
+    for _ in range(3):
         play.hold(TAP, pinch=0.1)
         play.hold(GAP)
-    play.hold(0.5)
-    assert play.mouse.events == ["double-click"]
+        assert play.mouse.events.count("click") == len(play.mouse.events)
+    assert play.mouse.events == ["click"] * 3
+    assert play.mouse.position() == (960, 540)
     assert play.controller.last_action == "double-click"
-
-
-def test_tap_and_hold_drags():
-    play = ready()
+    play.hold(1)
     play.hold(TAP, pinch=0.1)
     play.hold(GAP)
-    play.hold(0.8, pinch=0.1, x=0.5, to=0.6)
+    assert play.controller.last_action == "click"
+
+
+def test_a_middle_finger_pinch_drags():
+    play = ready()
+    play.hold(0.8, middle=0.1, x=0.5, to=0.6)
     assert play.controller.state is State.DRAG
     assert play.controller.last_action == "drag"
     play.hold(0.5, x=0.6)
@@ -50,6 +53,37 @@ def test_tap_and_hold_drags():
     assert play.mouse.events[0] == "left down"
     assert play.mouse.events[-1] == "left up"
     assert play.mouse.position()[0] > 1000
+
+
+def test_a_wrist_that_leaves_the_picture_during_a_move_does_not_jolt_the_pointer():
+    play = ready()
+    play.hold(0.6)
+    seen = []
+    for i in range(40):  # straight down, until the wrist is out of view
+        play.send(hand(0.1, (0.5, 0.5 + 0.01 * i)))
+        seen.append(play.mouse.position())
+    steps = [abs(b[0] - a[0]) for a, b in zip(seen, seen[1:])]
+    assert max(steps) <= 2
+
+
+def test_a_wobble_does_not_stall_a_moving_pointer():
+    play = ready()
+    play.hold(0.5, pinch=0.1, x=0.4, to=0.5)
+    seen = []
+    for i, pinch in enumerate((0.1, 0.1, 0.4, 0.4, 0.1, 0.1), 1):
+        play.send(hand(pinch, (0.5 + 0.007 * i, 0.5)))
+        seen.append(play.mouse.position()[0])
+    assert play.controller.state is State.MOVE
+    assert all(b > a for a, b in zip(seen, seen[1:]))
+
+
+def test_a_resting_pointer_waits_while_the_fingers_open():
+    play = ready()
+    play.hold(0.5, pinch=0.1, x=0.4, to=0.5)
+    rest = play.hold(0.5, pinch=0.1)
+    for i in range(1, 3):
+        play.send(hand(0.4, (0.5 + 0.01 * i, 0.5)))
+        assert play.mouse.position() == rest
 
 
 def test_a_middle_finger_tap_right_clicks():
@@ -88,9 +122,7 @@ def test_the_other_hand_can_take_over_right_after_a_tap():
 
 def in_a_drag():
     play = ready()
-    play.hold(TAP, pinch=0.1)
-    play.hold(GAP)
-    play.hold(0.5, pinch=0.1, x=0.5, to=0.55)
+    play.hold(0.5, middle=0.1, x=0.5, to=0.55)
     assert play.mouse.left_is_down
     return play
 
@@ -99,14 +131,14 @@ def test_stopping_in_a_drag_releases_the_button():
     play = in_a_drag()
     play.controller.stop()
     assert not play.mouse.left_is_down
-    play.hold(0.3, pinch=0.1)
+    play.hold(0.3, middle=0.1)
     assert not play.mouse.left_is_down
 
 
 def test_an_error_in_a_drag_releases_the_button():
     play = in_a_drag()
     play.mouse.move_to = lambda *_: 1 / 0
-    play.hold(0.3, pinch=0.1, x=0.5, to=0.7)
+    play.hold(0.3, middle=0.1, x=0.5, to=0.7)
     assert not play.mouse.left_is_down
     assert "Control stopped" in play.controller.notice
 
@@ -116,9 +148,9 @@ def test_a_frozen_camera_in_a_drag_releases_the_button():
     time.sleep(0.9)
     assert not play.mouse.left_is_down
     # When pictures come back, the old pinch must not carry on by itself.
-    play.hold(0.5, pinch=0.1)
+    play.hold(0.5, middle=0.1)
     assert not play.mouse.left_is_down
-    play.hold(0.4)
+    play.hold(0.6)
     play.hold(TAP, pinch=0.1)
     play.hold(0.5)
     assert play.controller.last_action == "click"
@@ -128,7 +160,7 @@ def test_a_frozen_camera_in_a_drag_releases_the_button():
 def test_a_steady_drag_is_not_cut_off_by_the_watchdog():
     play = in_a_drag()
     for _ in range(40):
-        play.send(hand(0.1, (0.55, 0.5)))
+        play.send(hand(at=(0.55, 0.5), middle=0.1))
         time.sleep(0.02)
     assert play.mouse.left_is_down
     play.controller.stop()

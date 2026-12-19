@@ -34,6 +34,7 @@ class FakePipeline:
 @pytest.fixture(autouse=True)
 def fakes(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "settings_path", lambda: tmp_path / "settings.toml")
+    monkeypatch.setattr("wisp.input_win._set_double_click_ms", lambda ms: None)
     monkeypatch.setattr("wisp.recorder.settings_path", lambda: tmp_path / "settings.toml")
     FakePipeline.made, FakePipeline.error = [], None
     monkeypatch.setattr(cli, "list_cameras", lambda: CAMERAS)

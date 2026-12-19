@@ -5,13 +5,14 @@ import atexit
 import statistics
 import sys
 import time
+from contextlib import nullcontext
 from dataclasses import replace
 
 from wisp import debug
 from wisp.camera import Camera, CameraError, choose_camera, list_cameras
 from wisp.config import load, save, settings_path
 from wisp.control import Controller, DryMouse
-from wisp.input_win import Mouse, screens, use_real_pixels
+from wisp.input_win import DoubleClickTime, Mouse, screens, use_real_pixels
 from wisp.pipeline import Pipeline
 from wisp.recorder import Recorder, recording_path
 from wisp.stats import CpuMeter
@@ -61,12 +62,13 @@ def run_debug(camera, args, record_to):
         controller.handle(result)
 
     pipeline = Pipeline(camera, on_result=on_result)
-    try:
-        pipeline.start()
-        debug.show(pipeline, controller)
-    finally:
-        pipeline.stop()
-        controller.stop()
+    with DoubleClickTime(start.double_click_ms) if args.control else nullcontext():
+        try:
+            pipeline.start()
+            debug.show(pipeline, controller)
+        finally:
+            pipeline.stop()
+            controller.stop()
     if recorder:
         recorder.save(record_to)
         print(f"Recorded hand positions to {record_to}")

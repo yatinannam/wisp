@@ -8,13 +8,13 @@ Control the Windows mouse with one hand in front of your laptop webcam. Pinch to
 
 | Hand | Mouse |
 |---|---|
-| Pinch thumb and index, then move | Move the cursor |
-| Quick pinch | Left click |
-| Two quick pinches | Double-click |
-| Quick pinch, then pinch and hold | Drag |
-| Quick thumb and middle pinch | Right click |
-| Two fingers up, move up or down | Scroll |
-| Open palm for 1 second | Pause or resume |
+| Pinch thumb and index, then move | Move the pointer |
+| Tap thumb and index | Click |
+| Tap twice | Double-click |
+| Tap thumb and middle finger | Right-click |
+| Pinch thumb and middle finger, then move | Drag |
+| Two fingers up, move up or down | Scroll (not built yet) |
+| Open palm for 1 second | Pause or resume (not built yet) |
 
 ## Try it
 

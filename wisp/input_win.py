@@ -1,6 +1,8 @@
 """The only module that moves the Windows mouse."""
 
+import atexit
 import ctypes
+import winreg
 from collections import namedtuple
 from ctypes import wintypes
 
@@ -60,6 +62,46 @@ def screens():
     return found
 
 
+def configured_double_click_ms():
+    """The limit the person chose in Windows, whatever it is set to right now."""
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\Mouse") as key:
+            return int(winreg.QueryValueEx(key, "DoubleClickSpeed")[0])
+    except (OSError, ValueError):
+        return 500
+
+
+def _set_double_click_ms(ms):
+    _user32.SetDoubleClickTime(int(ms))
+
+
+class DoubleClickTime:
+    """Gives double taps more time while Wisp has control, then restores the person's own limit.
+
+    Windows applies this to every program, but forgets it at sign-out, so even a
+    crash cannot change it for good.
+    """
+
+    def __init__(self, ms):
+        self._ms = ms
+        self._changed = False
+
+    def __enter__(self):
+        if self._ms > configured_double_click_ms():
+            self._changed = True
+            atexit.register(self.restore)
+            _set_double_click_ms(self._ms)
+        return self
+
+    def __exit__(self, *_):
+        self.restore()
+
+    def restore(self):
+        if self._changed:
+            self._changed = False
+            _set_double_click_ms(configured_double_click_ms())
+
+
 def buttons_are_swapped():
     return bool(_user32.GetSystemMetrics(SWAPPED_BUTTONS))
 
@@ -104,10 +146,6 @@ class Mouse:
     def click(self):
         self.left_down()
         self.left_up()
-
-    def double_click(self):
-        self.click()
-        self.click()
 
     def right_click(self):
         flags = button_flags(buttons_are_swapped())

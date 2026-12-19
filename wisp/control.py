@@ -45,9 +45,6 @@ class DryMouse:
     def click(self):
         self.events.append("click")
 
-    def double_click(self):
-        self.events.append("double-click")
-
     def right_click(self):
         self.events.append("right-click")
 
@@ -81,6 +78,8 @@ class Controller:
         self._followers = []
         self._active = None  # the follower that has control
         self._moving = False
+        self._use_centre = True
+        self._clicked_at = -10.0
         self._error = None
         self._stopped = False
         self._ignored_side = None
@@ -153,8 +152,11 @@ class Controller:
         state = active.machine.state
         if state in FOLLOWING:
             features = active.features
-            anchor = features.palm if self.settings.anchor == "palm" else features.knuckle
-            if self._moving and active.machine.is_opening:
+            if not self._moving:
+                # Choose once per move, because switching halfway would make the pointer jump.
+                self._use_centre = features.wrist_in_view
+            anchor = self._anchor(features)
+            if self._moving and active.machine.is_opening and self._mover.has_settled(now):
                 self._mover.wait(now, anchor, features.scale)
             elif self._moving:
                 self._go(self._mover.move(now, anchor, features.scale))
@@ -168,9 +170,14 @@ class Controller:
             self._moving = False
             if state is State.HOVER:
                 self._go(self._mover.end(now, active.machine.opened_at))
-        self._run_actions(active.machine.take_actions())
+        self._run_actions(active.machine.take_actions(), now)
 
-    def _run_actions(self, actions):
+    def _anchor(self, features):
+        if self.settings.anchor == "knuckle":
+            return features.knuckle
+        return features.centre if self._use_centre else features.palm
+
+    def _run_actions(self, actions, now=0.0):
         if not actions:
             return
         self._glider.finish()  # buttons act where the pointer ends up, not on the way there
@@ -182,12 +189,14 @@ class Controller:
                 self._mouse.left_up()
             elif action is Action.CLICK:
                 self._mouse.click()
-            elif action is Action.DOUBLE_CLICK:
-                self._mouse.double_click()
             else:
                 self._mouse.right_click()
             if action not in (Action.LEFT_DOWN, Action.LEFT_UP):
                 self.last_action = action.value
+            if action is Action.CLICK:
+                if now - self._clicked_at < self.settings.double_click_ms / 1000:
+                    self.last_action = "double-click"
+                self._clicked_at = now
 
     def _drop_everything(self):
         self._glider.cancel()
@@ -226,15 +235,11 @@ class Controller:
                 self._followers[-1].update(now, features, side)
 
     def _choose_active(self, now):
-        if self._active and self._active.machine.state not in (*PINCHING, State.TAP_PENDING, State.LOST):
+        if self._active and self._active.machine.state not in (*PINCHING, State.LOST):
             self._active = None
         for follower in self._followers:
             if follower.machine.state not in PINCHING or follower is self._active:
                 continue
-            if self._active and self._active.machine.state is State.TAP_PENDING:
-                self._active.machine.let_go(now)  # finish that click first
-                self._run_actions(self._active.machine.take_actions())
-                self._active = None
             if self._active:
                 follower.machine.let_go(now)
             else:

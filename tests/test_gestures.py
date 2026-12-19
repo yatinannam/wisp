@@ -80,8 +80,12 @@ def test_small_changes_in_the_finger_gap_do_not_flicker(script):
     for pinch in (0.30, 0.26, 0.34, 0.27) * 5:
         assert script.hold(0.04, pinch=pinch) is State.HOVER
     script.hold(0.5, pinch=CLOSED, to=(0.6, 0.5))
+    script.seen.clear()
     for pinch in (0.30, 0.26, 0.34, 0.27) * 5:
-        assert script.hold(0.04, pinch=pinch, at=(0.6, 0.5)) is State.MOVE
+        script.hold(0.04, pinch=pinch, at=(0.6, 0.5))
+    changes = sum(a is not b for a, b in zip(script.seen, script.seen[1:]))
+    assert script.seen[-1] is State.HOVER
+    assert changes == 1
 
 
 def test_a_short_gap_resumes_the_move(script):

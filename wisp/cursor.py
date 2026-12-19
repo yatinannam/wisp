@@ -80,10 +80,13 @@ class CursorMover:
         if opened_at is not None:
             cut = min(cut, opened_at)
         earlier = self._shown_at(cut)
-        had_settled = np.linalg.norm(earlier - self._shown_at(cut - 0.1)) <= SETTLED * self._unit
-        if had_settled and np.linalg.norm(self._shown - earlier) <= self.settings.rewind_max * self._unit:
+        if self.has_settled(cut) and np.linalg.norm(self._shown - earlier) <= self.settings.rewind_max * self._unit:
             self._shown = earlier
         return self._pixels()
+
+    def has_settled(self, time):
+        """Whether the pointer was resting just before `time`."""
+        return np.linalg.norm(self._shown_at(time) - self._shown_at(time - 0.1)) <= SETTLED * self._unit
 
     def _shown_at(self, time):
         return next((p for t, p in reversed(self._history) if t <= time), self._history[0][1])
