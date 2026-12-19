@@ -56,14 +56,20 @@ def describe(snap):
 
 
 def describe_control(controller):
-    """What the pointer is doing and which keys tune it."""
-    lines = [f"Pointer: {controller.state.value}", f"Keys: {describe_settings(controller.settings)}"]
+    """What Wisp is doing and which keys tune it."""
+    doing = f"Wisp: {controller.state.value}"
+    if controller.last_action:
+        doing += f" (last: {controller.last_action})"
+    lines = [doing, *settings_lines(controller.settings)]
     return lines + ([controller.notice] if controller.notice else [])
 
 
-def describe_settings(s):
+def settings_lines(s):
     glide = "on" if s.glide else "off"
-    return f"speed {s.speed:.2f} (+ -), steadiness {1 / s.min_cutoff:.2f} (] [), glide {glide} (g), follows {s.anchor} (k), reset (r)"
+    return [
+        f"Speed {s.speed:.2f} (+ -), steadiness {1 / s.min_cutoff:.2f} (] [), tap {s.tap_max_ms:.0f} ms (. ,)",
+        f"Glide {glide} (g), follows {s.anchor} (k), reset (r)",
+    ]
 
 
 def show(pipeline, controller):

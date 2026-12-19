@@ -1,6 +1,7 @@
 """Command line: python -m wisp --debug"""
 
 import argparse
+import atexit
 import statistics
 import sys
 import time
@@ -10,8 +11,9 @@ from wisp import debug
 from wisp.camera import Camera, CameraError, choose_camera, list_cameras
 from wisp.config import load, save, settings_path
 from wisp.control import Controller, DryMouse
-from wisp.input_win import Mouse, screens, use_real_pixels
+from wisp.input_win import Mouse, double_click_ms, screens, use_real_pixels
 from wisp.pipeline import Pipeline
+from wisp.recorder import Recorder, recording_path
 from wisp.stats import CpuMeter
 
 
@@ -22,10 +24,11 @@ def main(argv=None):
             for camera in list_cameras():
                 print(camera.name + (" (virtual)" if camera.is_virtual else ""))
             return 0
+        record_to = recording_path(args.record) if args.record is not None else None
         info = choose_camera(list_cameras(), args.camera)
         camera = Camera(info, args.width, args.height)
         if args.debug:
-            run_debug(camera, args)
+            run_debug(camera, args, record_to)
         else:
             pipeline = Pipeline(camera)
             try:
@@ -33,7 +36,7 @@ def main(argv=None):
                 measure(pipeline, info, args.measure, args.settle)
             finally:
                 pipeline.stop()
-    except CameraError as error:
+    except (CameraError, ValueError) as error:
         print(error, file=sys.stderr)
         return 2
     except KeyboardInterrupt:
@@ -41,22 +44,33 @@ def main(argv=None):
     return 0
 
 
-def run_debug(camera, args):
+def run_debug(camera, args, record_to):
     use_real_pixels()
     saved, problems = load(settings_path())
     for problem in problems:
         print(problem, file=sys.stderr)
     start = replace(saved, hand=args.hand or saved.hand)
     mouse = Mouse() if args.control else DryMouse()
-    controller = Controller(start, mouse, screens())
-    pipeline = Pipeline(camera, on_result=controller.handle)
+    atexit.register(mouse.release_all)
+    controller = Controller(start, mouse, screens(), double_click_ms())
+    recorder = Recorder() if record_to else None
+
+    def on_result(result):
+        if recorder:
+            recorder.add(result)
+        controller.handle(result)
+
+    pipeline = Pipeline(camera, on_result=on_result)
     try:
         pipeline.start()
         debug.show(pipeline, controller)
     finally:
         pipeline.stop()
         controller.stop()
-    print("Settings: " + debug.describe_settings(controller.settings))
+    if recorder:
+        recorder.save(record_to)
+        print(f"Recorded hand positions to {record_to}")
+    print(", ".join(debug.settings_lines(controller.settings)))
     if controller.settings != start:
         save(replace(controller.settings, hand=saved.hand), settings_path())
         print(f"Saved to {settings_path()}")
@@ -68,15 +82,16 @@ def parse(argv):
     action.add_argument("--debug", action="store_true", help="show the camera with the tracked hand")
     action.add_argument("--measure", type=float, metavar="SECONDS", help="print speed, delay and CPU use")
     action.add_argument("--list-cameras", action="store_true", help="print camera names")
-    parser.add_argument("--control", action="store_true", help="with --debug: move the real mouse")
+    parser.add_argument("--control", action="store_true", help="with --debug: use the real mouse")
+    parser.add_argument("--record", metavar="NAME", help="with --debug: save hand positions, never pictures")
     parser.add_argument("--hand", choices=("right", "left", "either"), help="use only this hand")
     parser.add_argument("--camera", metavar="NAME", help="part of the camera's name")
     parser.add_argument("--width", type=int, default=640)
     parser.add_argument("--height", type=int, default=480)
     parser.add_argument("--settle", type=float, default=3.0, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
-    if args.control and not args.debug:
-        parser.error("--control only works together with --debug for now")
+    if (args.control or args.record is not None) and not args.debug:
+        parser.error("--control and --record only work together with --debug for now")
     return args
 
 

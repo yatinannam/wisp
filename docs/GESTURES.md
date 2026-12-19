@@ -43,6 +43,7 @@ The cost is that a single click finishes up to 250 ms after the tap. Most button
 | `tap_move_max` | 0.08 | Most movement allowed in a tap |
 | `second_pinch_ms` | 250 | Time allowed between first release and second pinch |
 | `freeze_ms` | 80 | Cursor freeze around pinch open and close |
+| `click_after_ms` | 300 | No clicks this soon after a hand appears |
 | `arm_ms` | 100 | How long a new hand must be seen before it can act |
 | `open_ms` | 60 | How long it must have been open by then |
 | `pause_hold_ms` | 1000 | Open palm hold |
@@ -79,6 +80,9 @@ The cost is that a single click finishes up to 250 ms after the tap. Most button
 6. Either hand can be used. The first to pinch controls the pointer until it lets go. If the other one pinches meanwhile, it must open before it can take over. One hand can be chosen with the `hand` setting.
 7. A fist is not a pinch. A pinch cannot start while the index finger is curled, and the hand must open after a fist.
 8. If the hand moves while it is lost, the pointer does not jump to follow.
+9. A tap with the thumb, index or middle fingertip outside the picture is not a click.
+10. If no results arrive for 500 ms, for example because the camera froze, a held button is released.
+11. If the thumb touches the index and middle fingers together, it is a left pinch. The middle finger must open again before it can right-click, and it cannot right-click while curled.
 
 ## Pointer feel
 
@@ -95,6 +99,8 @@ These are in `wisp/config.py`. The main ones can be tuned live in the debug wind
 | `anchor` | palm | Point the pointer follows |
 
 ## Tests required at M3
+
+All of these are in `tests/test_taps.py`, `tests/test_clicks.py` and `tests/test_gestures.py`.
 
 - Tap, double tap, tap and drag, right tap, each at 30 FPS and at 15 FPS.
 - Pinch held still for 5 seconds, then moved: movement only.

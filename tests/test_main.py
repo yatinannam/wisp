@@ -34,6 +34,7 @@ class FakePipeline:
 @pytest.fixture(autouse=True)
 def fakes(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "settings_path", lambda: tmp_path / "settings.toml")
+    monkeypatch.setattr("wisp.recorder.settings_path", lambda: tmp_path / "settings.toml")
     FakePipeline.made, FakePipeline.error = [], None
     monkeypatch.setattr(cli, "list_cameras", lambda: CAMERAS)
     monkeypatch.setattr(cli, "Pipeline", FakePipeline)
@@ -100,9 +101,9 @@ def made_mouse(monkeypatch):
     mice = []
     real = cli.Controller
 
-    def make(settings, mouse, screens):
+    def make(settings, mouse, *rest):
         mice.append(mouse)
-        return real(settings, mouse, screens)
+        return real(settings, mouse, *rest)
 
     monkeypatch.setattr(cli, "Controller", make)
     return mice
@@ -129,8 +130,8 @@ def test_tuned_settings_are_printed_at_the_end(window, capsys):
     window[1].extend("++g")
     assert cli.main(["--debug"]) == 0
     out = capsys.readouterr().out
-    assert "speed 1.21" in out
-    assert "glide off" in out
+    assert "Speed 1.21" in out
+    assert "Glide off" in out
 
 
 def test_tuned_settings_are_used_next_time(window, capsys):
@@ -138,8 +139,19 @@ def test_tuned_settings_are_used_next_time(window, capsys):
     cli.main(["--debug", "--hand", "left"])
     capsys.readouterr()
     cli.main(["--debug"])
-    assert "speed 1.21" in capsys.readouterr().out
+    assert "Speed 1.21" in capsys.readouterr().out
     assert "left" not in cli.settings_path().read_text("utf-8")
+
+
+def test_recording_is_saved_where_it_says(window, capsys, tmp_path):
+    assert cli.main(["--debug", "--record", "taps"]) == 0
+    assert (tmp_path / "recordings" / "taps.json").exists()
+    assert "taps.json" in capsys.readouterr().out
+
+
+def test_a_bad_recording_name_is_refused_before_the_camera_opens(window, capsys):
+    assert cli.main(["--debug", "--record", "../x"]) == 2
+    assert FakePipeline.made == []
 
 
 def test_nothing_is_saved_without_a_change(window):

@@ -1,6 +1,7 @@
 """Connects tracking results to the mouse."""
 
 import threading
+import time
 import traceback
 from dataclasses import replace
 
@@ -9,26 +10,44 @@ import numpy as np
 from wisp.config import Settings
 from wisp.cursor import CursorMover
 from wisp.features import measure
-from wisp.gestures import GestureMachine, State
+from wisp.gestures import FOLLOWING, PINCHING, Action, GestureMachine, State
 
 GLIDE_STEPS = 3
 SAME_HAND_WITHIN = 1.5  # hand sizes a hand can move between two results
 DUPLICATE_WITHIN = 0.5  # closer than this, two hands are one hand found twice
-PINCHING = (State.PRESSED, State.MOVE)
-READINESS = (State.NO_HAND, State.ARMING, State.LOST, State.HOVER, State.PRESSED, State.MOVE)
+READINESS = (State.NO_HAND, State.ARMING, State.LOST, State.HOVER)
+STALLED_AFTER_S = 0.5  # no results for this long means tracking has stopped
 
 
 class DryMouse:
-    """Remembers where the pointer would be, without moving it."""
+    """Remembers what would have happened, without touching the real mouse."""
 
     def __init__(self, at=(0, 0)):
         self._at = at
+        self.left_is_down = False
+        self.events = []
 
     def position(self):
         return self._at
 
     def move_to(self, x, y):
         self._at = (x, y)
+        self.events.append("move")
+
+    def left_down(self):
+        self.left_is_down = True
+        self.events.append("left down")
+
+    def left_up(self):
+        self.left_is_down = False
+        self.events.append("left up")
+
+    def right_click(self):
+        self.events.append("right click")
+
+    def release_all(self):
+        if self.left_is_down:
+            self.left_up()
 
 
 class _Follower:
@@ -44,28 +63,36 @@ class _Follower:
 
 
 class Controller:
-    """Takes one tracking result at a time and moves the mouse to match.
+    """Takes one tracking result at a time and works the mouse to match.
 
-    Either hand can be used. The first to pinch controls the pointer until it lets go.
+    Either hand can be used. The first to pinch has control until it lets go.
     """
 
-    def __init__(self, settings, mouse, screens):
-        self._followers = []
-        self._active = None  # the follower that is pinching
-        self._mover = CursorMover(settings, screens)
+    def __init__(self, settings, mouse, screens, double_click_ms=500):
         self._mouse = mouse
+        self._mover = CursorMover(settings, screens)
         self._glider = Glider(mouse, settings.glide_ms)
+        self._double_click_ms = double_click_ms
+        self._followers = []
+        self._active = None  # the follower that has control
         self._moving = False
         self._error = None
+        self._stopped = False
         self._ignored_side = None
+        self._lock = threading.RLock()
+        self._last_result_at = time.monotonic()
+        self._watchdog = None
+        self._watchdog_stop = threading.Event()
+        self.last_action = None
         self.settings = settings
 
     @property
     def state(self):
-        if self._active:
-            return self._active.machine.state
-        states = [f.machine.state for f in self._followers]
-        return max(states, key=READINESS.index, default=State.NO_HAND)
+        with self._lock:
+            if self._active:
+                return self._active.machine.state
+            states = [f.machine.state for f in self._followers]
+            return max(states, key=READINESS.index, default=State.NO_HAND)
 
     @property
     def notice(self):
@@ -76,23 +103,39 @@ class Controller:
             return f"Ignoring the {self._ignored_side} hand"
         return None
 
+    @property
+    def second_pinch_ms(self):
+        """Time for a second pinch, shortened if Windows expects quicker double-clicks."""
+        s = self.settings
+        return max(min(s.second_pinch_ms, self._double_click_ms - s.tap_max_ms - 40), 80)
+
     def apply(self, settings):
-        self.settings = self._mover.settings = settings
-        for follower in self._followers:
-            follower.machine.settings = settings
+        with self._lock:
+            self.settings = self._mover.settings = settings
+            for follower in self._followers:
+                follower.machine.settings = self._machine_settings()
 
     def handle(self, result):
         """Runs on the tracking thread, so a failure here must never stop tracking."""
-        if self._error:
-            return
-        try:
-            self._handle(result)
-        except Exception as error:
-            traceback.print_exc()
-            self._error = str(error) or type(error).__name__
+        with self._lock:
+            self._last_result_at = time.monotonic()
+            if self._error or self._stopped:
+                return
+            try:
+                self._handle(result)
+            except Exception as error:
+                traceback.print_exc()
+                self._error = str(error) or type(error).__name__
+                self._drop_everything()
 
     def stop(self):
+        with self._lock:
+            self._stopped = True
+            self._drop_everything()
         self._glider.stop()
+        self._watchdog_stop.set()
+        if self._watchdog is not None:
+            self._watchdog.join(timeout=1)
 
     def _handle(self, result):
         now = result.captured_at
@@ -101,12 +144,16 @@ class Controller:
         self._follow(now, seen)
         wanted = any(f.machine.state is not State.NO_HAND for f in self._followers)
         self._ignored_side = seen[0][1].lower() if seen and not wanted else None
-        self._followers = [f for f in self._followers if f.machine.state is not State.NO_HAND]
 
+        if self._active:
+            self._carry_out(now, self._active)
+        self._followers = [f for f in self._followers if f.machine.state is not State.NO_HAND]
         self._choose_active(now)
-        state = self._active.machine.state if self._active else State.HOVER
-        if state is State.MOVE:
-            features = self._active.features
+
+    def _carry_out(self, now, active):
+        state = active.machine.state
+        if state in FOLLOWING:
+            features = active.features
             anchor = features.palm if self.settings.anchor == "palm" else features.knuckle
             if self._moving:
                 self._go(self._mover.move(now, anchor, features.scale))
@@ -114,10 +161,51 @@ class Controller:
                 self._glider.finish()
                 self._mover.begin(now, anchor, self._mouse.position())
                 self._moving = True
+            if state is State.DRAG:
+                self.last_action = "drag"
         elif self._moving:
             self._moving = False
             if state is State.HOVER:
                 self._go(self._mover.end(now))
+        self._run_actions(active.machine.take_actions())
+
+    def _run_actions(self, actions):
+        if not actions:
+            return
+        self._glider.finish()  # buttons act where the pointer ends up, not on the way there
+        for action in actions:
+            if action is Action.LEFT_DOWN:
+                self._start_watchdog()
+                self._mouse.left_down()
+            elif action is Action.LEFT_UP:
+                self._mouse.left_up()
+            else:
+                self._mouse.right_click()
+        if Action.RIGHT_CLICK in actions:
+            self.last_action = "right-click"
+        elif Action.LEFT_DOWN in actions:
+            self.last_action = "double-click" if Action.LEFT_UP in actions else "click"
+
+    def _drop_everything(self):
+        self._glider.cancel()
+        self._mouse.release_all()
+        self._followers, self._active, self._moving = [], None, False
+
+    def _start_watchdog(self):
+        if self._watchdog is None:
+            self._watchdog = threading.Thread(target=self._watch, name="wisp-watchdog", daemon=True)
+            self._watchdog.start()
+
+    def _watch(self):
+        """Release the button if results stop coming, for example when the camera freezes."""
+        while not self._watchdog_stop.wait(0.1):
+            with self._lock:
+                stalled = time.monotonic() - self._last_result_at > STALLED_AFTER_S
+                if stalled and self._mouse.left_is_down:
+                    self._drop_everything()
+
+    def _machine_settings(self):
+        return replace(self.settings, second_pinch_ms=self.second_pinch_ms)
 
     def _follow(self, now, seen):
         """Match each hand to the nearest one from before, then update them all."""
@@ -134,15 +222,19 @@ class Controller:
             follower.update(now, *(seen[matches[i]] if i in matches else (None, None)))
         for j, (features, side) in enumerate(seen):
             if j not in matches.values():
-                self._followers.append(_Follower(self.settings))
+                self._followers.append(_Follower(self._machine_settings()))
                 self._followers[-1].update(now, features, side)
 
     def _choose_active(self, now):
-        if self._active and self._active.machine.state not in (*PINCHING, State.LOST):
+        if self._active and self._active.machine.state not in (*PINCHING, State.TAP_PENDING, State.LOST):
             self._active = None
         for follower in self._followers:
             if follower.machine.state not in PINCHING or follower is self._active:
                 continue
+            if self._active and self._active.machine.state is State.TAP_PENDING:
+                self._active.machine.let_go(now)  # finish that click first
+                self._run_actions(self._active.machine.take_actions())
+                self._active = None
             if self._active:
                 follower.machine.let_go(now)
             else:
@@ -200,6 +292,11 @@ class Glider:
                 self._step = GLIDE_STEPS
                 self._mouse.move_to(*self._end)
 
+    def cancel(self):
+        """Stop where the pointer is now."""
+        with self._changed:
+            self._step = GLIDE_STEPS
+
     def stop(self):
         self.finish()
         with self._changed:
@@ -238,6 +335,10 @@ def adjust(settings, key):
         return replace(s, min_cutoff=min(s.min_cutoff * 1.2, 10))
     if key == "r":
         return Settings(hand=s.hand)
+    if key == ".":
+        return replace(s, tap_max_ms=min(s.tap_max_ms + 20, 400))
+    if key == ",":
+        return replace(s, tap_max_ms=max(s.tap_max_ms - 20, 100))
     if key == "g":
         return replace(s, glide=not s.glide)
     if key == "k":

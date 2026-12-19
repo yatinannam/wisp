@@ -54,7 +54,8 @@ uv sync
 | Command | What it does |
 |---|---|
 | `uv run python -m wisp --debug` | Opens the camera window with the hand and numbers drawn on it. Esc, Q or the close button ends it. |
-| `uv run python -m wisp --debug --control` | Same window, and pinching moves the real pointer |
+| `uv run python -m wisp --debug --control` | Same window, and your hand works the real mouse |
+| `uv run python -m wisp --debug --record taps` | Same window, and saves hand positions to `%APPDATA%\Wisp\recordings\taps.json`. Numbers only, never pictures. |
 | `uv run python -m wisp --measure 10` | Prints speed, delay and CPU use after 10 seconds. No window. |
 | `uv run python -m wisp --list-cameras` | Prints camera names |
 | `uv run pytest` | Runs the tests. They need no camera. |
@@ -67,6 +68,7 @@ Click the debug window, then tune the feel with these keys. Changes are saved wh
 |---|---|
 | `+` `-` | Pointer speed |
 | `]` `[` | Steadier, or quicker to respond |
+| `.` `,` | Allow longer or shorter taps |
 | `g` | Glide on or off |
 | `k` | Follow the palm or the index knuckle |
 | `r` | Back to the defaults |

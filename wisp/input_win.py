@@ -1,6 +1,7 @@
 """The only module that moves the Windows mouse."""
 
 import ctypes
+from collections import namedtuple
 from ctypes import wintypes
 
 from wisp.cursor import Screen
@@ -8,7 +9,10 @@ from wisp.cursor import Screen
 INPUT_MOUSE = 0
 MOVE, ABSOLUTE, VIRTUAL_DESK = 0x0001, 0x8000, 0x4000
 LEFT_EDGE, TOP_EDGE, WIDTH, HEIGHT = 76, 77, 78, 79  # of all screens together
+SWAPPED_BUTTONS = 23
 PER_MONITOR_AWARE_V2 = -4
+
+ButtonFlags = namedtuple("ButtonFlags", "left_down left_up right_down right_up")
 
 
 class _MouseInput(ctypes.Structure):
@@ -56,12 +60,30 @@ def screens():
     return found
 
 
+def double_click_ms():
+    """The longest time Windows allows between the two presses of a double-click."""
+    return _user32.GetDoubleClickTime()
+
+
+def buttons_are_swapped():
+    return bool(_user32.GetSystemMetrics(SWAPPED_BUTTONS))
+
+
+def button_flags(swapped):
+    """Windows swaps injected buttons too, so swap them back to get the main button."""
+    first, second = (0x0002, 0x0004), (0x0008, 0x0010)
+    return ButtonFlags(*second, *first) if swapped else ButtonFlags(*first, *second)
+
+
 def to_absolute(pixel, start, size):
     """SendInput's 0 to 65535 units for a pixel, rounded up so Windows lands on that exact pixel."""
     return -(-(pixel - start) * 65536 // size)
 
 
 class Mouse:
+    def __init__(self):
+        self.left_is_down = False
+
     def position(self):
         point = wintypes.POINT()
         _user32.GetCursorPos(ctypes.byref(point))
@@ -75,6 +97,24 @@ class Mouse:
             to_absolute(x, edge(LEFT_EDGE), edge(WIDTH)),
             to_absolute(y, edge(TOP_EDGE), edge(HEIGHT)),
         )
+
+    def left_down(self):
+        self.left_is_down = True
+        self._send(button_flags(buttons_are_swapped()).left_down)
+
+    def left_up(self):
+        self._send(button_flags(buttons_are_swapped()).left_up)
+        self.left_is_down = False
+
+    def right_click(self):
+        flags = button_flags(buttons_are_swapped())
+        self._send(flags.right_down)
+        self._send(flags.right_up)
+
+    def release_all(self):
+        """Let go of anything Wisp is holding. Safe to call at any time."""
+        if self.left_is_down:
+            self.left_up()
 
     def _send(self, flags, dx=0, dy=0):
         event = _Input(INPUT_MOUSE, _Union(_MouseInput(dx, dy, 0, flags, 0, 0)))

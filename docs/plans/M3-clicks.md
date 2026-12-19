@@ -29,17 +29,17 @@
 
 **Produces:** `Action` (`LEFT_DOWN`, `LEFT_UP`, `RIGHT_CLICK`), states `TAP_PENDING`, `SECOND_PRESS`, `DRAG`, `RIGHT_PRESSED`, and `GestureMachine.take_actions() -> list[Action]`. `Features` gains `middle_pinch`, `middle_curled` and `fingers_in_view`.
 
-- [ ] Tests at 15 and 30 FPS for every line in the "Tests required at M3" list in `GESTURES.md`, plus review focus 2 and 3.
+- [x] Tests at 15 and 30 FPS for every line in the "Tests required at M3" list in `GESTURES.md`, plus review focus 2 and 3.
 
 ### Task 2: Real buttons
 
 **Produces:** `Mouse.left_down()`, `.left_up()`, `.right_click()`, `.release_all()`, `double_click_ms()`. `DryMouse` records the same calls.
 
-- [ ] Tests: tap, double tap, right tap and drag give the exact order of mouse calls. The other hand can take over after a tap. Stopping or failing in a drag releases the button.
+- [x] Tests: tap, double tap, right tap and drag give the exact order of mouse calls. The other hand can take over after a tap. Stopping or failing in a drag releases the button.
 
 ### Task 3: Watchdog, recorder and debug window
 
 **Produces:** a watchdog in `Controller`, `Recorder`, `--record NAME`, keys `,` and `.` for tap time, and the last action shown in the window.
 
-- [ ] Tests: 500 ms without results releases the button. A recording can be read back and replayed.
-- [ ] Try real clicks on a test window, update the docs, merge into `main`.
+- [x] Tests: 500 ms without results releases the button. A recording can be read back and replayed.
+- [x] Try real clicks on a test window, update the docs, merge into `main`.

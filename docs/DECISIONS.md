@@ -190,3 +190,21 @@ The pointer speeds up sooner and goes further: `fast_gain` 1.5 to 2.2, `fast_abo
 Date: 2026-12-19. Decided by: Claude. Planned for M5, done now because tuning was lost at every restart.
 
 Changes made with the tuning keys are saved to `%APPDATA%\Wisp\settings.toml`. Only values that differ from the defaults are stored, so better defaults still arrive. Wrong values are skipped with a message, and a broken file is moved aside, not deleted.
+
+## D27. Extra checks before a click
+
+Date: 2026-12-19. Decided by: Claude.
+
+A tap is not a click when the hand appeared less than 300 ms ago, or when the thumb, index or middle fingertip is outside the picture. Both happen mostly while a hand enters or leaves. Moving the pointer is not affected. This settles the open point in D24.
+
+## D28. Releasing a button when tracking stops
+
+Date: 2026-12-19. Decided by: Claude.
+
+If the camera freezes in the middle of a drag, no results arrive, so the gesture rules never get a chance to let go. A separate watchdog releases the button after 500 ms without a result, and the hand must open before it can pinch again. The button is also released when the window closes, on errors and on normal exit. If Windows itself kills Wisp during a drag, nothing can run, and one real click clears the stuck button.
+
+## D29. Recording hand positions
+
+Date: 2026-12-19. Decided by: Claude. The brief lists it for v1.1, but tuning taps needs it now.
+
+`--record NAME` saves landmark numbers to `%APPDATA%\Wisp\recordings`. It never saves pictures, and it only runs when asked for. Recordings stay on the machine unless Yatin chooses to add one to the tests.

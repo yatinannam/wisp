@@ -17,9 +17,9 @@ SCREENS = [Screen(0, 0, 1920, 1080)]
 class Play:
     """Feeds a controller a scripted hand, without waiting for real time to pass."""
 
-    def __init__(self, **settings):
+    def __init__(self, double_click_ms=500, **settings):
         self.mouse = DryMouse((960, 540))
-        self.controller = Controller(Settings(glide=False, **settings), self.mouse, SCREENS)
+        self.controller = Controller(Settings(glide=False, **settings), self.mouse, SCREENS, double_click_ms)
         self.now, self.frame = 0.0, 0
 
     def hold(self, seconds, pinch=1.0, x=0.5, to=None, **pose):
@@ -197,7 +197,9 @@ def test_live_keys_change_one_setting_each():
     assert adjust(s, "") is s
     assert adjust(adjust(s, "+"), "r") == s
     assert adjust(Settings(hand="left", speed=3), "r") == Settings(hand="left")
+    assert adjust(s, ".").tap_max_ms > s.tap_max_ms > adjust(s, ",").tap_max_ms
     for _ in range(200):
-        s = adjust(adjust(s, "-"), "]")
+        s = adjust(adjust(adjust(s, "-"), "]"), ".")
+    assert s.tap_max_ms <= 400
     assert s.speed > 0.1 and s.min_cutoff > 0.05
     assert np.isfinite(s.speed)

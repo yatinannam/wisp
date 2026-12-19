@@ -2,7 +2,7 @@
 
 Control the Windows mouse with one hand in front of your laptop webcam. Pinch to move the cursor, tap your fingers to click, tap and hold to drag.
 
-**Status: early development. Pinching moves the pointer. Clicking, dragging and scrolling are not built yet.**
+**Status: early development. Moving, clicking and dragging work. Scrolling and pausing are not built yet.**
 
 ## What v1 will do
 
@@ -25,7 +25,7 @@ uv sync
 uv run python -m wisp --debug --control
 ```
 
-A window shows your camera with your hand outlined. Hold up either hand, pinch thumb and index finger, and move. Let go to reposition your hand. Click the window and press Esc to close it. See [docs/TOOLING.md](docs/TOOLING.md) for more commands.
+A window shows your camera with your hand outlined. Hold up either hand, pinch thumb and index finger, and move. Let go to reposition your hand. Tap thumb and index finger to click. Click the window and press Esc to close it. See [docs/TOOLING.md](docs/TOOLING.md) for more commands.
 
 ## Principles
 
