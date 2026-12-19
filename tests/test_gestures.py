@@ -59,46 +59,47 @@ def test_moving_while_pinched_moves(script):
     script.ready().hold(0.07, pinch=CLOSED)
     assert script.seen[-1] is State.PRESSED
     assert script.hold(0.14, pinch=CLOSED, to=(0.6, 0.5)) is State.MOVE
-    assert script.hold(0.07) is State.HOVER
+    assert script.hold(0.14) is State.HOVER
 
 
-def test_holding_still_then_moving_is_only_ever_a_move(script):
+def test_a_still_pinch_waits_until_the_hand_moves(script):
     script.ready().hold(5, pinch=CLOSED)
+    assert set(script.seen) == {State.PRESSED}
     script.hold(1, pinch=CLOSED, to=(0.8, 0.5))
     assert set(script.seen) == {State.PRESSED, State.MOVE}
 
 
-def test_a_quick_tap_never_moves(script):
-    script.ready().hold(0.13, pinch=CLOSED)
-    script.hold(0.2)
-    assert State.MOVE not in script.seen
+def moving(script):
+    script.ready().hold(0.5, pinch=CLOSED, to=(0.6, 0.5))
+    assert script.seen[-1] is State.MOVE
+    return script
 
 
-def test_pinch_values_between_the_limits_do_not_flicker(script):
+def test_small_changes_in_the_finger_gap_do_not_flicker(script):
     script.ready()
     for pinch in (0.30, 0.26, 0.34, 0.27) * 5:
         assert script.hold(0.04, pinch=pinch) is State.HOVER
-    script.hold(0.5, pinch=CLOSED)
+    script.hold(0.5, pinch=CLOSED, to=(0.6, 0.5))
     for pinch in (0.30, 0.26, 0.34, 0.27) * 5:
-        assert script.hold(0.04, pinch=pinch) is State.MOVE
+        assert script.hold(0.04, pinch=pinch, at=(0.6, 0.5)) is State.MOVE
 
 
 def test_a_short_gap_resumes_the_move(script):
-    script.ready().hold(0.5, pinch=CLOSED)
-    assert script.gone(0.1) is State.LOST
+    moving(script)
+    assert script.gone(0.3) is State.LOST
     assert script.hold(0.04, pinch=CLOSED) is State.MOVE
 
 
 def test_a_long_gap_starts_again(script):
-    script.ready().hold(0.5, pinch=CLOSED)
-    assert script.gone(0.3) is State.NO_HAND
+    moving(script)
+    assert script.gone(0.6) is State.NO_HAND
     assert script.hold(1, pinch=CLOSED) is State.ARMING
 
 
 def test_coming_back_open_after_a_gap_just_ends_the_move(script):
-    script.ready().hold(0.5, pinch=CLOSED)
-    script.gone(0.07)
-    assert script.hold(0.04) is State.HOVER
+    moving(script)
+    script.gone(0.2)
+    assert script.hold(0.14) is State.HOVER
 
 
 def test_the_other_hand_is_ignored(script):
@@ -113,7 +114,7 @@ def test_either_hand_works_by_default():
 
 
 def test_one_wrong_label_does_not_interrupt_a_move(script):
-    script.ready().hold(0.5, pinch=CLOSED)
+    moving(script)
     assert script.hold(0.04, pinch=CLOSED, side="Left") is State.MOVE
 
 
@@ -123,5 +124,5 @@ def test_a_fist_never_presses(script):
 
 
 def test_curling_up_in_the_middle_of_a_move_does_not_drop_it(script):
-    script.ready().hold(0.5, pinch=CLOSED)
+    moving(script)
     assert script.hold(0.3, pinch=CLOSED, curled=True) is State.MOVE

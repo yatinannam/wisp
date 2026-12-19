@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 from cv2_enumerate_cameras import enumerate_cameras
 
-from wisp.stats import RateMeter
+from wisp.stats import RateMeter, SteadyClock
 
 FAILED_READS_BEFORE_REOPEN = 10
 
@@ -31,7 +31,7 @@ class CameraInfo:
 @dataclass(frozen=True)
 class Frame:
     image: np.ndarray  # BGR
-    captured_at: float  # time.perf_counter() when the frame arrived
+    captured_at: float  # time.perf_counter(), evened out by SteadyClock
     number: int
 
 
@@ -92,6 +92,7 @@ class Camera:
         self._capture = None
         self._frame = None
         self._rate = RateMeter()
+        self._clock = SteadyClock()
         self._changed = threading.Condition()
         self._stopping = threading.Event()
         self._thread = None
@@ -137,7 +138,7 @@ class Camera:
                     number, failures = number + 1, 0
                     self._rate.tick(now)
                     with self._changed:
-                        self._frame = Frame(image, now, number)
+                        self._frame = Frame(image, self._clock(now), number)
                         self.status = "running"
                         self._changed.notify_all()
                     continue

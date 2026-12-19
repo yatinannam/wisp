@@ -40,6 +40,12 @@ def test_release_all_only_releases_what_wisp_pressed(sent):
     assert sent == [0x02, 0x04]
 
 
-def test_a_right_click_is_press_and_release(sent):
+def test_clicks_are_complete_presses(sent):
     Mouse().right_click()
     assert sent == [0x08, 0x10]
+    sent.clear()
+    Mouse().click()
+    assert sent == [0x02, 0x04]
+    sent.clear()
+    Mouse().double_click()
+    assert sent == [0x02, 0x04] * 2

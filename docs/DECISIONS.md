@@ -208,3 +208,43 @@ If the camera freezes in the middle of a drag, no results arrive, so the gesture
 Date: 2026-12-19. Decided by: Claude. The brief lists it for v1.1, but tuning taps needs it now.
 
 `--record NAME` saves landmark numbers to `%APPDATA%\Wisp\recordings`. It never saves pictures, and it only runs when asked for. Recordings stay on the machine unless Yatin chooses to add one to the tests.
+
+## D30. Movement decides what a pinch is
+
+Date: 2026-12-19. Decided by: Claude, from a recording of Yatin's hand.
+
+- Decide by time. A 0.2 second limit missed all ten deliberate taps, which took 0.46 to 0.66 seconds. A longer limit would make every move start late.
+- **Decide by movement (chosen).** Taps stayed under 0.06 hand sizes and real moves nearly all went over 0.10. Moves and drags now start as soon as the hand moves.
+
+The cost: a nudge of less than 0.07 hand sizes, about 6 mm, counts as a tap. Small corrections have to go a little further and back.
+
+## D31. Send clicks once they are certain
+
+Date: 2026-12-19. Decided by: Claude. Replaces D2.
+
+- Press at the first release and let go later (D2). Windows only accepts a double-click within 500 ms, and Yatin's double taps take 0.6 to 0.9 seconds, so they would arrive as two clicks.
+- **Send nothing until the gesture is clear, then send it complete (chosen).** Double-clicks work at any speed, and the button is only ever held during a drag. A click still finishes about a quarter of a second after the tap. The press itself now comes at the end of that wait instead of the start.
+
+## D32. Judge finger opening by context
+
+Date: 2026-12-19. Decided by: Claude, from the same recording.
+
+One fixed limit cannot work. Between quick taps the fingers opened to only 0.29 to 0.42, and a loose pinch during a move wobbled up to 0.61 for a frame. Wisp is now sensitive right after a tight, still pinch, and patient while moving.
+
+## D33. Even out frame times
+
+Date: 2026-12-19. Decided by: Claude, from the same recording.
+
+The camera takes 30 even pictures a second, but in real use they arrived 48, 48 and 2 ms apart. Acceleration saw a hand that stopped and raced. Wisp now works out when each picture was really taken, and asks Windows for finer timers while tracking. Pointer movement in the replay is about a third less uneven.
+
+## D34. Do not correct for hand rotation
+
+Date: 2026-12-19. Decided by: Claude, from the same recording. Open to change.
+
+Yatin reported that turning the hand disturbs the movement. In 55 recorded strokes the hand turned only about 2 degrees per stroke, and undoing the turn made the strokes no straighter. Following the pinch point instead of the palm did not help either. The likelier causes were the uneven frame times, pinches breaking off, and slips on release, which are fixed. If it still feels wrong, record it again and look at the worst moments.
+
+## D35. The camera window stays, and stays live
+
+Date: 2026-12-19. Requested by: Yatin.
+
+Wisp should be able to control everything on the screen, its own window included, and the camera picture should stay visible for now. Windows freezes a program while its title bar is held, so Wisp now moves its window itself. M5 replaces this window with a smaller one that can be hidden.

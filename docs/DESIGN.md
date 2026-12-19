@@ -14,6 +14,7 @@ One hand in front of the laptop webcam replaces the mouse for everyday browsing:
 - The cursor does not visibly shake when the hand is still, and a click does not move it off the target.
 - Under 15% CPU while tracking, measured as total CPU in Task Manager on the target laptop.
 - Under 60 ms from hand movement to cursor movement while the camera delivers 30 FPS.
+- Anything on the screen can be controlled by hand, including Wisp's own window. Windows run as administrator are the known exception, see the brief's section 8.
 - The global hotkey always turns everything off and releases any held button.
 - The packaged build runs on a clean Windows 11 machine without Python.
 
@@ -79,6 +80,8 @@ Measured on the target laptop. The delay inside the camera itself, before Window
 | Total before camera delay, worst case | about 51 ms | about 85 ms |
 
 Steadying adds about 11 ms for fast moves and 34 ms for slow, careful ones. Gliding adds up to 16 ms. A fast move therefore takes about 55 ms on average, and a slow one about 80 ms, before the camera's own delay. Slow moves miss the 60 ms target on purpose, because steadiness matters more there. `beta`, `min_cutoff` and `glide` trade one for the other.
+
+Windows can also hand over pictures late and in clumps, which adds up to about 30 ms on some frames. D33 evens out the movement, but cannot make a late picture arrive sooner.
 
 At 30 FPS the tracking steps alone leave about 9 ms for the camera's own delay. The 17 ms depends on D13 in [DECISIONS.md](DECISIONS.md): without it, tracking alone takes 55 ms or more.
 

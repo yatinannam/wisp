@@ -2,6 +2,42 @@
 
 Newest first. Add an entry for every working session, in the same commit as the work. Say what changed, what was checked, and what comes next. Record failures too.
 
+## 2026-12-19: Tuning from a real hand
+
+Feedback from Yatin: movement is better, but turning the hand sometimes disturbs it. Double tap and drag is often missed. The camera picture freezes while dragging Wisp's window. Clicks feel slow. Yatin allowed the recording to be read.
+
+Found in the recording (224 seconds, 6706 frames):
+
+| Problem | Cause |
+|---|---|
+| Taps missed | Natural taps take about half a second. The limit was 0.2. |
+| Drags missed | The first tap was too slow to count, or the fingers opened too little between the two pinches |
+| Drags dropped | A loose pinch wobbles open for one or two frames |
+| Uneven pointer | Pictures arrive in clumps, which looked like sudden hand speed |
+| Frozen picture | Windows stops a window from drawing while its title bar is held |
+| Short dropouts | The hand went missing for up to 450 ms, and only 150 was allowed |
+
+Changed: decisions D30 to D35, and all tap tests rewritten around the recorded finger gaps.
+
+Results:
+
+| What | Before | Now |
+|---|---|---|
+| Single taps found | 0 of 10 | 10 of 10 |
+| Double taps found | 0 of 5 | 5 of 5 |
+| Right-click taps found | 0 of 4 | 4 of 4 |
+| Unevenness of pointer steps in the replay | 1.18 | 0.79 |
+| Frame spacing error, live camera | 18 ms | 3 ms |
+| Redraws while the title bar is held for 0.6 s | 0 | 19 |
+
+Checked: 277 automated tests pass. With half-second taps and real Windows input, the test window received exactly one click, one double-click, one right-click and one clean drag.
+
+Corrections: the first look at the recording suggested 22 FPS. The real average was 30, arriving in clumps. The measured tracking delay is now 26 ms, up from 12, because it includes time that frames spent waiting to arrive. That time was always there.
+
+Not tested: the new rules with a new recording. They were tuned and checked on the same one.
+
+Next: confirm by hand, then M4, scrolling and pause.
+
 ## 2026-12-19: M3 clicks and drags
 
 Changed:

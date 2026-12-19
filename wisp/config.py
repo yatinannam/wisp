@@ -19,31 +19,40 @@ class Settings:
 
     # Gestures. Distances are in hand sizes (wrist to middle knuckle).
     pinch_close: float = 0.25
-    pinch_open: float = 0.35
-    tap_max_ms: float = 200
-    tap_move_max: float = 0.08
-    second_pinch_ms: float = 250  # after a tap, time to pinch again for a double-click or drag
+    pinch_open: float = 0.35  # open if it stays above this
+    pinch_wide: float = 0.5  # a pinch that has not moved opens at once above this
+    tap_release_ms: float = 30  # how long "stays" is for a pinch that has not moved
+    move_release_ms: float = 60  # and while moving or dragging
+    tight_pinch: float = 0.17  # after a pinch this tight, opening by tap_rise is enough
+    tap_rise: float = 0.08
+    tap_min_ms: float = 50
+    tap_max_ms: float = 800
+    tap_move_max: float = 0.07  # real taps stayed under 0.06, real moves went over 0.10
+    second_pinch_ms: float = 220  # after a tap, time to pinch again for a double-click or drag
+    right_margin: float = 0.08  # how much closer the middle finger must be than the index
+    settle_ms: float = 150  # no taps this soon after a move
     click_after_ms: float = 300  # no clicks this soon after a hand appears
     arm_ms: float = 100  # a new hand must be seen this long
     open_ms: float = 60  # and be open this long, so a hand sliding in cannot pinch
-    lost_grace_ms: float = 150
+    lost_grace_ms: float = 400
 
     # Pointer speed. Moving the hand by its own size moves the pointer this many
     # screen heights, depending on how fast the hand moves.
     speed: float = 1.0  # multiplies both gains
     slow_gain: float = 0.3
-    fast_gain: float = 2.2
+    fast_gain: float = 2.4
     slow_below: float = 0.5  # hand sizes per second
     fast_above: float = 2.5
 
     # Steadiness
     min_cutoff: float = 1.0  # Hz. Lower is steadier, higher follows faster.
     beta: float = 20.0  # Higher follows fast movement more closely.
+    speed_smoothing_ms: float = 50  # evens out acceleration
     still_radius: float = 0.0025  # screen heights the target can wobble unnoticed
 
     # Letting go
     rewind_ms: float = 90
-    rewind_max: float = 0.04  # screen heights. A longer move was meant, so it stays.
+    rewind_max: float = 0.08  # screen heights. A longer move was meant, so it stays.
 
     # Fill the gaps between camera frames with small steps
     glide: bool = True

@@ -42,8 +42,14 @@ class DryMouse:
         self.left_is_down = False
         self.events.append("left up")
 
+    def click(self):
+        self.events.append("click")
+
+    def double_click(self):
+        self.events.append("double-click")
+
     def right_click(self):
-        self.events.append("right click")
+        self.events.append("right-click")
 
     def release_all(self):
         if self.left_is_down:
@@ -68,11 +74,10 @@ class Controller:
     Either hand can be used. The first to pinch has control until it lets go.
     """
 
-    def __init__(self, settings, mouse, screens, double_click_ms=500):
+    def __init__(self, settings, mouse, screens):
         self._mouse = mouse
         self._mover = CursorMover(settings, screens)
         self._glider = Glider(mouse, settings.glide_ms)
-        self._double_click_ms = double_click_ms
         self._followers = []
         self._active = None  # the follower that has control
         self._moving = False
@@ -103,17 +108,11 @@ class Controller:
             return f"Ignoring the {self._ignored_side} hand"
         return None
 
-    @property
-    def second_pinch_ms(self):
-        """Time for a second pinch, shortened if Windows expects quicker double-clicks."""
-        s = self.settings
-        return max(min(s.second_pinch_ms, self._double_click_ms - s.tap_max_ms - 40), 80)
-
     def apply(self, settings):
         with self._lock:
             self.settings = self._mover.settings = settings
             for follower in self._followers:
-                follower.machine.settings = self._machine_settings()
+                follower.machine.settings = settings
 
     def handle(self, result):
         """Runs on the tracking thread, so a failure here must never stop tracking."""
@@ -155,7 +154,9 @@ class Controller:
         if state in FOLLOWING:
             features = active.features
             anchor = features.palm if self.settings.anchor == "palm" else features.knuckle
-            if self._moving:
+            if self._moving and active.machine.is_opening:
+                self._mover.wait(now, anchor, features.scale)
+            elif self._moving:
                 self._go(self._mover.move(now, anchor, features.scale))
             else:
                 self._glider.finish()
@@ -166,7 +167,7 @@ class Controller:
         elif self._moving:
             self._moving = False
             if state is State.HOVER:
-                self._go(self._mover.end(now))
+                self._go(self._mover.end(now, active.machine.opened_at))
         self._run_actions(active.machine.take_actions())
 
     def _run_actions(self, actions):
@@ -179,12 +180,14 @@ class Controller:
                 self._mouse.left_down()
             elif action is Action.LEFT_UP:
                 self._mouse.left_up()
+            elif action is Action.CLICK:
+                self._mouse.click()
+            elif action is Action.DOUBLE_CLICK:
+                self._mouse.double_click()
             else:
                 self._mouse.right_click()
-        if Action.RIGHT_CLICK in actions:
-            self.last_action = "right-click"
-        elif Action.LEFT_DOWN in actions:
-            self.last_action = "double-click" if Action.LEFT_UP in actions else "click"
+            if action not in (Action.LEFT_DOWN, Action.LEFT_UP):
+                self.last_action = action.value
 
     def _drop_everything(self):
         self._glider.cancel()
@@ -204,9 +207,6 @@ class Controller:
                 if stalled and self._mouse.left_is_down:
                     self._drop_everything()
 
-    def _machine_settings(self):
-        return replace(self.settings, second_pinch_ms=self.second_pinch_ms)
-
     def _follow(self, now, seen):
         """Match each hand to the nearest one from before, then update them all."""
         pairs = sorted(
@@ -222,7 +222,7 @@ class Controller:
             follower.update(now, *(seen[matches[i]] if i in matches else (None, None)))
         for j, (features, side) in enumerate(seen):
             if j not in matches.values():
-                self._followers.append(_Follower(self._machine_settings()))
+                self._followers.append(_Follower(self.settings))
                 self._followers[-1].update(now, features, side)
 
     def _choose_active(self, now):
@@ -336,9 +336,9 @@ def adjust(settings, key):
     if key == "r":
         return Settings(hand=s.hand)
     if key == ".":
-        return replace(s, tap_max_ms=min(s.tap_max_ms + 20, 400))
+        return replace(s, tap_max_ms=min(s.tap_max_ms + 50, 1500))
     if key == ",":
-        return replace(s, tap_max_ms=max(s.tap_max_ms - 20, 100))
+        return replace(s, tap_max_ms=max(s.tap_max_ms - 50, 150))
     if key == "g":
         return replace(s, glide=not s.glide)
     if key == "k":

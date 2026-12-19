@@ -11,7 +11,7 @@ from wisp import debug
 from wisp.camera import Camera, CameraError, choose_camera, list_cameras
 from wisp.config import load, save, settings_path
 from wisp.control import Controller, DryMouse
-from wisp.input_win import Mouse, double_click_ms, screens, use_real_pixels
+from wisp.input_win import Mouse, screens, use_real_pixels
 from wisp.pipeline import Pipeline
 from wisp.recorder import Recorder, recording_path
 from wisp.stats import CpuMeter
@@ -52,7 +52,7 @@ def run_debug(camera, args, record_to):
     start = replace(saved, hand=args.hand or saved.hand)
     mouse = Mouse() if args.control else DryMouse()
     atexit.register(mouse.release_all)
-    controller = Controller(start, mouse, screens(), double_click_ms())
+    controller = Controller(start, mouse, screens())
     recorder = Recorder() if record_to else None
 
     def on_result(result):

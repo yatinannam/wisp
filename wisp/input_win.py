@@ -60,11 +60,6 @@ def screens():
     return found
 
 
-def double_click_ms():
-    """The longest time Windows allows between the two presses of a double-click."""
-    return _user32.GetDoubleClickTime()
-
-
 def buttons_are_swapped():
     return bool(_user32.GetSystemMetrics(SWAPPED_BUTTONS))
 
@@ -105,6 +100,14 @@ class Mouse:
     def left_up(self):
         self._send(button_flags(buttons_are_swapped()).left_up)
         self.left_is_down = False
+
+    def click(self):
+        self.left_down()
+        self.left_up()
+
+    def double_click(self):
+        self.click()
+        self.click()
 
     def right_click(self):
         flags = button_flags(buttons_are_swapped())

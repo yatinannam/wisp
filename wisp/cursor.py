@@ -7,6 +7,8 @@ import numpy as np
 
 from wisp.filters import OneEuroFilter
 
+SETTLED = 0.006  # screen heights moved in 0.1 s that still count as resting
+
 
 @dataclass(frozen=True)
 class Screen:
@@ -41,32 +43,63 @@ class CursorMover:
         self._filter = OneEuroFilter(s.min_cutoff, s.beta)
         self._hand = self._filter(now, anchor)
         self._time = now
+        self._scale = None
+        self._speed = 0.0  # hand sizes per second, smoothed
         self._target = self._shown = np.array(at, float)
         self._unit = min(self.screens, key=lambda screen: _gap(screen, at)).height
         self._history = deque([(now, self._shown)])
 
     def move(self, now, anchor, scale):
         """The new pointer position for a hand at `anchor`, `scale` frame heights in size."""
-        hand, step = self._filter(now, anchor), now - self._time
-        if step > 0:
-            moved = (hand - self._hand) / scale
-            gain = self._gain(float(np.linalg.norm(moved)) / step)
-            wanted = self._target + moved * gain * self._unit
+        moved = self._hand_movement(now, anchor, scale)
+        if moved is not None:
+            wanted = self._target + moved * self._gain(self._speed) * self._unit
             self._target = np.array(clamp_to_screens(wanted, self.screens), float)
-            self._hand, self._time = hand, now
             self._follow_target()
             # The rope would stop just short of an edge, so touch it when pushed against it.
             self._shown = np.where(self._target != wanted, self._target, self._shown)
             self._remember(now)
         return self._pixels()
 
-    def end(self, now):
-        """The final position. Opening the fingers nudges the hand, so undo small last-moment slips."""
+    def wait(self, now, anchor, scale):
+        """Keep track of the hand without moving the pointer."""
+        self._hand_movement(now, anchor, scale)
+        # Start smoothing afresh, or it would catch up with this movement later.
+        self._filter = OneEuroFilter(self.settings.min_cutoff, self.settings.beta)
+        self._hand = self._filter(now, anchor)
+        self._remember(now)
+
+    def end(self, now, opened_at=None):
+        """The final position.
+
+        Opening the fingers nudges the hand. If the pointer had settled before they
+        began to open, go back to where it was then. If it was still on its way,
+        or went far, the movement was meant.
+        """
         cut = now - self.settings.rewind_ms / 1000
-        earlier = next((p for t, p in reversed(self._history) if t <= cut), self._history[0][1])
-        if np.linalg.norm(self._shown - earlier) <= self.settings.rewind_max * self._unit:
+        if opened_at is not None:
+            cut = min(cut, opened_at)
+        earlier = self._shown_at(cut)
+        had_settled = np.linalg.norm(earlier - self._shown_at(cut - 0.1)) <= SETTLED * self._unit
+        if had_settled and np.linalg.norm(self._shown - earlier) <= self.settings.rewind_max * self._unit:
             self._shown = earlier
         return self._pixels()
+
+    def _shown_at(self, time):
+        return next((p for t, p in reversed(self._history) if t <= time), self._history[0][1])
+
+    def _hand_movement(self, now, anchor, scale):
+        """Smoothed movement since the last call, in hand sizes."""
+        hand, step = self._filter(now, anchor), now - self._time
+        if step <= 0:
+            return None
+        # Turning the hand changes its apparent size. Follow that slowly, so it does not move the pointer.
+        self._scale = scale if self._scale is None else self._scale + 0.1 * (scale - self._scale)
+        moved = (hand - self._hand) / self._scale
+        speed = float(np.linalg.norm(moved)) / step
+        self._speed += step / (step + self.settings.speed_smoothing_ms / 1000) * (speed - self._speed)
+        self._hand, self._time = hand, now
+        return moved
 
     def _gain(self, speed):
         s = self.settings

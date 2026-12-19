@@ -42,6 +42,42 @@ class RateMeter:
             self._ticks.popleft()
 
 
+class SteadyClock:
+    """Works out when frames were taken from when they arrived.
+
+    Cameras take pictures evenly, but Windows can deliver them in clumps, such as
+    48, 48 and 2 ms apart. Used as they are, those times make a steady hand look
+    as if it stops and races.
+    """
+
+    RESTART_AFTER_S = 0.25
+    PULL = 0.05  # share of the difference corrected on each frame
+
+    def __init__(self):
+        self._arrivals = deque(maxlen=45)
+        self._time = None
+
+    def __call__(self, arrived):
+        if self._arrivals and arrived - self._arrivals[-1] > self.RESTART_AFTER_S:
+            self._arrivals.clear()
+        self._arrivals.append(arrived)
+        count = len(self._arrivals) - 1
+        if count < 6:
+            self._time = arrived if self._time is None else max(arrived, self._time + 1e-4)
+            return self._time
+        # A change of frame rate shows up in the last few frames first.
+        recent = list(self._arrivals)[-7:]
+        period = (arrived - self._arrivals[0]) / count
+        recent_period = (recent[-1] - recent[0]) / 6
+        if abs(recent_period / period - 1) > 0.6:
+            self._arrivals = deque(recent, maxlen=45)
+            period = recent_period
+        expected = self._time + period
+        estimate = min(expected + self.PULL * (arrived - expected), arrived)
+        self._time = max(estimate, self._time + 1e-4)
+        return self._time
+
+
 class DelayMeter:
     """Median and 95th percentile of the most recent delays, in milliseconds."""
 
