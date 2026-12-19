@@ -43,6 +43,24 @@ def test_a_fist_is_curled_and_a_pinch_is_not():
     assert not measure(hand(pinch=0.1), ASPECT).index_curled
 
 
+def test_middle_pinch_is_measured_separately():
+    found = measure(hand(middle=0.15), ASPECT)
+    assert found.middle_pinch == pytest.approx(0.15, abs=0.01)
+    assert found.pinch > 0.35
+    assert not found.middle_curled
+
+
+def test_fingertips_outside_the_picture_are_noticed():
+    assert measure(hand(at=(0.5, 0.5)), ASPECT).fingers_in_view
+    assert not measure(hand(at=(0.97, 0.5)), ASPECT).fingers_in_view
+    assert not measure(hand(at=(0.5, 0.2)), ASPECT).fingers_in_view
+
+
+def test_a_wrist_below_the_picture_is_fine():
+    """The elbow rests on the desk, so the wrist is often cut off."""
+    assert measure(hand(at=(0.5, 0.9)), ASPECT).fingers_in_view
+
+
 def test_a_collapsed_hand_does_not_divide_by_zero():
     flat = hand()
     flat.points[:] = 0.5

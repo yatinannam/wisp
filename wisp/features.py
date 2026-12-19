@@ -6,21 +6,25 @@ import numpy as np
 
 WRIST, THUMB_TIP = 0, 4
 INDEX_KNUCKLE, INDEX_MIDDLE_JOINT, INDEX_TIP = 5, 6, 8
-MIDDLE_KNUCKLE = 9
+MIDDLE_KNUCKLE, MIDDLE_MIDDLE_JOINT, MIDDLE_TIP = 9, 10, 12
 PALM = [0, 5, 9, 13, 17]
 
 # Fingertip distance from the wrist compared with the middle joint's. Public
 # test photos gave 0.61 to 0.68 for curled fingers and 1.32 to 1.38 for straight.
 CURLED_BELOW = 0.85
+EDGE = 0.01  # this close to the edge of the picture, a fingertip is a guess
 
 
 @dataclass(frozen=True)
 class Features:
     pinch: float  # thumb tip to index tip, in hand sizes
+    middle_pinch: float  # thumb tip to middle tip, in hand sizes
     scale: float  # hand size in frame heights
     palm: np.ndarray  # x, y in frame heights, as the person sees them: x grows to their right
     knuckle: np.ndarray
     index_curled: bool
+    middle_curled: bool
+    fingers_in_view: bool  # thumb, index and middle fingertips
 
 
 def measure(hand, aspect):
@@ -32,11 +36,18 @@ def measure(hand, aspect):
     def distance(a, b):
         return float(np.linalg.norm(points[a] - points[b]))
 
+    def is_curled(tip, middle_joint):
+        return distance(tip, WRIST) < CURLED_BELOW * distance(middle_joint, WRIST)
+
+    tips = hand.points[[THUMB_TIP, INDEX_TIP, MIDDLE_TIP], :2]
     scale = max(distance(WRIST, MIDDLE_KNUCKLE), 1e-3)
     return Features(
         pinch=distance(THUMB_TIP, INDEX_TIP) / scale,
+        middle_pinch=distance(THUMB_TIP, MIDDLE_TIP) / scale,
         scale=scale,
         palm=points[PALM].mean(axis=0),
         knuckle=points[INDEX_KNUCKLE],
-        index_curled=distance(INDEX_TIP, WRIST) < CURLED_BELOW * distance(INDEX_MIDDLE_JOINT, WRIST),
+        index_curled=is_curled(INDEX_TIP, INDEX_MIDDLE_JOINT),
+        middle_curled=is_curled(MIDDLE_TIP, MIDDLE_MIDDLE_JOINT),
+        fingers_in_view=bool(((tips > EDGE) & (tips < 1 - EDGE)).all()),
     )
