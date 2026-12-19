@@ -1,12 +1,12 @@
 # Research (M0)
 
-Date: 2026-12-19. Status: complete, waiting for review of the [features table](#features-to-adopt).
+Date: 2026-12-19. Status: complete and approved. The speed figures were corrected during M1, see [tracking speed](#hand-tracking).
 
 ## Summary
 
 1. **A close competitor already exists.** [Mausely](https://github.com/mahdidigitalx-oss/mausely) is free, MIT licensed, written in C++, and covers most of the v1 list in a 12 MB download. Wisp needs a clear reason to exist beside it.
 2. **That reason is the trackpad model.** Every hand-tracking project whose movement code was read here maps hand position to screen position, or moves the cursor whenever the hand is open. None uses pinch-to-move with release-to-reposition, which is what lets the arm stay low and still.
-3. **MediaPipe is fast enough, with little to spare.** On this laptop it takes about 25 ms per frame and 5.5% of total CPU. With a 30 FPS camera that puts the worst case near 58 ms before camera delay, against a 60 ms target.
+3. **MediaPipe is fast enough, once Windows stops slowing it down.** It takes about 9 ms per frame and 2.4% of total CPU. Left alone, Windows slows background programs, and the same work takes about 55 ms.
 4. **The 120 MB target can be met as a download.** A trimmed build with MediaPipe and OpenCV is 91 MB zipped and 239 MB on disk. OpenCV is the largest part.
 5. **Small targets are the main risk.** In the HandMouse paper's test with experienced users, hitting a 6 mm target took a median of about 4 seconds by hand, against about 1 second with a mouse. Web links are often smaller than that.
 
@@ -16,6 +16,20 @@ Intel Core Ultra 5 225U, Windows 11, Python 3.11, `mediapipe` 1.5.0. The input w
 
 ### Hand tracking
 
+**Corrected at M1.** Windows slows down programs that are not in the foreground, and Wisp is always in the background. Same photo, 640x480, 30 FPS, two runs of each:
+
+| Windows power setting | Scene | Median | 95th percentile | CPU |
+|---|---|---|---|---|
+| Default | hand | 52 to 62 ms | 74 to 80 ms | 7.6% to 7.9% |
+| Default | no hand | 58 to 65 ms | 81 to 87 ms | 7.5% to 8.0% |
+| **Slowdown blocked** | hand | 9 ms | 10 to 11 ms | 2.0% to 2.3% |
+| **Slowdown blocked** | no hand | 9 to 10 ms | 11 to 12 ms | 2.5% to 2.8% |
+| Slowdown blocked, higher priority | both | 9 to 10 ms | 11 to 12 ms | 2.3% to 2.6% |
+
+With the slowdown blocked, 640x360, 640x480 and 1280x720 all take 9 to 10 ms. CPU is about 2% for the two smaller sizes and 4% for the largest.
+
+The table below is the first M0 measurement, made before this was known. It is kept for the record, and its times are too high. The ONNX Runtime times further down were taken the same way, so the two libraries have not been compared fairly.
+
 | Setup | Median | 95th percentile | CPU at 30 FPS, share of whole processor |
 |---|---|---|---|
 | MediaPipe, 640x360 | 10.0 ms | 30.0 ms | 3.6% |
@@ -24,9 +38,9 @@ Intel Core Ultra 5 225U, Windows 11, Python 3.11, `mediapipe` 1.5.0. The input w
 | MediaPipe, 640x480, `LIVE_STREAM` | 24.5 ms | 34.1 ms | not measured |
 | MediaPipe, no hand in view | not measured | not measured | 6.1% to 6.4% |
 
-The 640x360 result is not reliable: an earlier run of the same size, with a stretched image, gave a median of 23.1 ms. Treat 25 ms as the working figure. CPU is process time divided by 14 threads, so Task Manager may show a different number.
+The 640x360 result changed between runs, which was the first sign of the slowdown. CPU is process time divided by 14 threads, so Task Manager may show a different number.
 
-Looking for a hand costs more than following one, so slowing down when no hand is visible matters.
+Looking for a hand costs about the same as following one once the slowdown is blocked.
 
 The same kind of models, converted to ONNX and run alone in ONNX Runtime 1.32:
 
@@ -238,6 +252,6 @@ Effort: S is under half a day of work for one developer, M is one to two days, L
 
 ## Limits of this research
 
-- No camera was opened and no competitor was run. Comments on how they behave come from their code and documentation.
+- No camera was opened during M0, and no competitor was run. Comments on how they behave come from their code and documentation.
 - For the larger projects, only the gesture, smoothing, input, camera and packaging code was read.
 - Clones were taken on 2026-12-19 from each project's main branch.

@@ -1,0 +1,69 @@
+"""Debug window: the live camera with the hand and the numbers drawn on it."""
+
+import cv2
+import numpy as np
+
+TITLE = "Wisp debug"
+ESC = 27
+BONES = (
+    (0, 1), (1, 2), (2, 3), (3, 4),
+    (0, 5), (5, 6), (6, 7), (7, 8),
+    (5, 9), (9, 10), (10, 11), (11, 12),
+    (9, 13), (13, 14), (14, 15), (15, 16),
+    (13, 17), (0, 17), (17, 18), (18, 19), (19, 20),
+)  # fmt: skip
+BONE_COLOUR, JOINT_COLOUR, TEXT_COLOUR = (200, 160, 60), (60, 220, 255), (255, 255, 255)
+
+
+def draw(image, result, lines):
+    """A mirrored copy of `image` with the hand and text on it."""
+    shown = cv2.flip(image, 1)
+    height, width = shown.shape[:2]
+    if result is not None and result.hand is not None:
+        # Keep far-off points near the frame so OpenCV's integers cannot overflow.
+        xy = np.clip(result.hand.points[:, :2], -1, 2)
+        pixels = [(int((1 - x) * width), int(y * height)) for x, y in xy]
+        for a, b in BONES:
+            cv2.line(shown, pixels[a], pixels[b], BONE_COLOUR, 2, cv2.LINE_AA)
+        for point in pixels:
+            cv2.circle(shown, point, 4, JOINT_COLOUR, -1, cv2.LINE_AA)
+    if lines:
+        scale = max(0.5, height / 900)
+        step = int(34 * scale)
+        panel = shown[: step * len(lines) + step // 2]
+        panel[:] = panel // 3
+        for i, line in enumerate(lines, 1):
+            cv2.putText(
+                shown, line, (step // 2, step * i), cv2.FONT_HERSHEY_SIMPLEX, scale, TEXT_COLOUR, 1, cv2.LINE_AA
+            )
+    return shown
+
+
+def describe(snap):
+    """The numbers in a snapshot, one line each."""
+    delay = "no results yet" if snap.delay_ms is None else f"{snap.delay_ms:.0f} ms, p95 {snap.delay_p95_ms:.0f} ms"
+    hand = snap.result.hand if snap.result else None
+    lines = [
+        f"Camera: {snap.camera_fps:.1f} FPS ({snap.camera_status})",
+        f"Tracking: {snap.tracking_fps:.1f} FPS",
+        f"Delay: {delay}",
+        f"CPU: {snap.cpu_percent:.1f}%",
+        f"Hand: {f'{hand.handedness} {hand.score:.2f}' if hand else 'none'}",
+    ]
+    return lines + ([snap.warning] if snap.warning else [])
+
+
+def show(pipeline):
+    """Run the window until Esc, Q or its close button."""
+    cv2.namedWindow(TITLE, cv2.WINDOW_AUTOSIZE)
+    try:
+        while True:
+            snap = pipeline.snapshot()
+            if snap.frame is not None:
+                cv2.imshow(TITLE, draw(snap.frame.image, snap.result, describe(snap)))
+            if cv2.waitKey(15) & 0xFF in (ESC, ord("q")):
+                return
+            if cv2.getWindowProperty(TITLE, cv2.WND_PROP_VISIBLE) < 1 and snap.frame is not None:
+                return
+    finally:
+        cv2.destroyAllWindows()

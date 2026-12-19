@@ -1,0 +1,108 @@
+"""Connects the camera to the tracker and keeps the latest numbers."""
+
+import threading
+import time
+from dataclasses import dataclass
+
+from wisp import power
+from wisp.camera import Frame
+from wisp.stats import CpuMeter, DelayMeter, RateMeter, low_light_warning
+from wisp.tracker import Tracker, TrackResult
+
+CPU_REFRESH_S = 1.0
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    frame: Frame | None
+    result: TrackResult | None
+    camera_fps: float
+    tracking_fps: float
+    delay_ms: float | None  # from frame arrival to result, median
+    delay_p95_ms: float | None
+    cpu_percent: float
+    camera_status: str
+    warning: str | None
+
+
+class Pipeline:
+    """One frame is tracked at a time, always the newest, so delay cannot build up."""
+
+    def __init__(self, camera, tracker_factory=Tracker, result_timeout_s=1.0):
+        self._camera = camera
+        self._make_tracker = tracker_factory
+        self._result_timeout_s = result_timeout_s
+        self._tracker = None
+        self._thread = None
+        self._result = None
+        self._free = threading.Event()
+        self._stopping = threading.Event()
+        self._tracking = RateMeter()
+        self._delay = DelayMeter()
+        self._cpu = CpuMeter()
+        self._cpu_percent = 0.0
+        self._cpu_read_at = self._started_at = 0.0
+
+    def start(self):
+        self._tracker = self._make_tracker(self._finished)
+        try:
+            self._camera.start()
+        except Exception:
+            self._tracker.close()
+            raise
+        power.allow_background_slowdown(False)
+        self._started_at = self._cpu_read_at = time.perf_counter()
+        self._cpu.percent()
+        self._free.set()
+        self._thread = threading.Thread(target=self._run, name="wisp-tracking", daemon=True)
+        self._thread.start()
+
+    def stop(self):
+        self._stopping.set()
+        self._free.set()
+        if self._thread is not None:
+            self._thread.join(timeout=3)
+            self._thread = None
+        self._camera.stop()
+        if self._tracker is not None:
+            self._tracker.close()
+        power.allow_background_slowdown(True)
+
+    def snapshot(self):
+        now = time.perf_counter()
+        if now - self._cpu_read_at >= CPU_REFRESH_S:
+            self._cpu_percent, self._cpu_read_at = self._cpu.percent(), now
+        status, camera_fps = self._camera.status, self._camera.fps()
+        if status == "lost":
+            warning = "Camera lost. Trying to reconnect."
+        else:
+            warning = low_light_warning(camera_fps, now - self._started_at)
+        return Snapshot(
+            frame=self._camera.latest(),
+            result=self._result,
+            camera_fps=camera_fps,
+            tracking_fps=self._tracking.rate(now),
+            delay_ms=self._delay.median(),
+            delay_p95_ms=self._delay.p95(),
+            cpu_percent=self._cpu_percent,
+            camera_status=status,
+            warning=warning,
+        )
+
+    def _run(self):
+        last = 0
+        while not self._stopping.is_set():
+            # The timeout covers a result that never comes back.
+            self._free.wait(self._result_timeout_s)
+            frame = self._camera.next_frame(after=last, timeout=0.2)
+            if frame is None or self._stopping.is_set():
+                continue
+            last = frame.number
+            self._free.clear()
+            self._tracker.submit(frame)
+
+    def _finished(self, result):
+        self._result = result
+        self._tracking.tick(result.finished_at)
+        self._delay.add((result.finished_at - result.captured_at) * 1000)
+        self._free.set()

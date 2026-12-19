@@ -46,6 +46,7 @@ The cost is that a single click finishes up to 250 ms after the tap. Most button
 | `arm_ms` | 300 | Steady tracking needed before a new hand can act |
 | `pause_hold_ms` | 1000 | Open palm hold |
 | `idle_after_s` | 10 | No-hand time before idling |
+| `lost_grace_ms` | 150 | How long the hand can vanish before buttons are released |
 
 `second_pinch_ms` is 250 and not the brief's 350 for a reason. Windows measures a double-click from press to press, with a default limit of 500 ms. The worst case here is `second_pinch_ms + tap_max_ms`. At 350 that is 550 ms, so slow double taps would fail. At 250 it is 450 ms. Wisp reads the real limit with `GetDoubleClickTime()` and caps the window to fit.
 
@@ -63,11 +64,12 @@ The cost is that a single click finishes up to 250 ms after the tap. Most button
 | `DRAG` | follows hand | down | Release: up, `HOVER` |
 | `RIGHT_PRESSED` | frozen | up | Quick release: right click, `HOVER`. Otherwise: `HOVER` with no action |
 | `SCROLL` | frozen | up | Pose ends: `HOVER` |
+| `LOST` | frozen | unchanged | Hand back within `lost_grace_ms`: the state before. Otherwise: up, `NO_HAND` |
 | `PAUSED` | frozen | up | Open palm held again, or hotkey |
 
 ## Safety rules
 
-1. Losing the hand in any state releases every button and goes to `NO_HAND`. It never counts as a tap.
+1. Losing the hand freezes the cursor at once. If the hand is not back within `lost_grace_ms`, every button is released. Losing the hand never counts as a tap, even if it comes back unpinched.
 2. A hand that enters already pinched does nothing until the pinch opens once.
 3. Pause, hotkey, exit and errors all release every button first.
 4. Any other gesture during `TAP_PENDING` finishes the pending click before it starts.
@@ -79,6 +81,7 @@ The cost is that a single click finishes up to 250 ms after the tap. Most button
 - Tap, double tap, tap and drag, right tap, each at 30 FPS and at 15 FPS.
 - Pinch held still for 5 seconds, then moved: movement only.
 - Hand lost in every state: no button left down, no click sent.
+- Hand lost for 100 ms during a drag: the drag continues. Lost for 200 ms: it ends.
 - Hand entering while pinched: no events.
 - Pinch distance hovering around the thresholds: no flicker.
 - Slowest allowed double tap stays inside the Windows limit.

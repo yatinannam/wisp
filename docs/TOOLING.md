@@ -41,10 +41,28 @@ This opens an interactive map in the browser. It is a local file, with no accoun
 
 ## Python environment
 
-Not created yet. It starts at M1. Because the repo is inside OneDrive, keep generated files outside it:
+Because the repo is inside OneDrive, the environment lives outside it. Run the first line in every new PowerShell window, or set it once in Windows.
 
 ```
 $env:UV_PROJECT_ENVIRONMENT = "$env:LOCALAPPDATA\wisp\venv"
+uv sync
 ```
 
-PyInstaller output goes to `%LOCALAPPDATA%\wisp\build` and `%LOCALAPPDATA%\wisp\dist`.
+## Running Wisp from source
+
+| Command | What it does |
+|---|---|
+| `uv run python -m wisp --debug` | Opens the camera window with the hand and numbers drawn on it. Esc, Q or the close button ends it. |
+| `uv run python -m wisp --measure 10` | Prints speed, delay and CPU use after 10 seconds. No window. |
+| `uv run python -m wisp --list-cameras` | Prints camera names |
+| `uv run pytest` | Runs the tests. They need no camera. |
+
+Add `--camera "part of the name"` to use a specific camera.
+
+## Building the package
+
+```
+powershell -ExecutionPolicy Bypass -File packaging\build.ps1
+```
+
+The app goes to `%LOCALAPPDATA%\wisp\dist\wisp`, with a zip beside it. The script prints both sizes.

@@ -2,7 +2,7 @@
 
 Control the Windows mouse with one hand in front of your laptop webcam. Pinch to move the cursor, tap your fingers to click, tap and hold to drag.
 
-**Status: research finished, design approved. There is no working app yet.**
+**Status: early development. Wisp can see and track your hand, but does not move the mouse yet.**
 
 ## What v1 will do
 
@@ -15,6 +15,17 @@ Control the Windows mouse with one hand in front of your laptop webcam. Pinch to
 | Quick thumb and middle pinch | Right click |
 | Two fingers up, move up or down | Scroll |
 | Open palm for 1 second | Pause or resume |
+
+## Try the hand tracking
+
+Needs Windows 11, a webcam and [uv](https://docs.astral.sh/uv/).
+
+```
+uv sync
+uv run python -m wisp --debug
+```
+
+A window shows your camera with your hand outlined. Press Esc to close it. See [docs/TOOLING.md](docs/TOOLING.md) for more commands.
 
 ## Principles
 
