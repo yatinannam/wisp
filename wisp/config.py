@@ -22,6 +22,8 @@ class Settings:
     pinch_open: float = 0.35
     tap_max_ms: float = 200
     tap_move_max: float = 0.08
+    second_pinch_ms: float = 250  # after a tap, time to pinch again for a double-click or drag
+    click_after_ms: float = 300  # no clicks this soon after a hand appears
     arm_ms: float = 100  # a new hand must be seen this long
     open_ms: float = 60  # and be open this long, so a hand sliding in cannot pinch
     lost_grace_ms: float = 150

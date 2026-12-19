@@ -2,6 +2,36 @@
 
 Newest first. Add an entry for every working session, in the same commit as the work. Say what changed, what was checked, and what comes next. Record failures too.
 
+## 2026-12-19: M3 clicks and drags
+
+Changed:
+
+- Added click, double-click, right-click and drag.
+- Added checks against accidental clicks (D27) and stuck buttons (D28).
+- Added a recorder for hand positions (D29), and keys to tune the tap time.
+- Swapped mouse buttons in Windows are respected.
+
+Checked on the target laptop, with a simulated hand and real Windows input in a test window:
+
+| Action | What the window received |
+|---|---|
+| Tap | One press and release, 263 ms apart. Pointer did not move. |
+| Double tap | A real double-click, which selected a whole word. Presses 269 ms apart, against a limit of 500 ms. |
+| Middle finger tap | One right-click |
+| Tap, then pinch and move | One press and release. Selected single letters, so Windows saw a clean drag and not a double-click. |
+| Pinch and move | No button events |
+
+234 automated tests pass, most gesture tests at both 15 and 30 FPS.
+
+On public test photos, curled fingers measured 0.57 to 0.68 and straight ones 1.33 to 1.37. The limit is 0.85.
+
+Not tested:
+
+- A real hand. Whether 200 ms is long enough for a natural tap, and whether a real middle finger pinch counts as uncurled, are the main open questions.
+- How the 250 ms click delay feels (D2).
+
+Next: tune with a real hand, then M4, scrolling and pause.
+
 ## 2026-12-19: M2 fixes after the first real try
 
 Feedback from Yatin: pleasant to use, small targets are reachable after tuning, and no missed or false pinches. Sideways movement was mirrored, either hand should work, waiting for "ready" is annoying, and it takes too much arm movement.
