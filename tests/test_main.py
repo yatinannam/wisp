@@ -70,7 +70,7 @@ def test_measure_separates_delay_with_and_without_a_hand(monkeypatch, capsys):
 
     def snapshot(self):
         n = next(numbers)
-        result = TrackResult(n, 0.0, 0.010 if n % 2 else 0.050, hand if n % 2 else None)
+        result = TrackResult(n, 0.0, 0.010 if n % 2 else 0.050, hand if n % 2 else None, 4 / 3)
         return Snapshot(None, result, 30.0, 30.0, 25.0, 33.0, 5.0, "running", None)
 
     monkeypatch.setattr(FakePipeline, "snapshot", snapshot)

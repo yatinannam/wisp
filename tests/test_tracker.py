@@ -47,6 +47,7 @@ def test_blank_frame_has_no_hand_and_keeps_its_frame_details(tracker, results):
     assert result.frame_number == 7
     assert result.captured_at == 1.5
     assert result.finished_at > 0
+    assert result.aspect == pytest.approx(16 / 9)
 
 
 def test_frames_in_the_same_millisecond_are_accepted(tracker, results):

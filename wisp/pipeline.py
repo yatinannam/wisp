@@ -28,8 +28,9 @@ class Snapshot:
 class Pipeline:
     """One frame is tracked at a time, always the newest, so delay cannot build up."""
 
-    def __init__(self, camera, tracker_factory=Tracker, result_timeout_s=1.0):
+    def __init__(self, camera, tracker_factory=Tracker, result_timeout_s=1.0, on_result=None):
         self._camera = camera
+        self._on_result = on_result  # called on the tracking thread
         self._make_tracker = tracker_factory
         self._result_timeout_s = result_timeout_s
         self._tracker = None
@@ -105,4 +106,8 @@ class Pipeline:
         self._result = result
         self._tracking.tick(result.finished_at)
         self._delay.add((result.finished_at - result.captured_at) * 1000)
-        self._free.set()
+        try:
+            if self._on_result is not None:
+                self._on_result(result)
+        finally:
+            self._free.set()

@@ -27,8 +27,8 @@ class Settings:
 
     # Steadiness
     min_cutoff: float = 1.0  # Hz. Lower is steadier, higher follows faster.
-    beta: float = 10.0  # Higher follows fast movement more closely.
-    still_radius: float = 0.0015  # screen heights the target can wobble unnoticed
+    beta: float = 20.0  # Higher follows fast movement more closely.
+    still_radius: float = 0.0025  # screen heights the target can wobble unnoticed
 
     # Letting go
     rewind_ms: float = 90

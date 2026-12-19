@@ -53,7 +53,7 @@ class SlowTracker:
 
     def _finish(self, frame):
         self.busy = False
-        self.on_result(TrackResult(frame.number, frame.captured_at, time.perf_counter(), None))
+        self.on_result(TrackResult(frame.number, frame.captured_at, time.perf_counter(), None, 1.0))
 
     def close(self):
         self.closed = True
@@ -100,6 +100,15 @@ def test_snapshot_reports_rates_and_the_latest_result(running):
     assert snap.camera_fps > 0
     assert snap.cpu_percent >= 0
     assert snap.camera_status == "running"
+
+
+def test_results_are_passed_on():
+    seen = []
+    pipeline = Pipeline(FakeCamera(), tracker_factory=SlowTracker, on_result=seen.append)
+    pipeline.start()
+    time.sleep(0.3)
+    pipeline.stop()
+    assert len(seen) > 2
 
 
 def test_full_speed_is_kept_only_while_running(running):

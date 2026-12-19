@@ -7,7 +7,7 @@ from wisp.tracker import Hand, TrackResult
 def result_at(x, y):
     points = np.zeros((21, 3), np.float32)
     points[:, 0], points[:, 1] = x, y
-    return TrackResult(1, 0.0, 0.02, Hand(points, "Right", 0.9))
+    return TrackResult(1, 0.0, 0.02, Hand(points, "Right", 0.9), 16 / 9)
 
 
 def test_draw_leaves_the_camera_frame_alone():
