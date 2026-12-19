@@ -1,6 +1,7 @@
 """Command line: python -m wisp --debug"""
 
 import argparse
+import statistics
 import sys
 import time
 
@@ -51,21 +52,25 @@ def parse(argv):
 def measure(pipeline, info, seconds, settle_s):
     """Print the numbers after `seconds`. The first `settle_s` are not counted as CPU use."""
     time.sleep(settle_s)
-    cpu, seen, with_hand = CpuMeter(), set(), 0
+    cpu, last = CpuMeter(), None
+    delays = {True: [], False: []}  # with a hand, without a hand
     end = time.perf_counter() + seconds
     while time.perf_counter() < end:
-        snap = pipeline.snapshot()
-        if snap.result is not None and snap.result.frame_number not in seen:
-            seen.add(snap.result.frame_number)
-            with_hand += snap.result.hand is not None
-        time.sleep(0.01)
+        result = pipeline.snapshot().result
+        if result is not None and result.frame_number != last:
+            last = result.frame_number
+            delays[result.hand is not None].append((result.finished_at - result.captured_at) * 1000)
+        time.sleep(0.005)
     cpu_percent = cpu.percent()
     snap = pipeline.snapshot()
     if snap.frame is not None:
         height, width = snap.frame.image.shape[:2]
         print(f"Camera: {info.name}, {width}x{height}, brightness {snap.frame.image.mean():.0f} of 255")
     print(f"Average CPU: {cpu_percent:.1f}% of the whole processor")
-    print(f"Frames with a hand: {with_hand} of {len(seen)}")
+    for has_hand, label in (True, "With a hand"), (False, "Without a hand"):
+        values = delays[has_hand]
+        delay = f"{statistics.median(values):.0f} ms" if values else "not seen"
+        print(f"{label}: {delay} ({len(values)} frames)")
     print("\n".join(debug.describe(snap)))
 
 

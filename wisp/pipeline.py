@@ -4,6 +4,7 @@ import threading
 import time
 from dataclasses import dataclass
 
+from wisp import power
 from wisp.camera import Frame
 from wisp.stats import CpuMeter, DelayMeter, RateMeter, low_light_warning
 from wisp.tracker import Tracker, TrackResult
@@ -49,6 +50,7 @@ class Pipeline:
         except Exception:
             self._tracker.close()
             raise
+        power.allow_background_slowdown(False)
         self._started_at = self._cpu_read_at = time.perf_counter()
         self._cpu.percent()
         self._free.set()
@@ -64,6 +66,7 @@ class Pipeline:
         self._camera.stop()
         if self._tracker is not None:
             self._tracker.close()
+        power.allow_background_slowdown(True)
 
     def snapshot(self):
         now = time.perf_counter()

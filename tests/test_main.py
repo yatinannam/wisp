@@ -4,6 +4,7 @@ import pytest
 from wisp import __main__ as cli
 from wisp.camera import CameraError, CameraInfo, Frame
 from wisp.pipeline import Snapshot
+from wisp.tracker import Hand, TrackResult
 
 CAMERAS = [CameraInfo(0, "Camera Share", True), CameraInfo(1, "1080p FHD Camera", False)]
 
@@ -61,6 +62,22 @@ def test_measure_prints_the_numbers_and_the_warning(capsys):
     assert "25 ms" in out
     assert "Camera is slow" in out
     assert FakePipeline.made[0].stopped
+
+
+def test_measure_separates_delay_with_and_without_a_hand(monkeypatch, capsys):
+    hand = Hand(np.zeros((21, 3), np.float32), "Right", 0.9)
+    numbers = iter(range(1, 10**6))
+
+    def snapshot(self):
+        n = next(numbers)
+        result = TrackResult(n, 0.0, 0.010 if n % 2 else 0.050, hand if n % 2 else None)
+        return Snapshot(None, result, 30.0, 30.0, 25.0, 33.0, 5.0, "running", None)
+
+    monkeypatch.setattr(FakePipeline, "snapshot", snapshot)
+    assert cli.main(["--measure", "0.3", "--settle", "0"]) == 0
+    out = capsys.readouterr().out
+    assert "With a hand: 10 ms" in out
+    assert "Without a hand: 50 ms" in out
 
 
 def test_escape_closes_the_window_and_stops_the_camera(monkeypatch):

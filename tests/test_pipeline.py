@@ -4,6 +4,7 @@ import time
 import numpy as np
 import pytest
 
+from wisp import power
 from wisp.camera import Frame
 from wisp.pipeline import Pipeline
 from wisp.tracker import TrackResult
@@ -99,6 +100,13 @@ def test_snapshot_reports_rates_and_the_latest_result(running):
     assert snap.camera_fps > 0
     assert snap.cpu_percent >= 0
     assert snap.camera_status == "running"
+
+
+def test_full_speed_is_kept_only_while_running(running):
+    pipeline, _, _ = running
+    assert power.slowdown_is_blocked()
+    pipeline.stop()
+    assert not power.slowdown_is_blocked()
 
 
 def test_stop_closes_everything_and_can_be_repeated(running):
