@@ -152,7 +152,7 @@ class Glider:
 def adjust(settings, key):
     """Settings after a live tuning key, or the same ones if the key does nothing."""
     s = settings
-    if key in "+=":
+    if key in ("+", "="):
         return replace(s, speed=min(s.speed * 1.1, 10))
     if key == "-":
         return replace(s, speed=max(s.speed / 1.1, 0.2))

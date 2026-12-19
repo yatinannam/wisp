@@ -3,6 +3,8 @@ import pytest
 
 from wisp import __main__ as cli
 from wisp.camera import CameraError, CameraInfo, Frame
+from wisp.control import DryMouse
+from wisp.input_win import Mouse
 from wisp.pipeline import Snapshot
 from wisp.tracker import Hand, TrackResult
 
@@ -13,8 +15,8 @@ class FakePipeline:
     made = []
     error = None
 
-    def __init__(self, camera):
-        self.camera, self.stopped = camera, False
+    def __init__(self, camera, on_result=None):
+        self.camera, self.on_result, self.stopped = camera, on_result, False
         FakePipeline.made.append(self)
 
     def start(self):
@@ -80,12 +82,58 @@ def test_measure_separates_delay_with_and_without_a_hand(monkeypatch, capsys):
     assert "Without a hand: 50 ms" in out
 
 
-def test_escape_closes_the_window_and_stops_the_camera(monkeypatch):
-    shown = []
-    monkeypatch.setattr(cli.debug.cv2, "namedWindow", lambda *a: None)
+@pytest.fixture
+def window(monkeypatch):
+    """Replaces the OpenCV window. Keys are pressed in order, then Esc."""
+    shown, keys = [], []
+    for name in ("namedWindow", "setWindowProperty", "destroyAllWindows"):
+        monkeypatch.setattr(cli.debug.cv2, name, lambda *a: None)
+    monkeypatch.setattr(cli.debug.cv2, "getWindowProperty", lambda *a: 1)
     monkeypatch.setattr(cli.debug.cv2, "imshow", lambda name, image: shown.append(image))
-    monkeypatch.setattr(cli.debug.cv2, "waitKey", lambda ms: 27)
-    monkeypatch.setattr(cli.debug.cv2, "destroyAllWindows", lambda: None)
+    monkeypatch.setattr(cli.debug.cv2, "waitKey", lambda ms: ord(keys.pop(0)) if keys else 27)
+    return shown, keys
+
+
+@pytest.fixture
+def made_mouse(monkeypatch):
+    mice = []
+    real = cli.Controller
+
+    def make(settings, mouse, screens):
+        mice.append(mouse)
+        return real(settings, mouse, screens)
+
+    monkeypatch.setattr(cli, "Controller", make)
+    return mice
+
+
+def test_debug_alone_never_touches_the_real_mouse(window, made_mouse):
+    assert cli.main(["--debug"]) == 0
+    assert isinstance(made_mouse[0], DryMouse)
+
+
+def test_control_uses_the_real_mouse(window, made_mouse):
+    assert cli.main(["--debug", "--control"]) == 0
+    assert isinstance(made_mouse[0], Mouse)
+    assert FakePipeline.made[0].on_result is not None
+
+
+def test_control_needs_the_debug_window_for_now(capsys):
+    with pytest.raises(SystemExit):
+        cli.main(["--measure", "1", "--control"])
+    assert "--debug" in capsys.readouterr().err
+
+
+def test_tuned_settings_are_printed_at_the_end(window, capsys):
+    window[1].extend("++g")
+    assert cli.main(["--debug"]) == 0
+    out = capsys.readouterr().out
+    assert "speed 1.21" in out
+    assert "glide off" in out
+
+
+def test_escape_closes_the_window_and_stops_the_camera(window):
+    shown = window[0]
     assert cli.main(["--debug"]) == 0
     assert len(shown) == 1
     assert FakePipeline.made[0].stopped

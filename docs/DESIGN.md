@@ -78,7 +78,9 @@ Measured on the target laptop. The delay inside the camera itself, before Window
 | Mouse injection | under 1 ms | under 1 ms |
 | Total before camera delay, worst case | about 43 ms | about 77 ms |
 
-At 30 FPS this leaves about 17 ms for the camera's own delay. The 9 ms depends on D13 in [DECISIONS.md](DECISIONS.md): without it, tracking alone takes about 55 ms.
+Steadying adds about 11 ms for fast moves and 34 ms for slow, careful ones. Gliding adds up to 16 ms. A fast move therefore takes about 45 ms on average, and a slow one about 70 ms, before the camera's own delay. Slow moves miss the 60 ms target on purpose, because steadiness matters more there. `beta`, `min_cutoff` and `glide` trade one for the other.
+
+At 30 FPS the tracking steps alone leave about 17 ms for the camera's own delay. The 9 ms depends on D13 in [DECISIONS.md](DECISIONS.md): without it, tracking alone takes about 55 ms.
 
 At 15 FPS the target is missed before any processing starts. Many webcams drop to about that rate indoors (see [RESEARCH.md](RESEARCH.md)), so Wisp must ask the camera for a fixed 30 FPS, measure what it actually gets, and warn when it falls short.
 
@@ -97,7 +99,7 @@ One addition: M1 also runs an early PyInstaller size check, so a packaging probl
 
 ## Left to the builder
 
-- Cursor anchor: start with the palm centre, as the research suggests. Compare it with the index knuckle at M2.
-- Filter parameters and the acceleration curve.
+- Cursor anchor: the palm centre is the default. The `k` key compares it with the index knuckle.
+- Filter parameters and the acceleration curve: first values are set, to be tuned by feel.
 - Python 3.11 or 3.12, whichever gives the smaller working bundle.
 - Overlay drawing details, within the rule that it stays click-through and out of the tracking thread.

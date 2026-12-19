@@ -3,6 +3,8 @@
 import cv2
 import numpy as np
 
+from wisp.control import adjust
+
 TITLE = "Wisp debug"
 ESC = 27
 BONES = (
@@ -53,16 +55,31 @@ def describe(snap):
     return lines + ([snap.warning] if snap.warning else [])
 
 
-def show(pipeline):
+def describe_control(controller):
+    """What the pointer is doing and which keys tune it."""
+    lines = [f"Pointer: {controller.state.value}", f"Keys: {describe_settings(controller.settings)}"]
+    return lines + ([controller.notice] if controller.notice else [])
+
+
+def describe_settings(s):
+    glide = "on" if s.glide else "off"
+    return f"speed {s.speed:.2f} (+ -), steadiness {1 / s.min_cutoff:.2f} (] [), glide {glide} (g), follows {s.anchor} (k)"
+
+
+def show(pipeline, controller):
     """Run the window until Esc, Q or its close button."""
     cv2.namedWindow(TITLE, cv2.WINDOW_AUTOSIZE)
     try:
+        cv2.setWindowProperty(TITLE, cv2.WND_PROP_TOPMOST, 1)
         while True:
             snap = pipeline.snapshot()
             if snap.frame is not None:
-                cv2.imshow(TITLE, draw(snap.frame.image, snap.result, describe(snap)))
-            if cv2.waitKey(15) & 0xFF in (ESC, ord("q")):
+                lines = describe(snap) + describe_control(controller)
+                cv2.imshow(TITLE, draw(snap.frame.image, snap.result, lines))
+            key = cv2.waitKey(15) & 0xFF
+            if key in (ESC, ord("q")):
                 return
+            controller.apply(adjust(controller.settings, chr(key)))
             if cv2.getWindowProperty(TITLE, cv2.WND_PROP_VISIBLE) < 1 and snap.frame is not None:
                 return
     finally:

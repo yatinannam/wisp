@@ -45,24 +45,24 @@
 
 **Produces:** `Features(pinch, scale, palm, knuckle, index_curled)` and `measure(hand: Hand, aspect: float) -> Features`. Points are in frame heights.
 
-- [ ] Tests: the same hand at twice the distance gives the same pinch value. A wide frame does not stretch distances. A fist is `index_curled`, and a pinch or pointing finger is not.
+- [x] Tests: the same hand at twice the distance gives the same pinch value. A wide frame does not stretch distances. A fist is `index_curled`, and a pinch or pointing finger is not.
 
 ### Task 2: States
 
 **Produces:** `State` (`NO_HAND`, `ARMING`, `HOVER`, `PRESSED`, `MOVE`, `LOST`) and `GestureMachine(settings)` with `.update(now, features | None, side: str | None) -> State`.
 
-- [ ] Tests: 300 ms of steady open hand before `HOVER`. Entering pinched stays in `ARMING`. `PRESSED` becomes `MOVE` after 0.08 of movement, or after 200 ms. A pinch held for 5 s, then moved, is only ever `MOVE`. Values between 0.25 and 0.35 never flicker. Back within 150 ms resumes `MOVE`, later does not. The wrong hand is ignored, and one wrong label in the middle of a move is not enough to drop it. A fist never presses. Same results at 15 and 30 FPS.
+- [x] Tests: 300 ms of steady open hand before `HOVER`. Entering pinched stays in `ARMING`. `PRESSED` becomes `MOVE` after 0.08 of movement, or after 200 ms. A pinch held for 5 s, then moved, is only ever `MOVE`. Values between 0.25 and 0.35 never flicker. Back within 150 ms resumes `MOVE`, later does not. The wrong hand is ignored, and one wrong label in the middle of a move is not enough to drop it. A fist never presses. Same results at 15 and 30 FPS.
 
 ### Task 3: Pointer
 
 **Produces:** `OneEuroFilter(min_cutoff, beta)`, `CursorMover(settings, screens)` with `.begin(now, anchor, at)`, `.move(now, anchor, scale) -> (x, y)`, `.end(now) -> (x, y)`, and `Mouse` with `.position()`, `.move_to(x, y)`, `screens()`.
 
-- [ ] Tests: a still, noisy hand moves the pointer less than 2 pixels. The same hand distance moves further when fast than when slow. Moving out and back at one speed returns to the start. Screen edges hold, including gaps between screens of different sizes. Reversing at an edge responds at once. Release undoes a small slip but leaves a fast flick alone. Every pixel on screens up to 7680 wide survives conversion to `SendInput` units.
+- [x] Tests: a still, noisy hand moves the pointer less than 2 pixels. The same hand distance moves further when fast than when slow. Moving out and back at one speed returns to the start. Screen edges hold, including gaps between screens of different sizes. Reversing at an edge responds at once. Release undoes a small slip but leaves a fast flick alone. Every pixel on screens up to 7680 wide survives conversion to `SendInput` units.
 
 ### Task 4: Connect it
 
 **Produces:** `Controller(settings, mouse)` with `.handle(result: TrackResult, aspect: float)`, `.state`, `.error`, `.apply(settings)`, `.stop()`, and the `--debug --control` command.
 
-- [ ] Tests: a scripted hand moves a fake mouse. Nothing moves before a pinch. A real mouse move between pinches is respected. An error stops control and is reported, and tracking continues. The glide ends exactly on the target.
-- [ ] Live keys in the debug window: speed, smoothing, glide on or off, palm or knuckle.
-- [ ] Check on the laptop, update the docs, merge into `main`.
+- [x] Tests: a scripted hand moves a fake mouse. Nothing moves before a pinch. A real mouse move between pinches is respected. An error stops control and is reported, and tracking continues. The glide ends exactly on the target.
+- [x] Live keys in the debug window: speed, smoothing, glide on or off, palm or knuckle.
+- [x] Check on the laptop, update the docs, merge into `main`.

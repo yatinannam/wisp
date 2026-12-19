@@ -133,6 +133,7 @@ def test_live_keys_change_one_setting_each():
     assert adjust(s, "g").glide is not s.glide
     assert adjust(adjust(s, "k"), "k") == s
     assert adjust(s, "x") is s
+    assert adjust(s, "") is s
     for _ in range(200):
         s = adjust(adjust(s, "-"), "]")
     assert s.speed > 0.1 and s.min_cutoff > 0.05
