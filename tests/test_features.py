@@ -1,0 +1,41 @@
+import pytest
+
+from tests.hands import ASPECT, hand
+from wisp.features import measure
+
+
+@pytest.mark.parametrize("size", [0.15, 0.3, 0.6])
+def test_pinch_does_not_depend_on_distance_from_the_camera(size):
+    assert measure(hand(pinch=0.3, size=size), ASPECT).pinch == pytest.approx(0.3, abs=0.01)
+
+
+@pytest.mark.parametrize("aspect", [1.0, 4 / 3, 16 / 9])
+def test_frame_shape_does_not_stretch_distances(aspect):
+    found = measure(hand(size=0.3, aspect=aspect), aspect)
+    assert found.scale == pytest.approx(0.3, abs=0.001)
+    sideways = hand(size=0.3, aspect=aspect)
+    sideways.points[4] = sideways.points[8] + [0.3 * 0.2 / aspect, 0, 0]
+    assert measure(sideways, aspect).pinch == pytest.approx(0.2, abs=0.01)
+
+
+def test_anchor_points_are_in_frame_heights():
+    found = measure(hand(at=(0.5, 0.5)), ASPECT)
+    assert found.palm[0] == pytest.approx(0.5 * ASPECT, abs=0.05)
+    assert found.palm[1] == pytest.approx(0.5, abs=0.05)
+    assert found.knuckle[0] > found.palm[0]
+
+
+def test_palm_does_not_move_when_the_fingers_do():
+    opened, pinched = measure(hand(pinch=1.0), ASPECT), measure(hand(pinch=0.1), ASPECT)
+    assert opened.palm == pytest.approx(pinched.palm)
+
+
+def test_a_fist_is_curled_and_a_pinch_is_not():
+    assert measure(hand(pinch=0.2, curled=True), ASPECT).index_curled
+    assert not measure(hand(pinch=0.1), ASPECT).index_curled
+
+
+def test_a_collapsed_hand_does_not_divide_by_zero():
+    flat = hand()
+    flat.points[:] = 0.5
+    assert measure(flat, ASPECT).scale > 0
