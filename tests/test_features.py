@@ -25,6 +25,14 @@ def test_anchor_points_are_in_frame_heights():
     assert found.knuckle[0] > found.palm[0]
 
 
+def test_moving_right_counts_as_right():
+    """The camera faces the person, so its picture has to be mirrored."""
+    raw = hand(at=(0.5, 0.5))
+    further_right = hand(at=(0.6, 0.5))
+    assert further_right.points[0, 0] < raw.points[0, 0]
+    assert measure(further_right, ASPECT).palm[0] > measure(raw, ASPECT).palm[0]
+
+
 def test_palm_does_not_move_when_the_fingers_do():
     opened, pinched = measure(hand(pinch=1.0), ASPECT), measure(hand(pinch=0.1), ASPECT)
     assert opened.palm == pytest.approx(pinched.palm)

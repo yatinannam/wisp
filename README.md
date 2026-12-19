@@ -25,7 +25,7 @@ uv sync
 uv run python -m wisp --debug --control
 ```
 
-A window shows your camera with your hand outlined. Hold up your right hand, pinch thumb and index finger, and move. Let go to reposition your hand. Click the window and press Esc to close it. See [docs/TOOLING.md](docs/TOOLING.md) for more commands.
+A window shows your camera with your hand outlined. Hold up either hand, pinch thumb and index finger, and move. Let go to reposition your hand. Click the window and press Esc to close it. See [docs/TOOLING.md](docs/TOOLING.md) for more commands.
 
 ## Principles
 

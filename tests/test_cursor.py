@@ -67,6 +67,12 @@ def test_one_fast_sweep_crosses_most_of_the_screen():
     assert hand.rest()[0] > 1300
 
 
+def test_an_easy_hand_movement_crosses_the_screen():
+    hand = Hand(at=(0, 540))
+    hand.move((1.0, 0), 0.45)  # about 9 cm in under half a second
+    assert hand.rest()[0] > 1800
+
+
 def test_slow_movement_can_hit_a_small_link():
     hand = Hand()
     hand.move((0.04, 0), 0.5)  # about 4 mm of hand movement

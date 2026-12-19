@@ -163,3 +163,30 @@ Date: 2026-12-19. Decided by: Claude. Judge by feel with the `g` key.
 Date: 2026-12-19. Decided by: Claude, based on public test photos.
 
 In a fist, the thumb rests on the index finger at 0.20 hand sizes, which is under the 0.25 pinch limit. A pinch therefore cannot start while the index finger is curled, or until the hand has opened after a fist. Once a move has started, curling the finger does not end it.
+
+## D23. Either hand can be used
+
+Date: 2026-12-19. Decided by: Yatin, after trying M2. Replaces D19.
+
+Wisp watches both hands. The first one to pinch controls the pointer until it lets go, and the other is ignored meanwhile. Tracking takes 17 ms with a hand in view, up from 8 ms, and total CPU is about 4%. `--hand left` or `--hand right` still limits it to one.
+
+## D24. No waiting before a pinch
+
+Date: 2026-12-19. Requested by: Yatin, after trying M2. Values by Claude.
+
+- Keep the 300 ms wait. Safest, but noticeable every time the hand comes back.
+- **Be ready after 100 ms, and remember a pinch made before that (chosen).** The hand must still have been open for 60 ms first, so a hand sliding in already pinched does nothing.
+
+For M3: a stray pointer move is harmless, but a stray click is not. Clicks may need the hand to have been in view for longer. That check can be invisible, because it would only reject taps made right after the hand appears.
+
+## D25. Less arm movement
+
+Date: 2026-12-19. Requested by: Yatin. Values by Claude, to be tuned by feel.
+
+The pointer speeds up sooner and goes further: `fast_gain` 1.5 to 2.2, `fast_above` 4.0 to 2.5, `slow_gain` 0.25 to 0.3. A 9 cm movement in under half a second now crosses the whole screen. Slow movement stays nearly as precise as before.
+
+## D26. Tuned settings are saved
+
+Date: 2026-12-19. Decided by: Claude. Planned for M5, done now because tuning was lost at every restart.
+
+Changes made with the tuning keys are saved to `%APPDATA%\Wisp\settings.toml`. Only values that differ from the defaults are stored, so better defaults still arrive. Wrong values are skipped with a message, and a broken file is moved aside, not deleted.

@@ -2,6 +2,33 @@
 
 Newest first. Add an entry for every working session, in the same commit as the work. Say what changed, what was checked, and what comes next. Record failures too.
 
+## 2026-12-19: M2 fixes after the first real try
+
+Feedback from Yatin: pleasant to use, small targets are reachable after tuning, and no missed or false pinches. Sideways movement was mirrored, either hand should work, waiting for "ready" is annoying, and it takes too much arm movement.
+
+Changed:
+
+- Fixed the mirrored pointer. The camera faces the person, so its picture is the other way round. The debug window flipped it, but the pointer code did not.
+- Either hand now works (D23).
+- No noticeable wait before a pinch (D24).
+- Less arm movement needed (D25).
+- Tuned settings are saved (D26).
+
+Measured:
+
+| What | Result |
+|---|---|
+| Tracking with no hand, one hand, two hands | 10, 17 and 16 ms |
+| CPU in the same cases | 2.9%, 4.2% and 4.1% |
+
+Checked: 146 automated tests pass.
+
+Why the tests missed the mirroring: the made-up hands used the same wrong direction as the code. They now produce a camera's view of the hand, and one test checks that moving right moves the pointer right.
+
+Not tested: the new speed, the quicker start and switching hands, with a real hand.
+
+Next: M3, clicks and drags.
+
 ## 2026-12-19: M2 cursor
 
 Changed:
