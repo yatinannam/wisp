@@ -1,6 +1,6 @@
 # Gesture specification
 
-Status: draft. Replaces the gesture table in section 6 of the brief. Numbers are starting values to tune at M3, and every one of them is a setting.
+Status: approved 2026-12-19. Replaces the gesture table in section 6 of the brief. Numbers are starting values to tune at M3, and every one of them is a setting.
 
 Distances are divided by hand scale (wrist to middle-finger knuckle), so they work near to or far from the camera.
 

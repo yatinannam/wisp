@@ -1,6 +1,6 @@
 # Wisp v1 design
 
-Status: draft, waiting for approval. Date: 2026-12-19.
+Status: approved 2026-12-19. Updated the same day with M0 measurements.
 
 This document says what v1 is and why. The original request is in [BRIEF.md](BRIEF.md). Exact gesture behaviour is in [GESTURES.md](GESTURES.md). Reasons for individual choices are in [DECISIONS.md](DECISIONS.md).
 
@@ -69,13 +69,16 @@ Rules that keep it testable and safe:
 
 ## Latency budget
 
-Starting estimates, to be replaced by measurements at M1 and M2.
+Tracking and injection were measured on the target laptop during M0. Camera delay is still unknown and gets measured at M1.
 
 | Step | 30 FPS | 15 FPS |
 |---|---|---|
 | Wait for next camera frame, worst case | 33 ms | 67 ms |
-| Hand tracking | to measure | to measure |
-| Filter, mapping and injection | to measure | to measure |
+| Hand tracking, median | 25 ms | 25 ms |
+| Mouse injection | under 1 ms | under 1 ms |
+| Total before camera delay, worst case | about 58 ms | about 92 ms |
+
+At 30 FPS the worst case only just fits, so M1 has to confirm it with the real camera. If it does not fit, D11 in [DECISIONS.md](DECISIONS.md) gives the way out.
 
 At 15 FPS the target is missed before any processing starts. Many webcams drop to about that rate indoors (see [RESEARCH.md](RESEARCH.md)), so Wisp must ask the camera for a fixed 30 FPS, measure what it actually gets, and warn when it falls short.
 
@@ -94,7 +97,7 @@ One addition: M1 also runs an early PyInstaller size check, so a packaging probl
 
 ## Left to the builder
 
-- Cursor anchor: index knuckle or palm centre. Compare both at M2.
+- Cursor anchor: start with the palm centre, as the research suggests. Compare it with the index knuckle at M2.
 - Filter parameters and the acceleration curve.
 - Python 3.11 or 3.12, whichever gives the smaller working bundle.
 - Overlay drawing details, within the rule that it stays click-through and out of the tracking thread.
