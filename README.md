@@ -1,6 +1,6 @@
 # Wisp
 
-Control the Windows mouse with one hand in front of your laptop webcam. Pinch to move the cursor, tap your fingers to click, tap and hold to drag.
+Control the Windows mouse with one hand in front of your laptop webcam. Pinch to move the pointer, tap your fingers to click, and pinch with your middle finger to drag.
 
 **Status: early development. Moving, clicking and dragging work. Scrolling and pausing are not built yet.**
 
