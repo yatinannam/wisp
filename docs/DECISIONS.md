@@ -275,3 +275,19 @@ Date: 2026-12-19. Decided by: Claude. Open to change.
 Date: 2026-12-19. Decided by: Claude. Adds to D34.
 
 The pointer followed a point close to the knuckles, which swings when the hand tilts at the wrist. It now follows the point halfway between wrist and knuckles. In the second recording this cut the movement caused during turns by about 14%. That is a small gain, so some effect of turning will remain.
+
+## D40. Judge the finger over the whole pinch, then lock it
+
+Date: 2026-12-19. Decided by: Claude, from a third recording.
+
+Yatin found that index and middle finger pinches get mixed up, depending on the angle of the hand. In the recording, 15% of pinches showed the other finger closer at some point, and Wisp switched as soon as one frame did. Looking at the whole pinch, they split clearly into two groups, with about 10% near the border. Wisp now lets every frame vote and settles the finger when movement starts.
+
+## D41. Train on the person's own hand
+
+Date: 2026-12-19. Suggested by: Yatin, who asked whether existing models or data could be used. Details by Claude.
+
+- Use an existing model as it is. The best match, Mausely's, found 62% of labelled index taps and none of the middle finger taps in Yatin's recording. See [RESEARCH.md](RESEARCH.md).
+- Train on public photos. No suitable set has middle finger pinches from a webcam.
+- **Reuse Mausely's hand measurements, and train a small model on the person's own hand (chosen).** A one-minute session covers different angles. Training takes under a second, needs no new library, and nothing leaves the computer.
+
+The session tests itself on two lessons it did not learn from. The model is only used if it is right at least 90% of the time and no worse than judging by distance.

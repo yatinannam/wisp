@@ -1,6 +1,6 @@
 # Credits
 
-No third-party application code has been copied into Wisp.
+Third-party work in this repository is listed below, with its licence.
 
 ## Included in this repository
 
@@ -8,6 +8,7 @@ No third-party application code has been copied into Wisp.
 |---|---|---|
 | [Graphify](https://github.com/Graphify-Labs/graphify) Claude Code skill | Apache-2.0 | `.claude/skills/graphify/` |
 | [MediaPipe hand landmarker model](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) by Google | Apache-2.0 | `wisp/models/hand_landmarker.task` |
+| Hand measurements from [Mausely](https://github.com/mahdidigitalx-oss/mausely), rewritten for Wisp | MIT, see [LICENSES/mausely-MIT.txt](LICENSES/mausely-MIT.txt) | `wisp/hand_model.py` |
 
 ## Libraries Wisp uses
 

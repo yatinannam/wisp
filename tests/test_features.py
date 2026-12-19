@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -87,6 +89,19 @@ def test_fingertips_outside_the_picture_are_noticed():
 def test_a_wrist_below_the_picture_is_fine():
     """The elbow rests on the desk, so the wrist is often cut off."""
     assert measure(hand(at=(0.5, 0.9)), ASPECT).fingers_in_view
+
+
+class AlwaysMiddle:
+    def which(self, points):
+        return np.full(len(points), -0.9)
+
+
+def test_a_trained_model_decides_which_finger_when_there_is_one():
+    plain = hand(pinch=0.1)
+    with_3d = replace(plain, world=np.zeros((21, 3), np.float32))
+    assert measure(with_3d, ASPECT).which > 0
+    assert measure(with_3d, ASPECT, AlwaysMiddle()).which == pytest.approx(-0.9)
+    assert measure(plain, ASPECT, AlwaysMiddle()).which > 0  # no 3D points, so judge by distance
 
 
 def test_a_collapsed_hand_does_not_divide_by_zero():

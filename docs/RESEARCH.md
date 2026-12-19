@@ -255,3 +255,27 @@ Effort: S is under half a day of work for one developer, M is one to two days, L
 - No camera was opened during M0, and no competitor was run. Comments on how they behave come from their code and documentation.
 - For the larger projects, only the gesture, smoothing, input, camera and packaging code was read.
 - Clones were taken on 2026-12-19 from each project's main branch.
+
+## Existing models and data for pinches
+
+Date: 2026-12-19. Question: can something already trained tell an index finger pinch from a middle finger pinch, at any angle, on a laptop CPU?
+
+| Candidate | What it offers | Licence | Verdict |
+|---|---|---|---|
+| [Mausely](https://github.com/mahdidigitalx-oss/mausely) gesture model | Move, index pinch, middle pinch, scroll and fist, from 81 hand measurements that ignore the angle | MIT | Best match, tested below |
+| [HaGRID v2](https://github.com/hukenovs/hagrid) | About 1 million photos with hand points | A variant of CC BY-SA 4.0 | No middle finger pinch |
+| [DeltaDorsal](https://github.com/hilab-open-source/deltadorsal) | Index, middle and ring finger pinches | CC BY 4.0 | Made for cameras worn on the head. The paper reports 87% for the middle finger. |
+| [WiLoR](https://github.com/rolpotamias/WiLoR) | More detailed 3D hands | CC BY-NC-ND | Non-commercial, and needs far more computing power |
+| MediaPipe Gesture Recognizer | Open palm, fist, victory and others | Apache-2.0 | No pinches |
+
+Mausely's model on labelled parts of Yatin's first recording:
+
+| Frames | Right |
+|---|---|
+| Index taps, fingers closed | 62% |
+| Index taps, fingers open | 100% |
+| Middle finger taps, fingers closed | 0%, all taken for an open hand |
+
+It learned from computer-made hands whose pinches are under 0.15 hand sizes apart. Yatin's are often 0.15 to 0.25. The test was also not quite fair: the model expects MediaPipe's separate 3D points, which the recordings did not contain yet. They do now.
+
+Its measurements are still useful. A model trained on them with wider computer-made pinches was right 99.7% of the time for side-on hands, against 96.9% for distance in the picture. Computer-made hands are easier than real ones, so only a real `--teach` session will show the true difference.

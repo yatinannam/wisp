@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -18,6 +20,16 @@ def test_a_recording_can_be_read_back(tmp_path):
     assert first.aspect == pytest.approx(ASPECT, abs=1e-3)
     assert second.hands == ()
     assert second.captured_at - first.captured_at == pytest.approx(0.0333, abs=1e-4)
+
+
+def test_3d_points_are_kept_when_there_are_any(tmp_path):
+    flat, full = hand(), replace(hand(), world=np.full((21, 3), 0.04, np.float32))
+    recorder = Recorder()
+    recorder.add(TrackResult(1, 0.0, 0.0, (flat, full), ASPECT))
+    recorder.save(tmp_path / "a.json")
+    hands = load(tmp_path / "a.json")[0].hands
+    assert hands[0].world is None
+    assert np.allclose(hands[1].world, 0.04)
 
 
 def test_recordings_start_at_zero_and_hold_only_numbers(tmp_path):

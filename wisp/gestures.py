@@ -19,7 +19,6 @@ class State(Enum):
     HOVER = "ready"
     PRESSED = "pinched"
     MOVE = "moving"
-    MIDDLE_PRESSED = "middle finger pinched"
     DRAG = "dragging"
     LOST = "hand lost"
 
@@ -31,9 +30,10 @@ class Action(Enum):
     LEFT_UP = "left up"
 
 
-PINCHING = (State.PRESSED, State.MOVE, State.MIDDLE_PRESSED, State.DRAG)
+PINCHING = (State.PRESSED, State.MOVE, State.DRAG)
 FOLLOWING = (State.MOVE, State.DRAG)  # the pointer follows the hand
-WITH_MIDDLE_FINGER = (State.MIDDLE_PRESSED, State.DRAG)
+CLEAR = 0.8  # how one-sided the votes must be to decide at once
+ENOUGH_VOTES = 6  # otherwise, frames to look at first
 
 
 class GestureMachine:
@@ -43,15 +43,15 @@ class GestureMachine:
         self._since = 0.0  # when the current state began
         self._actions = []
         self._button_is_down = False
-        self._index, self._middle = Pinch(settings), Pinch(settings)
-        self._last_pinch = self._index
+        self._pinch = Pinch(settings)
 
         self._appeared_at = 0.0
         self._pressed_at = None  # palm position when the pinch closed
+        self._votes = []  # which finger it looks like, one per frame of this pinch
+        self._other_finger_since = None
         self._can_be_tap = False
         self._tap_move_max = settings.tap_move_max
         self._move_ended_at = -1.0
-        self._middle_is_waiting = False  # closed, but the index finger is just as close
         self._lost_at = 0.0
         self._before_lost = State.NO_HAND
 
@@ -61,15 +61,15 @@ class GestureMachine:
 
     @settings.setter
     def settings(self, settings):
-        self._settings = self._index.settings = self._middle.settings = settings
+        self._settings = self._pinch.settings = settings
 
     @property
     def is_opening(self):
-        return self._active_pinch.is_opening
+        return self._pinch.is_opening
 
     @property
     def opened_at(self):
-        return self._last_pinch.opened_at
+        return self._pinch.opened_at
 
     def update(self, now, features, side):
         """The state after one tracking result. `features` is None without a hand."""
@@ -86,8 +86,7 @@ class GestureMachine:
 
     def let_go(self, now):
         """Drop whatever the hand is doing. The fingers must open before they can pinch again."""
-        self._index.forget()
-        self._middle.forget()
+        self._pinch.forget()
         self._enter(State.HOVER, now)
 
     # Hand missing
@@ -113,7 +112,7 @@ class GestureMachine:
         if self.state is State.NO_HAND:
             if not self._is_wanted(side):
                 return
-            self._index, self._middle = Pinch(self._settings), Pinch(self._settings)
+            self._pinch = Pinch(self._settings)
             self._appeared_at = now
             self._enter(State.ARMING, now)
 
@@ -121,81 +120,86 @@ class GestureMachine:
         if self.state is State.ARMING:
             self._arming(now, f, side)
         elif self.state is State.HOVER:
-            self._hover(now, f)
-        elif self.state in FOLLOWING:
-            if not self._active_pinch.closed:
-                self._move_ended_at = now
-                self._enter(State.HOVER, now)
-        else:
+            if self._pinch.just_closed:
+                self._press(now, f)
+        elif self.state is State.PRESSED:
             self._pressed(now, f)
+        elif not self._pinch.closed:
+            self._move_ended_at = now
+            self._enter(State.HOVER, now)
+        elif self._has_changed_fingers(now, f):
+            self._enter(State.HOVER, now)
+            self._press(now, f)
 
     def _watch_fingers(self, now, f):
-        if f.index_curled:
-            # A fist puts the thumb on the index finger. That is not a pinch, and neither is opening it.
-            if self.state not in PINCHING:
-                self._index.forget()
-                self._middle.forget()
-                return
+        """Follow one gap, to whichever finger is closer. Which finger it is gets decided separately."""
         s = self._settings
-        self._index.update(now, f.pinch, s.move_release_ms if self.state is State.MOVE else None)
-        if f.middle_curled and self.state not in WITH_MIDDLE_FINGER:
-            self._middle.forget()  # pointing, with the thumb resting on the folded finger
-        else:
-            self._middle.update(now, f.middle_pinch, s.drag_release_ms if self.state is State.DRAG else None)
+        pinching = self.state in PINCHING
+        if f.index_curled and not pinching:
+            # A fist puts the thumb on the index finger. That is not a pinch, and neither is opening it.
+            self._pinch.forget()
+            return
+        pointing = f.middle_curled and not pinching  # the thumb may rest on the folded middle finger
+        gap = f.pinch if pointing else min(f.pinch, f.middle_pinch)
+        release_ms = {State.MOVE: s.move_release_ms, State.DRAG: s.drag_release_ms}.get(self.state)
+        self._pinch.update(now, gap, release_ms)
 
     def _arming(self, now, f, side):
         # Labels can flicker, so the side only matters until the hand is accepted.
         if not self._is_wanted(side):
             self._enter(State.NO_HAND, now)
-        elif self._index.known and _ms(now - self._appeared_at) >= self._settings.arm_ms:
+        elif self._pinch.known and _ms(now - self._appeared_at) >= self._settings.arm_ms:
             self._enter(State.HOVER, now)
-            if self._index.closed:
+            if self._pinch.closed:
                 # Pinched while getting ready. Count it now, so nobody has to wait for Wisp.
-                self._press(State.PRESSED, now, f)
+                self._press(now, f)
 
-    def _hover(self, now, f):
-        self._middle_is_waiting = self._middle.just_closed or (self._middle_is_waiting and self._middle.closed)
-        if self._index.just_closed:
-            self._press(State.PRESSED, now, f)
-        elif self._middle_is_waiting and not self._index.closed:
-            if f.pinch > f.middle_pinch + self._settings.right_margin:
-                self._press(State.MIDDLE_PRESSED, now, f)
-
-    def _pressed(self, now, f):
-        """A pinch that has not moved yet. It can become a tap, a move or a drag."""
-        with_middle = self.state is State.MIDDLE_PRESSED
-        pinch = self._active_pinch
-        self._can_be_tap &= f.fingers_in_view
-        if with_middle and self._index.just_closed:
-            self.state = State.PRESSED  # the index finger joined in, so it is an index pinch
-        elif not pinch.closed:
-            duration = _ms((pinch.opened_at or now) - self._since)
-            s = self._settings
-            if self._can_be_tap and s.tap_min_ms <= duration <= s.tap_max_ms and not self._has_moved(f):
-                self._actions.append(Action.RIGHT_CLICK if with_middle else Action.CLICK)
-            self._enter(State.HOVER, now)
-        elif not pinch.is_opening and self._has_moved(f):
-            self._enter(State.DRAG if with_middle else State.MOVE, now)
-        elif with_middle and self._elapsed(now) > self._settings.tap_max_ms:
-            self._enter(State.DRAG, now)  # press and hold
-
-    # Helpers
-
-    @property
-    def _active_pinch(self):
-        return self._middle if self.state in WITH_MIDDLE_FINGER else self._index
-
-    def _press(self, state, now, f):
+    def _press(self, now, f):
         s = self._settings
-        self._pressed_at = f.palm
-        self._middle_is_waiting = False
-        regrip = state is State.PRESSED and _ms(now - self._move_ended_at) < s.regrip_ms
+        self._pressed_at, self._votes = f.palm, [f.which]
+        self._other_finger_since = None
+        regrip = _ms(now - self._move_ended_at) < s.regrip_ms
         self._tap_move_max = s.regrip_move_max if regrip else s.tap_move_max
         # Arriving and leaving hands make false pinches, so be strict about clicks.
         seen_long_enough = _ms(now - self._appeared_at) >= s.click_after_ms
         self._can_be_tap = seen_long_enough and f.fingers_in_view
-        self._enter(state, now)
-        self._last_pinch = self._active_pinch
+        self._enter(State.PRESSED, now)
+
+    def _pressed(self, now, f):
+        """A pinch that has not moved yet. It can become a tap, a move or a drag."""
+        s = self._settings
+        self._can_be_tap &= f.fingers_in_view
+        if not self._pinch.closed:
+            duration = _ms((self._pinch.opened_at or now) - self._since)
+            if self._can_be_tap and s.tap_min_ms <= duration <= s.tap_max_ms and not self._has_moved(f):
+                self._actions.append(Action.RIGHT_CLICK if self._is_middle_finger() else Action.CLICK)
+            self._enter(State.HOVER, now)
+            return
+        if self._pinch.is_opening:
+            return
+        self._votes.append(f.which)
+        # From here the finger is settled, so a hand that turns cannot switch between moving and dragging.
+        decided = len(self._votes) >= ENOUGH_VOTES or abs(np.median(self._votes)) >= CLEAR
+        if self._has_moved(f) and decided:
+            self._enter(State.DRAG if self._is_middle_finger() else State.MOVE, now)
+        elif self._is_middle_finger() and self._elapsed(now) > s.tap_max_ms:
+            self._enter(State.DRAG, now)  # press and hold
+
+    # Helpers
+
+    def _is_middle_finger(self):
+        """Judge the whole pinch. Seen from the side, single frames often show the wrong finger closer."""
+        return np.median(self._votes) < 0
+
+    def _has_changed_fingers(self, now, f):
+        """The thumb slid to the other finger without opening. The first finger is then well away from it."""
+        own_gap = f.middle_pinch if self.state is State.DRAG else f.pinch
+        if own_gap <= self._settings.finger_away:
+            self._other_finger_since = None
+        elif self._other_finger_since is None:
+            self._other_finger_since = now
+        since = self._other_finger_since
+        return since is not None and _ms(now - since) >= self._settings.drag_release_ms
 
     def _has_moved(self, f):
         return np.linalg.norm(f.palm - self._pressed_at) / f.scale > self._tap_move_max

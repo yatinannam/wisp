@@ -34,7 +34,7 @@ class Settings:
     tap_move_max: float = 0.07  # real taps stayed under 0.06, real moves went over 0.10
     regrip_ms: float = 200  # pinching again this soon after a move usually continues it
     regrip_move_max: float = 0.03  # so it needs less movement to start
-    right_margin: float = 0.08  # how much closer the middle finger must be than the index
+    finger_away: float = 0.42  # the pinching finger itself is never this far from the thumb
     click_after_ms: float = 300  # no clicks this soon after a hand appears
     arm_ms: float = 100  # a new hand must be seen this long
     open_ms: float = 60  # and be open this long, so a hand sliding in cannot pinch

@@ -6,7 +6,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
 EMOJI = re.compile("[\U0001f000-\U0001faff\u2600-\u27bf\u2b00-\u2bff\ufe0f\u20e3]")
-SAVES_PICTURES = re.compile(r"imwrite|imencode|VideoWriter\(|\.tofile\(|np\.save|\.tobytes\(")
+SAVES_PICTURES = re.compile(r"imwrite|imencode|VideoWriter\(|\.tofile\(|np\.save\(|\.tobytes\(")
+# These store hand positions. test_teach.py and test_hand_model.py check that nothing else gets in.
+MAY_SAVE_ARRAYS = {"hand_model.py", "teach.py"}
 
 
 def tracked_files():
@@ -27,7 +29,9 @@ def test_no_emojis_in_the_repo():
 
 def test_the_app_never_saves_camera_frames():
     for path in (ROOT / "wisp").rglob("*.py"):
-        assert not SAVES_PICTURES.search(path.read_text("utf-8")), path.name
+        text = path.read_text("utf-8")
+        assert not SAVES_PICTURES.search(text), path.name
+        assert "np.savez" not in text or path.name in MAY_SAVE_ARRAYS, path.name
 
 
 def test_no_pictures_or_videos_are_committed():
