@@ -2,3 +2,4 @@
 *.png binary
 *.ico binary
 *.task binary
+graphify-out/graph.json merge=graphify
