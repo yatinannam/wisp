@@ -127,3 +127,10 @@ Date: 2026-12-19. Decided by: Claude, open to change.
 
 - Call Media Foundation directly. No dependency, but a fair amount of code.
 - **`cv2-enumerate-cameras` (chosen).** MIT, 0.2 MB, and its numbers match OpenCV's. A camera without USB hardware IDs is treated as virtual.
+
+## D18. The knowledge graph is not committed
+
+Date: 2026-12-19. Decided by: Claude, open to change. Replaces the last paragraph of D8.
+
+- Commit the graph and its report. A fresh clone has them at once, but the report contains the latest commit's ID, so it is out of date as soon as it is committed. The leftover changes blocked switching branches after the M1 merge.
+- **Keep it on each machine (chosen).** The git hooks refresh it, and a new clone builds it with one command.

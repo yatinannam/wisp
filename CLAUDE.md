@@ -13,7 +13,7 @@ Windows app that controls the mouse with one hand through the webcam. Read `docs
 - One branch and pull request per milestone, small commits. Always merge finished work into `main` once its checks pass, without asking again. After each milestone, run the tests and report measured FPS, CPU and latency.
 - M0 ends with the "Features to adopt" table. Stop there for review.
 - The repo is inside OneDrive. Keep virtual environments and build output in `%LOCALAPPDATA%\wisp`.
-- Run `graphify update .` before committing.
+- Do not commit `graphify-out/`. Git hooks keep it fresh on each machine.
 
 ## graphify
 

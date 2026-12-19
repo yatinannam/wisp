@@ -33,6 +33,7 @@ Checked:
 Problems:
 
 - Speeds jumped between 10 ms and 70 ms for the same work. The cause was the Windows background slowdown.
+- Graphify rewrote its committed files after every commit, which blocked switching branches. The graph is no longer committed (D18).
 - MediaPipe cannot open its model from a folder with non-English letters in the name. Wisp loads the file itself to avoid this.
 
 Not tested:
