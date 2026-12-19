@@ -2,6 +2,37 @@
 
 Newest first. Add an entry for every working session, in the same commit as the work. Say what changed, what was checked, and what comes next. Record failures too.
 
+## 2026-12-19: Instant clicks and continuous tapping
+
+Feedback from Yatin: better, but after a single tap the hand has to open and reset before a double tap works. Turning the hand disturbs the pointer sometimes. Open to different gestures.
+
+Found in both recordings: during quick taps the fingers rest only about 0.30 apart and close to about 0.13. Wisp used fixed limits and never saw the hand as open.
+
+Changed: decisions D36 to D39. Clicks are sent at release, dragging uses the middle finger, and open and closed are judged by change.
+
+Results:
+
+| What | Before | Now |
+|---|---|---|
+| Time from release to click | about 250 ms | under 50 ms after the fingers open |
+| Taps found in the second recording | 28 | 44 |
+| Clicks from the 5 labelled double taps | 10 as double-clicks | 10 |
+
+Checked with real Windows input in test windows:
+
+- A click, then a sudden double tap, with the fingers never opening past 0.3: three clicks, and the word was selected.
+- Six quick taps: exactly six clicks.
+- Two clicks 650 ms apart count as a double-click while Wisp has control. At 900 ms they do not. The limit went back to 500 ms afterwards.
+- A middle finger drag selected single letters.
+
+292 automated tests pass.
+
+Not tested: middle finger drags with a real hand. Neither recording contains one.
+
+Note: Yatin's saved settings have glide turned off, so the pointer moves 30 times a second there, not 64.
+
+Next: confirm by hand, then M4, scrolling and pause.
+
 ## 2026-12-19: Tuning from a real hand
 
 Feedback from Yatin: movement is better, but turning the hand sometimes disturbs it. Double tap and drag is often missed. The camera picture freezes while dragging Wisp's window. Clicks feel slow. Yatin allowed the recording to be read.

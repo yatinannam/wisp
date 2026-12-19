@@ -248,3 +248,30 @@ Yatin reported that turning the hand disturbs the movement. In 55 recorded strok
 Date: 2026-12-19. Requested by: Yatin.
 
 Wisp should be able to control everything on the screen, its own window included, and the camera picture should stay visible for now. Windows freezes a program while its title bar is held, so Wisp now moves its window itself. M5 replaces this window with a smaller one that can be hidden.
+
+## D36. Drag with the middle finger, click at once
+
+Date: 2026-12-19. Decided by: Claude, after Yatin left the choice of gestures open. Replaces D1 and D31.
+
+- Keep tap-then-pinch for dragging. Every click has to wait 0.22 seconds to see whether a second pinch follows.
+- **Pinch with thumb and middle finger and move to drag (chosen).** Each finger pair now has one tap and one movement, and nothing has to wait. The old worry was that a slow right-click could become a drag. Since movement decides now and not time, it cannot.
+
+## D37. Compare finger positions with each other
+
+Date: 2026-12-19. Decided by: Claude, from two recordings. Replaces D32.
+
+Yatin had to open the hand and wait before tapping again. During quick taps the fingers rested only 0.28 to 0.35 apart, which fixed limits did not count as open. Wisp now looks at how far the gap rose or fell. The rules are in `wisp/pinch.py`.
+
+## D38. Raise Windows' double-click limit while in control
+
+Date: 2026-12-19. Decided by: Claude. Open to change.
+
+- Send two extra clicks for slow double taps. Works for files, but tapping a "next" button twice would press it three times.
+- Leave the limit at 0.5 seconds. Slow double taps become two separate clicks.
+- **Raise the limit to 0.8 seconds while Wisp has control (chosen).** Every tap stays exactly one click. This also affects the real mouse during that time. The person's own setting is restored at the end. Setting `double_click_ms` to 500 turns it off.
+
+## D39. Follow a point nearer the wrist
+
+Date: 2026-12-19. Decided by: Claude. Adds to D34.
+
+The pointer followed a point close to the knuckles, which swings when the hand tilts at the wrist. It now follows the point halfway between wrist and knuckles. In the second recording this cut the movement caused during turns by about 14%. That is a small gain, so some effect of turning will remain.

@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from wisp.input_win import Mouse, button_flags, to_absolute
+from wisp.input_win import DoubleClickTime, Mouse, button_flags, configured_double_click_ms, to_absolute
 
 
 @pytest.mark.parametrize(("start", "size"), [(0, 1920), (0, 1080), (-1920, 4480), (0, 7680), (-300, 1237)])
@@ -46,6 +46,34 @@ def test_clicks_are_complete_presses(sent):
     sent.clear()
     Mouse().click()
     assert sent == [0x02, 0x04]
-    sent.clear()
-    Mouse().double_click()
-    assert sent == [0x02, 0x04] * 2
+
+
+@pytest.fixture
+def windows_limit(monkeypatch):
+    """Pretends to be Windows, so tests do not change the real setting."""
+    calls = []
+    monkeypatch.setattr("wisp.input_win._set_double_click_ms", calls.append)
+    monkeypatch.setattr("wisp.input_win.configured_double_click_ms", lambda: 500)
+    return calls
+
+
+def test_the_double_click_limit_is_raised_and_put_back(windows_limit):
+    with DoubleClickTime(800):
+        assert windows_limit == [800]
+    assert windows_limit == [800, 500]
+
+
+def test_the_double_click_limit_is_put_back_after_an_error(windows_limit):
+    with pytest.raises(RuntimeError), DoubleClickTime(800):
+        raise RuntimeError
+    assert windows_limit[-1] == 500
+
+
+def test_a_longer_limit_chosen_by_the_person_is_kept(windows_limit):
+    with DoubleClickTime(400):
+        pass
+    assert windows_limit == []
+
+
+def test_the_configured_limit_can_be_read():
+    assert 100 <= configured_double_click_ms() <= 5000

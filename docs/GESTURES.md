@@ -1,43 +1,41 @@
 # Gesture specification
 
-Status: in use since M3. Tuned on 2026-12-19 from a 224 second recording of Yatin's hand.
+Status: in use since M3. Tuned on 2026-12-19 from two recordings of Yatin's hand, 507 seconds in total.
 
 Distances are divided by hand size (wrist to middle-finger knuckle), so they work near to or far from the camera. Every number is a setting in `wisp/config.py`. The main ones can be tuned live in the debug window, and all of them can be set in `%APPDATA%\Wisp\settings.toml`.
 
 ## Gestures
 
+| Fingers | Tap | Pinch and move |
+|---|---|---|
+| Thumb and index | Click. Two taps make a double-click. | Move the pointer, like a trackpad. Letting go freezes it so the hand can be repositioned. |
+| Thumb and middle | Right-click | Drag until release |
+
+Holding thumb and middle finger still for 0.8 seconds also presses the button, for press-and-hold.
+
+Planned for M4:
+
 | Gesture | Action |
 |---|---|
-| Thumb and index pinch, then move | Move the pointer, like a trackpad. Letting go freezes it so the hand can be repositioned. |
-| Thumb and index tap | Click |
-| Two taps | Double-click |
-| Tap, then pinch again and move | Drag until release |
-| Thumb and middle tap | Right-click |
-| Index and middle extended, others curled, move up or down | Scroll, faster the further from the start point (M4) |
-| Open palm held for 1 second | Pause or resume (M4) |
-| No hand for 10 seconds | Idle at a lower frame rate (M4) |
+| Index and middle extended, others curled, move up or down | Scroll, faster the further from the start point |
+| Open palm held for 1 second | Pause or resume |
+| No hand for 10 seconds | Idle at a lower frame rate |
 
 Either hand works. The first to pinch has control until it lets go.
 
 ## How gestures are told apart
 
-**Movement decides, not time.** A pinch that stays in place and ends within 0.8 seconds is a tap. A pinch that moves more than 0.07 hand sizes is a move. A still pinch that lasts longer than 0.8 seconds does nothing.
+**The finger decides the kind, movement decides the rest.** A pinch that stays in place and ends within 0.8 seconds is a tap. A pinch that moves more than 0.07 hand sizes is a move or a drag. Nothing has to wait to see what comes next, so a click is sent the moment the fingers open.
 
-**Nothing is clicked until the gesture is clear.** After a tap, Wisp waits up to 0.22 seconds for a second pinch.
+**Open and closed are relative.** People rest their fingers at very different distances, and while tapping quickly they barely open them. So Wisp compares each position with the ones just before it:
 
-| What the hand does | What Windows receives |
-|---|---|
-| Tap, then nothing | One complete click, at the end of the wait |
-| Tap, then a second tap | One complete double-click, at the second release |
-| Tap, then pinch and move | The button goes down when the movement starts, and up at release |
-| Tap, then pinch and hold still for 0.8 seconds | The button goes down and stays down until release |
+- Closing means the gap fell by 0.08 within 0.3 seconds, and is under 0.25.
+- Opening means the gap rose by 0.08 above the tightest point of the pinch, for two frames.
+- While moving, a loose pinch wobbles. There, the gap must rise by 0.12 above its usual value for 60 ms, or 100 ms during a drag.
 
-Only a drag ever holds the button. Because a double-click is sent in one go, it works however slowly the two taps were made.
+This is what allows tapping on and on without ever opening the hand wide.
 
-**Opening is judged by context.**
-
-- Between quick taps the fingers barely open. After a tight pinch that has not moved, opening by 0.08 for two frames is enough.
-- While moving or dragging, a loose pinch wobbles open for a frame or two. There, the fingers must stay apart by more than 0.35 for 60 ms. The pointer is held still during that time.
+**Every tap is exactly one click.** Windows turns two clicks into a double-click by itself if they are close enough in time. Its usual limit is 0.5 seconds, which some real double taps missed. While Wisp has control it raises the limit to 0.8 seconds, and then restores the person's own setting.
 
 ## Where the numbers come from
 
@@ -51,32 +49,40 @@ Only a drag ever holds the button. Because a double-click is sent in one go, it 
 | Index finger gap during a right-click tap | 0.29 to 0.58, with the middle finger at 0.16 to 0.21 |
 | Time the hand briefly went missing | mostly 30 to 450 ms |
 
-Replaying the labelled part of the recording:
+The second recording added this:
+
+| Measured | Value |
+|---|---|
+| Finger gap between taps in a quick series | 0.28 to 0.35 |
+| Time from one release to the next in a quick double tap | 0.16 to 0.34 s |
+
+Replaying the labelled part of the first recording:
 
 | Gesture | Done | M3 rules | Now |
 |---|---|---|---|
 | Single taps | 10 | 0 | 10 |
-| Double taps | 5 | 0 | 5 |
+| Clicks from 5 double taps | 10 | 1 | 10 |
 | Right-click taps | 4 visible | 0 | 4 |
 
-M3 allowed only 0.2 seconds for a tap, so nearly every tap became a move. Of the five double taps, one became a single click and two became drags.
+In the second recording, which has no labels, the rules before this change found 28 taps and these find 44. Changing the main limits up or down by a tenth to a third gave nearly the same results, so they do not depend on exact values.
 
-These results come from the same recording the numbers were tuned on, so a new recording is needed to confirm them.
+The numbers were tuned on these same recordings, and neither contains a middle finger drag.
 
 ## Gesture settings
 
 | Setting | Value | Meaning |
 |---|---|---|
-| `pinch_close` | 0.25 | A pinch starts below this |
-| `pinch_open` | 0.35 | A pinch ends if it stays above this |
+| `pinch_close` | 0.25 | Never pinched above this |
+| `pinch_open`, `pinch_open_min` | 0.35, 0.2 | Always open above the first, never below the second |
 | `pinch_wide` | 0.5 | A pinch that has not moved ends at once above this |
-| `tap_release_ms`, `move_release_ms` | 30, 60 | How long "stays" is for a still pinch, and while moving |
-| `tight_pinch`, `tap_rise` | 0.17, 0.08 | After a pinch tighter than the first, opening by the second is enough |
+| `tap_rise`, `move_rise` | 0.08, 0.12 | Change in the gap that counts as opening or closing, when still and while moving |
+| `tight_pinch` | 0.17 | Below this, half of `tap_rise` is enough to close |
+| `tap_release_ms`, `move_release_ms`, `drag_release_ms` | 30, 60, 100 | How long the fingers must stay open |
 | `tap_min_ms`, `tap_max_ms` | 50, 800 | Shortest and longest tap |
 | `tap_move_max` | 0.07 | Most movement allowed in a tap |
-| `second_pinch_ms` | 220 | Time to pinch again after a tap |
+| `double_click_ms` | 800 | Windows' double-click limit while Wisp has control |
+| `regrip_ms`, `regrip_move_max` | 200, 0.03 | Pinching again this soon after a move continues it after less movement |
 | `right_margin` | 0.08 | How much closer the middle finger must be than the index finger |
-| `settle_ms` | 150 | No taps this soon after a move |
 | `click_after_ms` | 300 | No clicks this soon after a hand appears |
 | `arm_ms`, `open_ms` | 100, 60 | How long a new hand must be seen, and be open |
 | `lost_grace_ms` | 400 | How long the hand can vanish before everything is released |
@@ -93,7 +99,7 @@ These results come from the same recording the numbers were tuned on, so a new r
 | `still_radius` | 0.0025 | Wobble smaller than this share of the screen height is hidden |
 | `rewind_ms`, `rewind_max` | 90, 0.08 | On release, go back to where the pointer was when the fingers began to open, if it had settled there |
 | `glide`, `glide_ms` | on, 24 | Small steps between camera frames |
-| `anchor` | palm | Point the pointer follows |
+| `anchor` | palm | Point the pointer follows. "palm" is halfway between wrist and knuckles, which moves less when the hand tilts. If the wrist is outside the picture, it is nearer the knuckles. |
 
 ## States
 
@@ -101,13 +107,11 @@ These results come from the same recording the numbers were tuned on, so a new r
 |---|---|---|---|
 | `NO_HAND` | frozen | up | A hand appears: `ARMING` |
 | `ARMING` | frozen | up | Seen and open for long enough: `HOVER`. A pinch made in between counts as soon as it is ready. |
-| `HOVER` | frozen | up | Index pinch: `PRESSED`. Middle pinch: `RIGHT_PRESSED` |
-| `PRESSED` | frozen | up | Moved: `MOVE`. Tap: `TAP_PENDING`. Other release: `HOVER` |
+| `HOVER` | frozen | up | Index pinch: `PRESSED`. Middle pinch: `MIDDLE_PRESSED` |
+| `PRESSED` | frozen | up | Moved: `MOVE`. Tap: click, `HOVER`. Other release: `HOVER` |
 | `MOVE` | follows hand | up | Release: `HOVER` |
-| `TAP_PENDING` | frozen | up | Wait ends: click, `HOVER`. Second pinch: `SECOND_PRESS` |
-| `SECOND_PRESS` | frozen | up | Tap: double-click, `HOVER`. Moved, or held for `tap_max_ms`: `DRAG` |
 | `DRAG` | follows hand | down | Release: `HOVER` |
-| `RIGHT_PRESSED` | frozen | up | Tap: right-click, `HOVER`. Moved: `HOVER`. Index finger joins: `PRESSED` |
+| `MIDDLE_PRESSED` | frozen | up | Tap: right-click, `HOVER`. Moved, or held for `tap_max_ms`: `DRAG`. Index finger joins: `PRESSED` |
 | `LOST` | frozen | unchanged | Hand back in time: the state before. Otherwise: `NO_HAND` |
 | `SCROLL` (M4) | frozen | up | Pose ends: `HOVER` |
 | `PAUSED` (M4) | frozen | up | Open palm held again, or hotkey |
@@ -122,7 +126,8 @@ These results come from the same recording the numbers were tuned on, so a new r
 6. If the other hand pinches while one has control, it must open before it can take over.
 7. A fist is not a pinch. A pinch cannot start while the index finger is curled, and the hand must open after a fist.
 8. A tap with the thumb, index or middle fingertip outside the picture is not a click.
-9. If the thumb touches the index and middle fingers together, it is a left pinch. The middle finger must open again before it can right-click, and it cannot right-click while curled.
+9. If the thumb touches the index and middle fingers together, it is an index pinch. The middle finger must open again before it counts, and it does not count while curled.
+10. Wisp puts Windows' double-click limit back when it stops. Windows forgets the change at sign-out, so not even a crash makes it permanent.
 
 ## Tests
 

@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 
 from tests.hands import ASPECT, hand
@@ -36,6 +37,33 @@ def test_moving_right_counts_as_right():
 def test_palm_does_not_move_when_the_fingers_do():
     opened, pinched = measure(hand(pinch=1.0), ASPECT), measure(hand(pinch=0.1), ASPECT)
     assert opened.palm == pytest.approx(pinched.palm)
+
+
+def tilted(degrees):
+    """The hand turned around its wrist, like a tilt without moving the arm."""
+    found = hand()
+    points = found.points[:, :2] * (ASPECT, 1)
+    angle = np.radians(degrees)
+    turn = np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
+    found.points[:, :2] = ((points - points[0]) @ turn.T + points[0]) / (ASPECT, 1)
+    return measure(found, ASPECT)
+
+
+def test_turning_the_wrist_moves_the_hand_centre_less_than_the_palm():
+    straight, turned = tilted(0), tilted(15)
+    centre = np.linalg.norm(turned.centre - straight.centre)
+    palm = np.linalg.norm(turned.palm - straight.palm)
+    assert centre < 0.7 * palm
+
+
+def test_moving_the_whole_hand_moves_the_centre_just_as_far():
+    here, there = measure(hand(at=(0.4, 0.5)), ASPECT), measure(hand(at=(0.6, 0.5)), ASPECT)
+    assert there.centre - here.centre == pytest.approx(there.palm - here.palm, abs=1e-6)
+
+
+def test_a_wrist_below_the_picture_is_noticed():
+    assert measure(hand(at=(0.5, 0.5)), ASPECT).wrist_in_view
+    assert not measure(hand(at=(0.5, 0.9)), ASPECT).wrist_in_view
 
 
 def test_a_fist_is_curled_and_a_pinch_is_not():

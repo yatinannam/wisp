@@ -18,19 +18,23 @@ class Settings:
     anchor: str = "palm"  # the point the pointer follows: "palm" or "knuckle"
 
     # Gestures. Distances are in hand sizes (wrist to middle knuckle).
-    pinch_close: float = 0.25
-    pinch_open: float = 0.35  # open if it stays above this
+    pinch_close: float = 0.25  # never pinched above this
+    pinch_open: float = 0.35  # always open above this
+    pinch_open_min: float = 0.2  # never open below this
     pinch_wide: float = 0.5  # a pinch that has not moved opens at once above this
-    tap_release_ms: float = 30  # how long "stays" is for a pinch that has not moved
-    move_release_ms: float = 60  # and while moving or dragging
-    tight_pinch: float = 0.17  # after a pinch this tight, opening by tap_rise is enough
-    tap_rise: float = 0.08
+    tight_pinch: float = 0.17
+    tap_rise: float = 0.08  # fingers open or close when the gap changes by this much
+    move_rise: float = 0.12  # the same while moving or dragging, where it wobbles more
+    tap_release_ms: float = 30  # how long the fingers must stay open
+    move_release_ms: float = 60
+    drag_release_ms: float = 100  # longer, because dropping something halfway is annoying
     tap_min_ms: float = 50
     tap_max_ms: float = 800
+    double_click_ms: float = 800  # Windows' own limit while Wisp has control, usually 500
     tap_move_max: float = 0.07  # real taps stayed under 0.06, real moves went over 0.10
-    second_pinch_ms: float = 220  # after a tap, time to pinch again for a double-click or drag
+    regrip_ms: float = 200  # pinching again this soon after a move usually continues it
+    regrip_move_max: float = 0.03  # so it needs less movement to start
     right_margin: float = 0.08  # how much closer the middle finger must be than the index
-    settle_ms: float = 150  # no taps this soon after a move
     click_after_ms: float = 300  # no clicks this soon after a hand appears
     arm_ms: float = 100  # a new hand must be seen this long
     open_ms: float = 60  # and be open this long, so a hand sliding in cannot pinch
