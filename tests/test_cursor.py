@@ -117,6 +117,43 @@ def test_letting_go_undoes_a_small_slip():
     assert after == before
 
 
+def test_letting_go_goes_back_to_where_the_fingers_began_to_open():
+    """A slow opening can drag the hand along for longer than the usual rewind."""
+    hand = Hand()
+    before = hand.rest(1.0)
+    opened_at = hand.now
+    hand.move((0.1, 0.05), 0.2)
+    assert hand.mover.end(hand.now, opened_at) == before
+
+
+def test_letting_go_while_still_moving_does_not_jump_back():
+    """Letting go to reposition the hand is often done on the move."""
+    hand = Hand()
+    where = hand.move((0.25, 0), 0.6)
+    assert hand.mover.end(hand.now, hand.now - 0.1) == where
+
+
+def test_the_pointer_waits_while_the_fingers_open():
+    hand = Hand()
+    before = hand.rest(1.0)
+    for i in range(1, 6):
+        hand.now += hand.step
+        hand.mover.wait(hand.now, hand.palm + [0.02 * i, 0], SCALE)
+    hand.palm = hand.palm + [0.1, 0]
+    assert hand.rest(0.3) == pytest.approx(before, abs=3)
+
+
+def test_steady_hand_speed_gives_steady_pointer_speed():
+    """Noise in the hand position must not make the pointer surge."""
+    hand, seen = Hand(at=(100, 540)), []
+    noise = np.random.default_rng(5).normal(0, 0.0015, (36, 2))
+    for i, n in enumerate(noise, 1):
+        hand.now += hand.step
+        seen.append(hand.mover.move(hand.now, np.array([0.3 + 0.012 * i, 0.5]) + n, SCALE)[0])
+    steps = np.diff(seen)[12:]
+    assert steps.std() / steps.mean() < 0.2
+
+
 def test_letting_go_during_a_flick_does_not_jump_back():
     hand = Hand(at=(300, 540))
     where = hand.move((0.8, 0), 0.25)

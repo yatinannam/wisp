@@ -4,6 +4,7 @@ import cv2
 import numpy as np
 
 from wisp.control import adjust
+from wisp.window import SmoothDrag
 
 TITLE = "Wisp debug"
 ESC = 27
@@ -77,6 +78,7 @@ def show(pipeline, controller):
     cv2.namedWindow(TITLE, cv2.WINDOW_AUTOSIZE)
     try:
         cv2.setWindowProperty(TITLE, cv2.WND_PROP_TOPMOST, 1)
+        dragging = SmoothDrag(TITLE)  # noqa: F841, must stay alive while the window is open
         while True:
             snap = pipeline.snapshot()
             if snap.frame is not None:

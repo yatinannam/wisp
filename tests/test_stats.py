@@ -1,6 +1,7 @@
+import numpy as np
 import pytest
 
-from wisp.stats import CpuMeter, DelayMeter, RateMeter, low_light_warning
+from wisp.stats import CpuMeter, DelayMeter, RateMeter, SteadyClock, low_light_warning
 
 
 def ticked(fps, seconds):
@@ -70,3 +71,45 @@ def test_a_frozen_camera_is_not_blamed_on_the_light():
     message = low_light_warning(camera_fps=0, running_s=5)
     assert "stopped" in message
     assert "light" not in message
+
+
+def steady(arrivals):
+    clock = SteadyClock()
+    return np.array([clock(a) for a in arrivals])
+
+
+def clumped(seconds, rng=np.random.default_rng(3)):
+    """Arrival times as recorded on the target laptop: 48, 48 and 2 ms apart."""
+    true = np.arange(0, seconds, 1 / 30)
+    late = np.array([0.000, 0.015, 0.030])[np.arange(len(true)) % 3]
+    return true, true + late + rng.uniform(0, 0.003, len(true))
+
+
+def test_clumped_frames_get_even_times():
+    _, arrivals = clumped(10)
+    gaps = np.diff(steady(arrivals))[60:]
+    assert np.diff(arrivals)[60:].std() > 0.015
+    assert gaps.std() < 0.003
+    assert gaps.mean() == pytest.approx(1 / 30, abs=0.0005)
+
+
+def test_steady_times_always_increase_and_never_run_ahead():
+    _, arrivals = clumped(10)
+    times = steady(arrivals)
+    assert (np.diff(times) > 0).all()
+    assert (times <= arrivals + 1e-9).all()
+    assert (arrivals - times).max() < 0.06
+
+
+def test_a_change_of_frame_rate_is_followed():
+    arrivals = np.r_[np.arange(0, 5, 1 / 30), np.arange(5, 12, 1 / 15)]
+    times = steady(arrivals)
+    assert np.diff(times)[-20:].mean() == pytest.approx(1 / 15, abs=0.002)
+    assert (arrivals - times)[-20:].max() < 0.05
+
+
+def test_a_pause_does_not_leave_the_clock_behind():
+    arrivals = np.r_[np.arange(0, 3, 1 / 30), np.arange(5, 8, 1 / 30)]
+    times = steady(arrivals)
+    after = np.searchsorted(arrivals, 5)
+    assert arrivals[after] - times[after] < 0.05

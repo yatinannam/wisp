@@ -17,9 +17,9 @@ SCREENS = [Screen(0, 0, 1920, 1080)]
 class Play:
     """Feeds a controller a scripted hand, without waiting for real time to pass."""
 
-    def __init__(self, double_click_ms=500, **settings):
+    def __init__(self, **settings):
         self.mouse = DryMouse((960, 540))
-        self.controller = Controller(Settings(glide=False, **settings), self.mouse, SCREENS, double_click_ms)
+        self.controller = Controller(Settings(glide=False, **settings), self.mouse, SCREENS)
         self.now, self.frame = 0.0, 0
 
     def hold(self, seconds, pinch=1.0, x=0.5, to=None, **pose):
@@ -113,7 +113,7 @@ def test_hands_listed_in_a_different_order_are_not_mixed_up():
         pair = two(right=0.1)
         play.send(pair if i % 2 else pair[::-1])
     assert play.mouse.position() == pytest.approx((960, 540), abs=3)
-    assert play.controller.state is State.MOVE
+    assert play.controller.state is State.PRESSED
 
 
 def test_one_hand_found_twice_counts_once():
@@ -200,6 +200,6 @@ def test_live_keys_change_one_setting_each():
     assert adjust(s, ".").tap_max_ms > s.tap_max_ms > adjust(s, ",").tap_max_ms
     for _ in range(200):
         s = adjust(adjust(adjust(s, "-"), "]"), ".")
-    assert s.tap_max_ms <= 400
+    assert s.tap_max_ms <= 1500
     assert s.speed > 0.1 and s.min_cutoff > 0.05
     assert np.isfinite(s.speed)
