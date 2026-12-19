@@ -1,0 +1,81 @@
+"""The only module that moves the Windows mouse."""
+
+import ctypes
+from ctypes import wintypes
+
+from wisp.cursor import Screen
+
+INPUT_MOUSE = 0
+MOVE, ABSOLUTE, VIRTUAL_DESK = 0x0001, 0x8000, 0x4000
+LEFT_EDGE, TOP_EDGE, WIDTH, HEIGHT = 76, 77, 78, 79  # of all screens together
+PER_MONITOR_AWARE_V2 = -4
+
+
+class _MouseInput(ctypes.Structure):
+    _fields_ = [
+        ("dx", wintypes.LONG),
+        ("dy", wintypes.LONG),
+        ("data", wintypes.DWORD),
+        ("flags", wintypes.DWORD),
+        ("time", wintypes.DWORD),
+        ("extra", ctypes.c_size_t),
+    ]
+
+
+class _Union(ctypes.Union):
+    _fields_ = [("mouse", _MouseInput)]
+
+
+class _Input(ctypes.Structure):
+    _fields_ = [("type", wintypes.DWORD), ("union", _Union)]
+
+
+_user32 = ctypes.WinDLL("user32", use_last_error=True)
+_user32.SendInput.argtypes = [wintypes.UINT, ctypes.POINTER(_Input), ctypes.c_int]
+_user32.SetProcessDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+_MONITOR_CALLBACK = ctypes.WINFUNCTYPE(
+    wintypes.BOOL, wintypes.HMONITOR, wintypes.HDC, ctypes.POINTER(wintypes.RECT), wintypes.LPARAM
+)
+_user32.EnumDisplayMonitors.argtypes = [wintypes.HDC, ctypes.c_void_p, _MONITOR_CALLBACK, wintypes.LPARAM]
+
+
+def use_real_pixels():
+    """Call before opening any window. Otherwise display scaling makes positions wrong."""
+    return bool(_user32.SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2))
+
+
+def screens():
+    found = []
+
+    def add(_monitor, _dc, rect, _data):
+        r = rect.contents
+        found.append(Screen(r.left, r.top, r.right - r.left, r.bottom - r.top))
+        return True
+
+    _user32.EnumDisplayMonitors(None, None, _MONITOR_CALLBACK(add), 0)
+    return found
+
+
+def to_absolute(pixel, start, size):
+    """SendInput's 0 to 65535 units for a pixel, rounded up so Windows lands on that exact pixel."""
+    return -(-(pixel - start) * 65536 // size)
+
+
+class Mouse:
+    def position(self):
+        point = wintypes.POINT()
+        _user32.GetCursorPos(ctypes.byref(point))
+        return point.x, point.y
+
+    def move_to(self, x, y):
+        """Absolute moves skip Windows' own pointer speed and acceleration."""
+        edge = _user32.GetSystemMetrics
+        self._send(
+            MOVE | ABSOLUTE | VIRTUAL_DESK,
+            to_absolute(x, edge(LEFT_EDGE), edge(WIDTH)),
+            to_absolute(y, edge(TOP_EDGE), edge(HEIGHT)),
+        )
+
+    def _send(self, flags, dx=0, dy=0):
+        event = _Input(INPUT_MOUSE, _Union(_MouseInput(dx, dy, 0, flags, 0, 0)))
+        return _user32.SendInput(1, ctypes.byref(event), ctypes.sizeof(_Input)) == 1

@@ -2,6 +2,46 @@
 
 Newest first. Add an entry for every working session, in the same commit as the work. Say what changed, what was checked, and what comes next. Record failures too.
 
+## 2026-12-19: M2 cursor
+
+Changed:
+
+- Pinching and moving the hand now moves the real pointer. Letting go freezes it.
+- Added smoothing, acceleration, screen edges, undo of small slips on release, and gliding between camera frames.
+- Added live tuning keys to the debug window.
+- Decisions D19 to D22.
+
+Feedback from Yatin on M1: the left and right labels are correct, and the window ran smoothly. The frame rate in a dim room was not read, so that is still unmeasured.
+
+Measured on the target laptop:
+
+| What | Result |
+|---|---|
+| Control work per frame | 0.35 ms |
+| Pointer steps | 64 per second |
+| Real camera with the debug window | 29 FPS, 10 ms median, 18 ms p95, 3.9% CPU |
+| Smoothing delay, simulated | 11 ms fast, 34 ms slow |
+| Shake with a still hand, simulated noise | under 2 pixels |
+
+Checked:
+
+- 128 automated tests pass. They use made-up hands at 15 and 30 FPS.
+- The real pointer lands on the exact pixel, including all four corners.
+
+Problems:
+
+- The pointer first stopped 2 pixels short of the screen edges. Fixed.
+- One early check missed the exact pixel 5 times out of 8. It never happened again in more than 280 moves, so the touchpad was probably touched during that run.
+- A fist counted as a pinch (D22).
+
+Not tested:
+
+- A real hand moving the real pointer. How it feels is the main open question.
+- The noise level of this camera. The simulated level is a guess.
+- More than one screen, except in simulation.
+
+Next: tune by feel, then M3, clicks and drags.
+
 ## 2026-12-19: M1 tracking
 
 Changed:

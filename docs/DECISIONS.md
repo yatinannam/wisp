@@ -134,3 +134,32 @@ Date: 2026-12-19. Decided by: Claude, open to change. Replaces the last paragrap
 
 - Commit the graph and its report. A fresh clone has them at once, but the report contains the latest commit's ID, so it is out of date as soon as it is committed. The leftover changes blocked switching branches after the M1 merge.
 - **Keep it on each machine (chosen).** The git hooks refresh it, and a new clone builds it with one command.
+
+## D19. Track one hand
+
+Date: 2026-12-19. Decided by: Claude, based on measurements. Open to change.
+
+- Watch for two hands and pick the right one. Always finds the chosen hand, but takes 17 ms per frame, not 8 ms, whenever only one hand is visible.
+- **Watch for one, and ignore it if it is the wrong one (chosen).** If the other hand is seen first, the debug window says it is being ignored, and the chosen hand is found once the other one leaves.
+
+The default is the right hand. `--hand left` and `--hand either` change it.
+
+## D20. How the pointer is moved
+
+Date: 2026-12-19. Decided by: Claude.
+
+- Send relative moves. Windows would add its own pointer speed and acceleration on top of Wisp's.
+- **Send exact positions (chosen).** Wisp controls the speed fully. Each pinch starts from where the pointer is, so the real mouse and Wisp can be mixed.
+
+## D21. Small steps between camera frames
+
+Date: 2026-12-19. Decided by: Claude. Judge by feel with the `g` key.
+
+- Jump to each new position. Least delay, but only 30 steps a second, which can look choppy.
+- **Glide there in three steps (chosen).** About 64 steps a second in testing. The last step lands 16 ms later.
+
+## D22. Telling a fist from a pinch
+
+Date: 2026-12-19. Decided by: Claude, based on public test photos.
+
+In a fist, the thumb rests on the index finger at 0.20 hand sizes, which is under the 0.25 pinch limit. A pinch therefore cannot start while the index finger is curled, or until the hand has opened after a fist. Once a move has started, curling the finger does not end it.

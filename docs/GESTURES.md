@@ -46,6 +46,7 @@ The cost is that a single click finishes up to 250 ms after the tap. Most button
 | `arm_ms` | 300 | Steady tracking needed before a new hand can act |
 | `pause_hold_ms` | 1000 | Open palm hold |
 | `idle_after_s` | 10 | No-hand time before idling |
+| `rewind_ms`, `rewind_max` | 90, 0.04 | On release, undo movement from the last 90 ms if it was under 4% of the screen height. A longer move was meant, so it stays. |
 | `lost_grace_ms` | 150 | How long the hand can vanish before buttons are released |
 
 `second_pinch_ms` is 250 and not the brief's 350 for a reason. Windows measures a double-click from press to press, with a default limit of 500 ms. The worst case here is `second_pinch_ms + tap_max_ms`. At 350 that is 550 ms, so slow double taps would fail. At 250 it is 450 ms. Wisp reads the real limit with `GetDoubleClickTime()` and caps the window to fit.
@@ -75,6 +76,22 @@ The cost is that a single click finishes up to 250 ms after the tap. Most button
 4. Any other gesture during `TAP_PENDING` finishes the pending click before it starts.
 5. When movement starts, it starts from the current hand position, so the cursor never jumps to catch up.
 6. Only the chosen hand is used. A second hand is ignored.
+7. A fist is not a pinch. A pinch cannot start while the index finger is curled, and the hand must open after a fist.
+8. If the hand moves while it is lost, the pointer does not jump to follow.
+
+## Pointer feel
+
+These are in `wisp/config.py` and can be tuned live in the debug window.
+
+| Setting | Start value | Meaning |
+|---|---|---|
+| `speed` | 1.0 | Overall pointer speed |
+| `slow_gain`, `fast_gain` | 0.25, 1.5 | Screen heights moved per hand size of movement, slow and fast |
+| `slow_below`, `fast_above` | 0.5, 4.0 | Hand sizes per second that count as slow and fast |
+| `min_cutoff`, `beta` | 1.0, 20 | One Euro filter: steadiness and response |
+| `still_radius` | 0.0025 | Wobble smaller than this share of the screen height is hidden |
+| `glide` | on | Small steps between camera frames |
+| `anchor` | palm | Point the pointer follows |
 
 ## Tests required at M3
 
@@ -85,3 +102,4 @@ The cost is that a single click finishes up to 250 ms after the tap. Most button
 - Hand entering while pinched: no events.
 - Pinch distance hovering around the thresholds: no flicker.
 - Slowest allowed double tap stays inside the Windows limit.
+- A pointing hand with the thumb resting on the middle finger: no right click. On a public test photo that distance is 0.21, under the pinch limit.

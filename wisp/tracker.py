@@ -33,6 +33,7 @@ class TrackResult:
     captured_at: float
     finished_at: float
     hand: Hand | None
+    aspect: float  # frame width divided by height
 
 
 def hand_from_result(result):
@@ -67,7 +68,8 @@ class Tracker:
                 return
             # MediaPipe needs every timestamp to be later than the one before.
             self._last_ms = max(self._last_ms + 1, int(frame.captured_at * 1000))
-            self._waiting[self._last_ms] = (frame.number, frame.captured_at)
+            height, width = frame.image.shape[:2]
+            self._waiting[self._last_ms] = (frame.number, frame.captured_at, width / height)
             rgb = cv2.cvtColor(frame.image, cv2.COLOR_BGR2RGB)
             self._landmarker.detect_async(
                 mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), self._last_ms
@@ -80,10 +82,10 @@ class Tracker:
             landmarker.close()
 
     def _finished(self, result, _image, timestamp_ms):
-        number, captured_at = self._waiting.pop(timestamp_ms)
+        number, captured_at, aspect = self._waiting.pop(timestamp_ms)
         # Anything older was dropped by MediaPipe and will never finish.
         for old in [ms for ms in list(self._waiting) if ms < timestamp_ms]:
             self._waiting.pop(old, None)
         self._on_result(
-            TrackResult(number, captured_at, time.perf_counter(), hand_from_result(result))
+            TrackResult(number, captured_at, time.perf_counter(), hand_from_result(result), aspect)
         )
