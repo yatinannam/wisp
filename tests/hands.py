@@ -6,7 +6,7 @@ the person, so its picture is the other way round, and hand() returns that.
 
 import numpy as np
 
-from wisp.features import Features
+from wisp.features import Features, which_finger
 from wisp.tracker import Hand
 
 ASPECT = 4 / 3
@@ -44,6 +44,7 @@ def features(pinch=1.0, at=(0.5, 0.5), scale=0.3, curled=False, middle=1.0, midd
     return Features(
         pinch=pinch,
         middle_pinch=middle,
+        which=which_finger(pinch, middle),
         scale=scale,
         palm=np.array(at, float),
         centre=np.array(at, float),

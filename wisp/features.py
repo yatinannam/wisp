@@ -12,6 +12,8 @@ PALM = [0, 5, 9, 13, 17]
 # Fingertip distance from the wrist compared with the middle joint's. Public
 # test photos gave 0.61 to 0.68 for curled fingers and 1.32 to 1.38 for straight.
 CURLED_BELOW = 0.85
+# In recordings, whole pinches split into two groups on either side of this difference.
+EVEN = 0.03
 EDGE = 0.01  # this close to the edge of the picture, a fingertip is a guess
 
 
@@ -21,12 +23,18 @@ class Features:
     middle_pinch: float  # thumb tip to middle tip, in hand sizes
     scale: float  # hand size in frame heights
     palm: np.ndarray  # x, y in frame heights, as the person sees them: x grows to their right
+    which: float  # 1 means surely the index finger, -1 surely the middle finger
     centre: np.ndarray  # between wrist and knuckles, which moves less when the hand tilts
     knuckle: np.ndarray
     wrist_in_view: bool  # outside the picture, the wrist is only a guess
     index_curled: bool
     middle_curled: bool
     fingers_in_view: bool  # thumb, index and middle fingertips
+
+
+def which_finger(index_gap, middle_gap):
+    """Judge one frame by distance alone. Both fingers equally close counts as the index finger."""
+    return float(np.clip((middle_gap - index_gap + EVEN) / 0.2, -1, 1))
 
 
 def measure(hand, aspect):
@@ -43,9 +51,12 @@ def measure(hand, aspect):
 
     tips = hand.points[[THUMB_TIP, INDEX_TIP, MIDDLE_TIP], :2]
     scale = max(distance(WRIST, MIDDLE_KNUCKLE), 1e-3)
+    index_gap = distance(THUMB_TIP, INDEX_TIP) / scale
+    middle_gap = distance(THUMB_TIP, MIDDLE_TIP) / scale
     return Features(
-        pinch=distance(THUMB_TIP, INDEX_TIP) / scale,
-        middle_pinch=distance(THUMB_TIP, MIDDLE_TIP) / scale,
+        pinch=index_gap,
+        middle_pinch=middle_gap,
+        which=which_finger(index_gap, middle_gap),
         scale=scale,
         palm=points[PALM].mean(axis=0),
         centre=(points[WRIST] + points[PALM[1:]].mean(axis=0)) / 2,

@@ -1,4 +1,4 @@
-"""Decides when a finger is pinched against the thumb.
+"""Decides when the thumb is pinched against a finger.
 
 People rest their fingers at very different distances, and while tapping quickly
 they barely open them. So each position is compared with the ones just before it,
@@ -32,7 +32,7 @@ class Pinch:
     def update(self, now, gap, release_ms=None):
         """Take in one finger gap, in hand sizes.
 
-        Give `release_ms` while this pinch steers something. The fingers must then stay open that long.
+        Give `release_ms` while the pinch steers something. The fingers must then stay open that long.
         """
         self.just_closed = False
         if not self.known:

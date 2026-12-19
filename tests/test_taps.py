@@ -252,6 +252,71 @@ def test_a_real_right_tap_where_both_fingers_come_close_at_first(real):
     assert real.actions == [RIGHT]
 
 
+def both(real, pairs, to=None):
+    """One frame per pair of index and middle gaps, in hundredths."""
+    for i, (index, middle) in enumerate(pairs, 1):
+        x = 0.5 + ((to - 0.5) * i / len(pairs) if to else 0)
+        real._send(features(index / 100, (x, 0.5), middle=middle / 100))
+    return real
+
+
+SIDE_ON_MIDDLE = [(48, 50), (36, 30), (32, 18), (31, 17), (16, 21), (30, 18), (19, 20), (31, 16), (30, 17), (32, 18)]
+SIDE_ON_INDEX = [(50, 60), (30, 45), (18, 30), (17, 31), (22, 16), (18, 29), (17, 30), (21, 19), (18, 31), (17, 30)]
+
+
+def test_a_side_on_middle_tap_is_a_right_click_even_if_the_index_looks_closer_for_a_moment(real):
+    both(real, SIDE_ON_MIDDLE + [(48, 40), (52, 48), (55, 52)])
+    assert real.actions == [RIGHT]
+
+
+def test_a_side_on_index_tap_is_a_click_even_if_the_middle_looks_closer_for_a_moment(real):
+    both(real, SIDE_ON_INDEX + [(38, 48), (50, 60), (55, 62)])
+    assert real.actions == [CLICK]
+
+
+def test_a_side_on_middle_pinch_drags_and_never_turns_into_a_move(real):
+    both(real, SIDE_ON_MIDDLE[:7])
+    both(real, [(31, 17), (17, 21), (18, 22), (19, 20), (30, 17), (16, 22), (30, 18)] * 4, to=0.8)
+    assert real.state is State.DRAG
+    assert State.MOVE not in real.states
+    both(real, [(60, 60)] * 6)
+    assert real.actions == [DOWN, UP]
+
+
+def test_a_side_on_index_pinch_moves_and_never_turns_into_a_drag(real):
+    both(real, SIDE_ON_INDEX[:7])
+    both(real, [(18, 30), (24, 16), (22, 15), (18, 31), (20, 17), (17, 30)] * 4, to=0.8)
+    assert real.state is State.MOVE
+    both(real, [(60, 60)] * 6)
+    assert real.actions == []
+
+
+def test_an_unclear_pinch_waits_for_more_evidence_before_moving(real):
+    """Recorded: the index looked closer for the first two frames only."""
+    both(real, [(50, 55), (21, 24), (23, 25), (30, 20), (31, 19), (30, 18), (32, 18), (31, 17), (30, 18)], to=0.7)
+    assert real.state is State.DRAG
+    assert State.MOVE not in real.states
+
+
+def test_a_clear_pinch_does_not_wait(real):
+    both(real, [(50, 80), (14, 70), (13, 70), (13, 70), (13, 70)], to=0.6)
+    assert real.state is State.MOVE
+
+
+def test_changing_fingers_without_opening_the_hand(real):
+    """Recorded: sliding the thumb from the index to the middle finger."""
+    both(real, [(60, 80)] + [(14, 60)] * 10, to=0.7)
+    assert real.state is State.MOVE
+    for i in range(14):
+        real._send(features(0.5, (0.7 + 0.01 * i, 0.5), middle=0.15))
+    assert real.state is State.DRAG
+    assert real.actions == [DOWN]
+    for i in range(14):
+        real._send(features(0.14, (0.84 + 0.01 * i, 0.5), middle=0.6))
+    assert real.state is State.MOVE
+    assert real.actions == [DOWN, UP]
+
+
 def test_a_middle_finger_pinch_that_moves_is_a_drag(script):
     script.hold(0.6, middle=CLOSED, to=0.7)
     assert script.state is State.DRAG
