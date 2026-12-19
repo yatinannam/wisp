@@ -1,0 +1,25 @@
+[project]
+name = "wisp"
+version = "0.1.0.dev0"
+description = "Control the Windows mouse with one hand through your laptop webcam."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "mediapipe==1.5.0",
+    # mediapipe installs this one. Never add opencv-python: both provide cv2.
+    "opencv-contrib-python>=5.1,<6",
+    "numpy>=2",
+    "cv2-enumerate-cameras>=1.4,<2",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "pyinstaller>=6.22"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
