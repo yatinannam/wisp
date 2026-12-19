@@ -90,4 +90,4 @@
 - [x] Run `--measure 10` on the laptop. Record camera FPS, tracking FPS, delay and CPU.
 - [x] Build with `packaging/build.ps1`. Record size on disk and zipped. Run `--list-cameras` and a short `--measure` from the packaged app.
 - [x] Update `RESEARCH.md`, `DESIGN.md`, `DECISIONS.md`, `TOOLING.md`, `WORKLOG.md`, `CREDITS.md` and both READMEs.
-- [ ] Open the pull request, check it, and merge it into `main`.
+- [x] Open the pull request, check it, and merge it into `main`.

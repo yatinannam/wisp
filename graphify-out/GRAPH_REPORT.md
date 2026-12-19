@@ -6,12 +6,12 @@
 - Unclassified: 6 file(s) not represented in the graph (top: (none) 3, .spec 1, .lock 1)
 
 ## Summary
-- 359 nodes · 655 edges · 18 communities (16 shown, 2 thin omitted)
+- 360 nodes · 655 edges · 19 communities (16 shown, 3 thin omitted)
 - Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 45 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `27c09ee1`
+- Built from commit: `b3d09631`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -62,7 +62,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (18 total, 2 thin omitted)
+## Communities (19 total, 3 thin omitted)
 
 ### Community 0 - "Wisp"
 Cohesion: 0.08
@@ -130,14 +130,14 @@ Nodes (9): Building the package, Everyday commands, Graphify (knowledge graph), 
 
 ## Knowledge Gaps
 - **1 isolated node(s):** `wisp`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 166 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **2 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 167 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **3 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `M1 Tracking Implementation Plan` connect `Files` to `Wisp`?**
-  _High betweenness centrality (0.428) - this node is a cross-community bridge._
+  _High betweenness centrality (0.426) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `main()` (e.g. with `Task 5: Real measurements and package check` and `.start()`) actually correct?**
   _`main()` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `wisp` to the rest of the system?**
@@ -145,7 +145,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `Wisp` be split into smaller, more focused modules?**
   _Cohesion score 0.07954545454545454 - nodes in this community are weakly interconnected._
 - **Why does `main()` connect `camera.py` to `Camera`, `Pipeline`, `test_camera.py`, `tracker.py`, `Files`?**
-  _High betweenness centrality (0.196) - this node is a cross-community bridge._
+  _High betweenness centrality (0.195) - this node is a cross-community bridge._
 - **Should `Wisp — Hand-Gesture Cursor Control for Windows` be split into smaller, more focused modules?**
   _Cohesion score 0.1111111111111111 - nodes in this community are weakly interconnected._
 - **Should `Decisions` be split into smaller, more focused modules?**
