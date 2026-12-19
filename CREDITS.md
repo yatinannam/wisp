@@ -7,6 +7,16 @@ No third-party application code has been copied into Wisp.
 | Work | Licence | Where |
 |---|---|---|
 | [Graphify](https://github.com/Graphify-Labs/graphify) Claude Code skill | Apache-2.0 | `.claude/skills/graphify/` |
+| [MediaPipe hand landmarker model](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) by Google | Apache-2.0 | `wisp/models/hand_landmarker.task` |
+
+## Libraries Wisp uses
+
+| Library | Licence |
+|---|---|
+| [MediaPipe](https://github.com/google-ai-edge/mediapipe) | Apache-2.0 |
+| [OpenCV](https://github.com/opencv/opencv-python) | Apache-2.0 |
+| [NumPy](https://numpy.org) | BSD-3-Clause and others |
+| [cv2-enumerate-cameras](https://github.com/chinaheyu/cv2_enumerate_cameras) | MIT |
 
 ## Studied for ideas only
 

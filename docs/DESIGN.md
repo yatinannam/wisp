@@ -1,6 +1,6 @@
 # Wisp v1 design
 
-Status: approved 2026-12-19. Updated the same day with M0 measurements.
+Status: approved 2026-12-19. Updated with M0 and M1 measurements.
 
 This document says what v1 is and why. The original request is in [BRIEF.md](BRIEF.md). Exact gesture behaviour is in [GESTURES.md](GESTURES.md). Reasons for individual choices are in [DECISIONS.md](DECISIONS.md).
 
@@ -69,16 +69,16 @@ Rules that keep it testable and safe:
 
 ## Latency budget
 
-Tracking and injection were measured on the target laptop during M0. Camera delay is still unknown and gets measured at M1.
+Measured on the target laptop. The delay inside the camera itself, before Windows hands over a frame, is still unknown.
 
 | Step | 30 FPS | 15 FPS |
 |---|---|---|
 | Wait for next camera frame, worst case | 33 ms | 67 ms |
-| Hand tracking, median | 25 ms | 25 ms |
+| Hand tracking, median | 9 ms | 9 ms |
 | Mouse injection | under 1 ms | under 1 ms |
-| Total before camera delay, worst case | about 58 ms | about 92 ms |
+| Total before camera delay, worst case | about 43 ms | about 77 ms |
 
-At 30 FPS the worst case only just fits, so M1 has to confirm it with the real camera. If it does not fit, D11 in [DECISIONS.md](DECISIONS.md) gives the way out.
+At 30 FPS this leaves about 17 ms for the camera's own delay. The 9 ms depends on D13 in [DECISIONS.md](DECISIONS.md): without it, tracking alone takes about 55 ms.
 
 At 15 FPS the target is missed before any processing starts. Many webcams drop to about that rate indoors (see [RESEARCH.md](RESEARCH.md)), so Wisp must ask the camera for a fixed 30 FPS, measure what it actually gets, and warn when it falls short.
 

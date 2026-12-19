@@ -64,3 +64,9 @@ def test_low_light_warning_names_the_frame_rate():
 def test_no_low_light_warning_at_full_speed_or_while_starting():
     assert low_light_warning(camera_fps=29.7, running_s=5) is None
     assert low_light_warning(camera_fps=10, running_s=1) is None
+
+
+def test_a_frozen_camera_is_not_blamed_on_the_light():
+    message = low_light_warning(camera_fps=0, running_s=5)
+    assert "stopped" in message
+    assert "light" not in message

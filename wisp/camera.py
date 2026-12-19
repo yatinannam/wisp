@@ -56,15 +56,21 @@ def choose_camera(cameras, wanted=None):
     raise CameraError(f'No camera matches "{wanted}". Available: {names}.')
 
 
+def _attempts(info):
+    yield info.index, cv2.CAP_MSMF
+    # The same camera can have a different number in DirectShow.
+    for camera in enumerate_cameras(cv2.CAP_DSHOW):
+        if camera.name == info.name:
+            yield camera.index, camera.backend
+
+
 def open_capture(info, width, height, fps):
     """An opened cv2.VideoCapture, or None.
 
     Media Foundation goes first because DirectShow often returns black frames
     after its size is changed.
     """
-    attempts = [(info.index, cv2.CAP_MSMF)]
-    attempts += [(c.index, c.backend) for c in enumerate_cameras(cv2.CAP_DSHOW) if c.name == info.name]
-    for index, backend in attempts:
+    for index, backend in _attempts(info):
         capture = cv2.VideoCapture(index, backend)
         if capture.isOpened():
             capture.set(cv2.CAP_PROP_FRAME_WIDTH, width)

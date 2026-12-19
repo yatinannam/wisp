@@ -88,4 +88,6 @@ def low_light_warning(camera_fps, running_s):
     """A message when the camera is too slow, or None. Dim rooms are the usual cause."""
     if running_s < CAMERA_SETTLE_S or camera_fps >= LOW_FPS:
         return None
+    if camera_fps == 0:
+        return "The camera has stopped sending pictures."
     return f"Camera is slow: {camera_fps:.0f} frames per second. Try adding more light."

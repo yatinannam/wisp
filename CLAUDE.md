@@ -10,7 +10,7 @@ Windows app that controls the mouse with one hand through the webcam. Read `docs
 - Check a project's licence before reusing its code, and credit it in `CREDITS.md`. No GPL code.
 - Ask before adding a dependency over 20 MB or with a non-permissive licence.
 - Design choices with more than one reasonable option go in `docs/DECISIONS.md` with the reason.
-- One branch or pull request per milestone, small commits. After each milestone, run the tests and report measured FPS, CPU and latency.
+- One branch and pull request per milestone, small commits. Always merge finished work into `main` once its checks pass, without asking again. After each milestone, run the tests and report measured FPS, CPU and latency.
 - M0 ends with the "Features to adopt" table. Stop there for review.
 - The repo is inside OneDrive. Keep virtual environments and build output in `%LOCALAPPDATA%\wisp`.
 - Run `graphify update .` before committing.

@@ -91,3 +91,39 @@ Date: 2026-12-19. Proposed by: Claude. Confirm with the features table.
 - **Freeze for 150 ms, then release (proposed).** A drag survives a short gap. VYRA uses 350 ms, but has not been tested with a real camera, so start shorter.
 
 `GESTURES.md` changes only once this is confirmed.
+
+## D13. Keep Windows from slowing Wisp down
+
+Date: 2026-12-19. Decided by: Claude, based on measurements.
+
+- Leave the default. Saves some battery, but tracking takes about 55 ms, which misses the latency target.
+- Raise the process priority as well. No measurable gain.
+- **Block the background slowdown while tracking (chosen).** Tracking takes 9 ms, and CPU use drops from about 8% to 2.4%. Normal behaviour returns when tracking stops.
+
+M4 should also allow the slowdown while idle, to save battery.
+
+## D14. D11 and D12 confirmed
+
+Date: 2026-12-19. Decided by: Yatin.
+
+MediaPipe with OpenCV stays, and a briefly lost hand gets 150 ms before buttons are released. `GESTURES.md` now says so. At 9 ms, there is no speed reason left to move to ONNX Runtime.
+
+## D15. Merging
+
+Date: 2026-12-19. Decided by: Yatin.
+
+Finished work is always merged into `main`. Each milestone still gets its own branch and pull request, which is merged once its checks pass.
+
+## D16. Hand model in the repo
+
+Date: 2026-12-19. Decided by: Claude, open to change.
+
+- Download the model during setup. Keeps the repo small, but setup needs the internet and can break if the address changes.
+- **Commit the 7.8 MB file (chosen).** Works offline, and every build uses the same model. It is Apache-2.0.
+
+## D17. Listing cameras by name
+
+Date: 2026-12-19. Decided by: Claude, open to change.
+
+- Call Media Foundation directly. No dependency, but a fair amount of code.
+- **`cv2-enumerate-cameras` (chosen).** MIT, 0.2 MB, and its numbers match OpenCV's. A camera without USB hardware IDs is treated as virtual.

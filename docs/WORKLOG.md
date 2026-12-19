@@ -2,6 +2,49 @@
 
 Newest first. Add an entry for every working session, in the same commit as the work. Say what changed, what was checked, and what comes next. Record failures too.
 
+## 2026-12-19: M1 tracking
+
+Changed:
+
+- Added camera reading, hand tracking, the debug window and the first commands.
+- Added the trial package build.
+- Blocked the Windows background slowdown (D13).
+- Corrected the M0 speed figures, which were measured while Windows was slowing the test down.
+- Confirmed D11 and D12, and updated the gesture spec for a briefly lost hand.
+
+Measured on the target laptop:
+
+| What | Result | Target |
+|---|---|---|
+| Camera, real, 640x480 | 30 FPS | 30 FPS |
+| Tracking, real camera | 30 FPS | 30 FPS |
+| Frame arrival to result, real camera | 9 ms median, 18 ms p95 | part of 60 ms |
+| CPU, real camera | 3.0% | under 15% |
+| Package | 232 MB on disk, 88 MB zipped | under 120 MB download |
+| Package, real camera | 30 FPS, 18 ms median, 4.3% CPU | |
+
+Checked:
+
+- 54 automated tests pass. They cover camera loss and reconnect, a busy camera, choosing the real camera over a virtual one, dropped frames, and clean shutdown.
+- Other tests check the project rules: no emojis, no saved frames, no pictures in the repo.
+- The landmarks line up with the hand on MediaPipe's public test photo. The photo is not in the repo.
+- The real window opens, and its close button ends the program.
+
+Problems:
+
+- Speeds jumped between 10 ms and 70 ms for the same work. The cause was the Windows background slowdown.
+- MediaPipe cannot open its model from a folder with non-English letters in the name. Wisp loads the file itself to avoid this.
+
+Not tested:
+
+- The delay inside the camera itself.
+- Unplugging the real camera, or another app taking it. Only simulated.
+- A dim room. The room was bright during every test.
+- Whether MediaPipe's left and right labels match the real hand. M2 needs this.
+- The package on a computer without Python.
+
+Next: M2, moving the cursor with a pinch.
+
 ## 2026-12-19: M0 research
 
 Changed:
