@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from wisp.camera import Frame
-from wisp.tracker import Tracker, hand_from_result
+from wisp.tracker import Tracker, hands_from_result
 
 
 def blank(number, captured_at):
@@ -43,7 +43,7 @@ def tracker(results):
 def test_blank_frame_has_no_hand_and_keeps_its_frame_details(tracker, results):
     tracker.submit(blank(number=7, captured_at=1.5))
     result = results.wait(1)[0]
-    assert result.hand is None
+    assert result.hands == ()
     assert result.frame_number == 7
     assert result.captured_at == 1.5
     assert result.finished_at > 0
@@ -73,9 +73,11 @@ def test_hand_is_read_from_a_mediapipe_result():
         category_name, score = "Right", 0.9
 
     class Raw:
-        hand_landmarks, handedness = [[Point()] * 21], [[Side()]]
+        hand_landmarks, handedness = [[Point()] * 21] * 2, [[Side()]] * 2
 
-    hand = hand_from_result(Raw())
+    hands = hands_from_result(Raw())
+    assert len(hands) == 2
+    hand = hands[0]
     assert hand.points.shape == (21, 3)
     assert hand.points.dtype == np.float32
     assert hand.points[8] == pytest.approx([0.25, 0.5, -0.1])

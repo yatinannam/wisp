@@ -59,9 +59,9 @@ uv sync
 | `uv run python -m wisp --list-cameras` | Prints camera names |
 | `uv run pytest` | Runs the tests. They need no camera. |
 
-Add `--camera "part of the name"` to use a specific camera, and `--hand left` or `--hand either` to change hands.
+Add `--camera "part of the name"` to use a specific camera, and `--hand left` or `--hand right` to use only that hand.
 
-Click the debug window, then tune the feel with these keys. The final values are printed when the window closes.
+Click the debug window, then tune the feel with these keys. Changes are saved when the window closes, in `%APPDATA%\Wisp\settings.toml`.
 
 | Key | Changes |
 |---|---|
@@ -69,6 +69,7 @@ Click the debug window, then tune the feel with these keys. The final values are
 | `]` `[` | Steadier, or quicker to respond |
 | `g` | Glide on or off |
 | `k` | Follow the palm or the index knuckle |
+| `r` | Back to the defaults |
 
 ## Building the package
 

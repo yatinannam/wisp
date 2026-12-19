@@ -18,14 +18,16 @@ CURLED_BELOW = 0.85
 class Features:
     pinch: float  # thumb tip to index tip, in hand sizes
     scale: float  # hand size in frame heights
-    palm: np.ndarray  # x, y in frame heights
+    palm: np.ndarray  # x, y in frame heights, as the person sees them: x grows to their right
     knuckle: np.ndarray
     index_curled: bool
 
 
 def measure(hand, aspect):
     """`aspect` is frame width divided by height."""
-    points = hand.points[:, :2].astype(float) * (aspect, 1.0)
+    points = hand.points[:, :2].astype(float)
+    # The camera faces the person, so left and right are swapped in its picture.
+    points[:, 0] = (1 - points[:, 0]) * aspect
 
     def distance(a, b):
         return float(np.linalg.norm(points[a] - points[b]))

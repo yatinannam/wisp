@@ -21,9 +21,9 @@ def draw(image, result, lines):
     """A mirrored copy of `image` with the hand and text on it."""
     shown = cv2.flip(image, 1)
     height, width = shown.shape[:2]
-    if result is not None and result.hand is not None:
+    for hand in result.hands if result else ():
         # Keep far-off points near the frame so OpenCV's integers cannot overflow.
-        xy = np.clip(result.hand.points[:, :2], -1, 2)
+        xy = np.clip(hand.points[:, :2], -1, 2)
         pixels = [(int((1 - x) * width), int(y * height)) for x, y in xy]
         for a, b in BONES:
             cv2.line(shown, pixels[a], pixels[b], BONE_COLOUR, 2, cv2.LINE_AA)
@@ -44,13 +44,13 @@ def draw(image, result, lines):
 def describe(snap):
     """The numbers in a snapshot, one line each."""
     delay = "no results yet" if snap.delay_ms is None else f"{snap.delay_ms:.0f} ms, p95 {snap.delay_p95_ms:.0f} ms"
-    hand = snap.result.hand if snap.result else None
+    hands = ", ".join(f"{h.handedness} {h.score:.2f}" for h in snap.result.hands) if snap.result else ""
     lines = [
         f"Camera: {snap.camera_fps:.1f} FPS ({snap.camera_status})",
         f"Tracking: {snap.tracking_fps:.1f} FPS",
         f"Delay: {delay}",
         f"CPU: {snap.cpu_percent:.1f}%",
-        f"Hand: {f'{hand.handedness} {hand.score:.2f}' if hand else 'none'}",
+        f"Hands: {hands or 'none'}",
     ]
     return lines + ([snap.warning] if snap.warning else [])
 
@@ -63,7 +63,7 @@ def describe_control(controller):
 
 def describe_settings(s):
     glide = "on" if s.glide else "off"
-    return f"speed {s.speed:.2f} (+ -), steadiness {1 / s.min_cutoff:.2f} (] [), glide {glide} (g), follows {s.anchor} (k)"
+    return f"speed {s.speed:.2f} (+ -), steadiness {1 / s.min_cutoff:.2f} (] [), glide {glide} (g), follows {s.anchor} (k), reset (r)"
 
 
 def show(pipeline, controller):

@@ -30,7 +30,8 @@ class Play:
 
     def send(self, found):
         self.now, self.frame = self.now + 1 / 30, self.frame + 1
-        self.controller.handle(TrackResult(self.frame, self.now, self.now, found, ASPECT))
+        hands = found if isinstance(found, tuple) else (found,) if found else ()
+        self.controller.handle(TrackResult(self.frame, self.now, self.now, hands, ASPECT))
 
 
 def test_nothing_moves_without_a_pinch():
@@ -73,8 +74,68 @@ def test_a_hand_that_jumps_during_a_gap_does_not_drag_the_pointer():
     assert play.controller.state is State.MOVE
 
 
-def test_the_ignored_hand_is_named():
+def two(left=1.0, right=1.0, left_x=0.25, right_x=0.75):
+    return hand(left, (left_x, 0.5), side="Left"), hand(right, (right_x, 0.5), side="Right")
+
+
+def test_whichever_hand_pinches_moves_the_pointer():
+    for side in ("left", "right"):
+        play = Play()
+        for _ in range(15):
+            play.send(two())
+        for i in range(20):
+            play.send(two(**{side: 0.1, f"{side}_x": (0.25 if side == "left" else 0.75) + 0.005 * i}))
+        assert play.mouse.position()[0] > 1000, side
+
+
+def test_the_other_hand_cannot_take_over_in_the_middle_of_a_move():
     play = Play()
+    for _ in range(15):
+        play.send(two())
+    for _ in range(15):
+        play.send(two(right=0.1))
+    before = play.mouse.position()
+    for i in range(20):
+        play.send(two(right=0.1, left=0.1, left_x=0.25 + 0.01 * i))
+    assert play.mouse.position() == pytest.approx(before, abs=3)
+    for _ in range(10):
+        play.send(two())
+    for i in range(20):
+        play.send(two(left=0.1, left_x=0.25 + 0.005 * i))
+    assert play.mouse.position()[0] > before[0] + 30
+
+
+def test_hands_listed_in_a_different_order_are_not_mixed_up():
+    play = Play()
+    for _ in range(15):
+        play.send(two())
+    for i in range(20):
+        pair = two(right=0.1)
+        play.send(pair if i % 2 else pair[::-1])
+    assert play.mouse.position() == pytest.approx((960, 540), abs=3)
+    assert play.controller.state is State.MOVE
+
+
+def test_one_hand_found_twice_counts_once():
+    play = Play()
+    for _ in range(15):
+        play.send((hand(1.0, (0.5, 0.5)), hand(1.0, (0.51, 0.5), side="Left")))
+    for i in range(20):
+        x = 0.5 + 0.005 * i
+        play.send((hand(0.1, (x, 0.5)), hand(0.1, (x + 0.01, 0.5), side="Left")))
+    assert play.mouse.position()[0] > 1000
+
+
+def test_moving_the_hand_right_moves_the_pointer_right():
+    play = Play()
+    play.hold(0.5)
+    assert play.hold(0.5, pinch=0.1, x=0.5, to=0.6)[0] > 1000
+    play.hold(0.3, x=0.6)
+    assert play.hold(0.5, pinch=0.1, x=0.6, to=0.4)[0] < 900
+
+
+def test_the_ignored_hand_is_named():
+    play = Play(hand="right")
     play.hold(0.3, side="Left")
     assert "left" in play.controller.notice
     play.hold(0.6)
@@ -134,6 +195,8 @@ def test_live_keys_change_one_setting_each():
     assert adjust(adjust(s, "k"), "k") == s
     assert adjust(s, "x") is s
     assert adjust(s, "") is s
+    assert adjust(adjust(s, "+"), "r") == s
+    assert adjust(Settings(hand="left", speed=3), "r") == Settings(hand="left")
     for _ in range(200):
         s = adjust(adjust(s, "-"), "]")
     assert s.speed > 0.1 and s.min_cutoff > 0.05

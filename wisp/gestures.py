@@ -21,7 +21,8 @@ class GestureMachine:
         self._since = 0.0  # when the current state began
         self._before_lost = State.NO_HAND
         self._pressed_at = None
-        self._must_open = False  # ignore pinches until the hand has opened once
+        self._must_open = True  # ignore pinches until the hand has been open
+        self._open_since = None
 
     def update(self, now, features, side):
         """The state after one tracking result. `features` is None without a hand."""
@@ -49,17 +50,19 @@ class GestureMachine:
 
         if self.state is State.NO_HAND:
             if self._is_wanted(side):
+                self._must_open, self._open_since = True, None
                 self._enter(State.ARMING, now)
-            return
         if self.state is State.ARMING:
             # Labels can flicker, so the side only matters until the hand is accepted.
             if not self._is_wanted(side):
                 self._enter(State.NO_HAND, now)
-            elif features.pinch < self.settings.pinch_open:
-                self._since = now
-            elif self._elapsed_ms(now) >= self.settings.arm_ms:
-                self._must_open = False
-                self._enter(State.HOVER, now)
+                return
+            self._watch_for_open(now, features)
+            if self._must_open or self._elapsed_ms(now) < self.settings.arm_ms:
+                return
+            # A pinch made while getting ready counts now, so nobody has to wait for it.
+            self._enter(State.HOVER, now)
+        if self.state is State.NO_HAND:
             return
         if self.state is State.HOVER:
             self._hover(now, features)
@@ -69,6 +72,21 @@ class GestureMachine:
             moved = np.linalg.norm(features.palm - self._pressed_at) / features.scale
             if moved > self.settings.tap_move_max or self._elapsed_ms(now) > self.settings.tap_max_ms:
                 self._enter(State.MOVE, now)
+
+    def let_go(self, now):
+        """Drop the current pinch. The hand must open before it can pinch again."""
+        self._must_open = True
+        self._enter(State.HOVER, now)
+
+    def _watch_for_open(self, now, features):
+        """A hand sliding into view can look open for one frame, so ask for a little longer."""
+        if features.pinch <= self.settings.pinch_open or features.index_curled:
+            self._open_since = None
+            return
+        if self._open_since is None:
+            self._open_since = now
+        if (now - self._open_since) * 1000 >= self.settings.open_ms:
+            self._must_open = False
 
     def _hover(self, now, features):
         if features.pinch > self.settings.pinch_open:

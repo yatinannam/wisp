@@ -38,9 +38,16 @@ def script(request):
     return Script(request.param)
 
 
-def test_a_new_hand_must_be_steady_first(script):
-    assert script.hold(0.2) is State.ARMING
-    assert script.hold(0.3) is State.HOVER
+def test_a_new_hand_is_ready_almost_at_once(script):
+    assert script.hold(0.04) is State.ARMING
+    assert script.hold(0.14) is State.HOVER
+
+
+def test_pinching_before_ready_works_without_opening_again(script):
+    """Nobody should have to wait for Wisp, so an early pinch counts as soon as it can."""
+    assert script.hold(0.1) is State.ARMING
+    script.hold(0.14, pinch=CLOSED)
+    assert script.hold(0.2, pinch=CLOSED, to=(0.6, 0.5)) is State.MOVE
 
 
 def test_a_hand_that_enters_pinched_must_open_first(script):
@@ -95,11 +102,13 @@ def test_coming_back_open_after_a_gap_just_ends_the_move(script):
 
 
 def test_the_other_hand_is_ignored(script):
+    script.machine.settings = Settings(hand="right")
     assert script.hold(2, side="Left") is State.NO_HAND
 
 
-def test_either_hand_can_be_allowed():
-    assert Script(hand="either").hold(1, side="Left") is State.HOVER
+def test_either_hand_works_by_default():
+    assert Script().hold(1, side="Left") is State.HOVER
+    assert Script().hold(1, side="Right") is State.HOVER
     assert Script(hand="left").hold(1, side="Left") is State.HOVER
 
 

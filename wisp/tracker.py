@@ -1,4 +1,4 @@
-"""Finds the hand in each frame with MediaPipe."""
+"""Finds the hands in each frame with MediaPipe."""
 
 import os
 import threading
@@ -32,16 +32,15 @@ class TrackResult:
     frame_number: int
     captured_at: float
     finished_at: float
-    hand: Hand | None
+    hands: tuple[Hand, ...]
     aspect: float  # frame width divided by height
 
 
-def hand_from_result(result):
-    if not result.hand_landmarks:
-        return None
-    points = np.array([(p.x, p.y, p.z) for p in result.hand_landmarks[0]], np.float32)
-    side = result.handedness[0][0]
-    return Hand(points, side.category_name, side.score)
+def hands_from_result(result):
+    return tuple(
+        Hand(np.array([(p.x, p.y, p.z) for p in points], np.float32), side[0].category_name, side[0].score)
+        for points, side in zip(result.hand_landmarks, result.handedness)
+    )
 
 
 class Tracker:
@@ -57,7 +56,7 @@ class Tracker:
                 # Read here because MediaPipe cannot open some non-English paths.
                 base_options=BaseOptions(model_asset_buffer=MODEL.read_bytes()),
                 running_mode=vision.RunningMode.LIVE_STREAM,
-                num_hands=1,
+                num_hands=2,
                 result_callback=self._finished,
             )
         )
@@ -87,5 +86,5 @@ class Tracker:
         for old in [ms for ms in list(self._waiting) if ms < timestamp_ms]:
             self._waiting.pop(old, None)
         self._on_result(
-            TrackResult(number, captured_at, time.perf_counter(), hand_from_result(result), aspect)
+            TrackResult(number, captured_at, time.perf_counter(), hands_from_result(result), aspect)
         )

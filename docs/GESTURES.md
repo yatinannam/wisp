@@ -43,7 +43,8 @@ The cost is that a single click finishes up to 250 ms after the tap. Most button
 | `tap_move_max` | 0.08 | Most movement allowed in a tap |
 | `second_pinch_ms` | 250 | Time allowed between first release and second pinch |
 | `freeze_ms` | 80 | Cursor freeze around pinch open and close |
-| `arm_ms` | 300 | Steady tracking needed before a new hand can act |
+| `arm_ms` | 100 | How long a new hand must be seen before it can act |
+| `open_ms` | 60 | How long it must have been open by then |
 | `pause_hold_ms` | 1000 | Open palm hold |
 | `idle_after_s` | 10 | No-hand time before idling |
 | `rewind_ms`, `rewind_max` | 90, 0.04 | On release, undo movement from the last 90 ms if it was under 4% of the screen height. A longer move was meant, so it stays. |
@@ -56,7 +57,7 @@ The cost is that a single click finishes up to 250 ms after the tap. Most button
 | State | Cursor | Left button | Leaves when |
 |---|---|---|---|
 | `NO_HAND` | frozen | up | A hand appears: `ARMING` |
-| `ARMING` | frozen | up | Steady for `arm_ms` with the pinch open: `HOVER` |
+| `ARMING` | frozen | up | Seen for `arm_ms` and open for `open_ms`: `HOVER`. A pinch made in between counts as soon as it is ready. |
 | `HOVER` | frozen | up | Pinch, scroll pose or open palm |
 | `PRESSED` | frozen | up | Quick release: `TAP_PENDING`. Moved or held past `tap_max_ms`: `MOVE` |
 | `MOVE` | follows hand | up | Release: `HOVER` |
@@ -75,19 +76,19 @@ The cost is that a single click finishes up to 250 ms after the tap. Most button
 3. Pause, hotkey, exit and errors all release every button first.
 4. Any other gesture during `TAP_PENDING` finishes the pending click before it starts.
 5. When movement starts, it starts from the current hand position, so the cursor never jumps to catch up.
-6. Only the chosen hand is used. A second hand is ignored.
+6. Either hand can be used. The first to pinch controls the pointer until it lets go. If the other one pinches meanwhile, it must open before it can take over. One hand can be chosen with the `hand` setting.
 7. A fist is not a pinch. A pinch cannot start while the index finger is curled, and the hand must open after a fist.
 8. If the hand moves while it is lost, the pointer does not jump to follow.
 
 ## Pointer feel
 
-These are in `wisp/config.py` and can be tuned live in the debug window.
+These are in `wisp/config.py`. The main ones can be tuned live in the debug window, and all of them can be set in `%APPDATA%\Wisp\settings.toml`.
 
 | Setting | Start value | Meaning |
 |---|---|---|
 | `speed` | 1.0 | Overall pointer speed |
-| `slow_gain`, `fast_gain` | 0.25, 1.5 | Screen heights moved per hand size of movement, slow and fast |
-| `slow_below`, `fast_above` | 0.5, 4.0 | Hand sizes per second that count as slow and fast |
+| `slow_gain`, `fast_gain` | 0.3, 2.2 | Screen heights moved per hand size of movement, slow and fast |
+| `slow_below`, `fast_above` | 0.5, 2.5 | Hand sizes per second that count as slow and fast |
 | `min_cutoff`, `beta` | 1.0, 20 | One Euro filter: steadiness and response |
 | `still_radius` | 0.0025 | Wobble smaller than this share of the screen height is hidden |
 | `glide` | on | Small steps between camera frames |

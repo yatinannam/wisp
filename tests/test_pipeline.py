@@ -53,7 +53,7 @@ class SlowTracker:
 
     def _finish(self, frame):
         self.busy = False
-        self.on_result(TrackResult(frame.number, frame.captured_at, time.perf_counter(), None, 1.0))
+        self.on_result(TrackResult(frame.number, frame.captured_at, time.perf_counter(), (), 1.0))
 
     def close(self):
         self.closed = True

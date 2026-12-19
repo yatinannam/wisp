@@ -4,10 +4,11 @@ import argparse
 import statistics
 import sys
 import time
+from dataclasses import replace
 
 from wisp import debug
 from wisp.camera import Camera, CameraError, choose_camera, list_cameras
-from wisp.config import Settings
+from wisp.config import load, save, settings_path
 from wisp.control import Controller, DryMouse
 from wisp.input_win import Mouse, screens, use_real_pixels
 from wisp.pipeline import Pipeline
@@ -42,8 +43,12 @@ def main(argv=None):
 
 def run_debug(camera, args):
     use_real_pixels()
+    saved, problems = load(settings_path())
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    start = replace(saved, hand=args.hand or saved.hand)
     mouse = Mouse() if args.control else DryMouse()
-    controller = Controller(Settings(hand=args.hand), mouse, screens())
+    controller = Controller(start, mouse, screens())
     pipeline = Pipeline(camera, on_result=controller.handle)
     try:
         pipeline.start()
@@ -52,6 +57,9 @@ def run_debug(camera, args):
         pipeline.stop()
         controller.stop()
     print("Settings: " + debug.describe_settings(controller.settings))
+    if controller.settings != start:
+        save(replace(controller.settings, hand=saved.hand), settings_path())
+        print(f"Saved to {settings_path()}")
 
 
 def parse(argv):
@@ -61,7 +69,7 @@ def parse(argv):
     action.add_argument("--measure", type=float, metavar="SECONDS", help="print speed, delay and CPU use")
     action.add_argument("--list-cameras", action="store_true", help="print camera names")
     parser.add_argument("--control", action="store_true", help="with --debug: move the real mouse")
-    parser.add_argument("--hand", choices=("right", "left", "either"), default="right")
+    parser.add_argument("--hand", choices=("right", "left", "either"), help="use only this hand")
     parser.add_argument("--camera", metavar="NAME", help="part of the camera's name")
     parser.add_argument("--width", type=int, default=640)
     parser.add_argument("--height", type=int, default=480)
@@ -82,7 +90,7 @@ def measure(pipeline, info, seconds, settle_s):
         result = pipeline.snapshot().result
         if result is not None and result.frame_number != last:
             last = result.frame_number
-            delays[result.hand is not None].append((result.finished_at - result.captured_at) * 1000)
+            delays[bool(result.hands)].append((result.finished_at - result.captured_at) * 1000)
         time.sleep(0.005)
     cpu_percent = cpu.percent()
     snap = pipeline.snapshot()

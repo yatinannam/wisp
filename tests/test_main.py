@@ -32,7 +32,8 @@ class FakePipeline:
 
 
 @pytest.fixture(autouse=True)
-def fakes(monkeypatch):
+def fakes(monkeypatch, tmp_path):
+    monkeypatch.setattr(cli, "settings_path", lambda: tmp_path / "settings.toml")
     FakePipeline.made, FakePipeline.error = [], None
     monkeypatch.setattr(cli, "list_cameras", lambda: CAMERAS)
     monkeypatch.setattr(cli, "Pipeline", FakePipeline)
@@ -72,7 +73,7 @@ def test_measure_separates_delay_with_and_without_a_hand(monkeypatch, capsys):
 
     def snapshot(self):
         n = next(numbers)
-        result = TrackResult(n, 0.0, 0.010 if n % 2 else 0.050, hand if n % 2 else None, 4 / 3)
+        result = TrackResult(n, 0.0, 0.010 if n % 2 else 0.050, (hand,) if n % 2 else (), 4 / 3)
         return Snapshot(None, result, 30.0, 30.0, 25.0, 33.0, 5.0, "running", None)
 
     monkeypatch.setattr(FakePipeline, "snapshot", snapshot)
@@ -130,6 +131,20 @@ def test_tuned_settings_are_printed_at_the_end(window, capsys):
     out = capsys.readouterr().out
     assert "speed 1.21" in out
     assert "glide off" in out
+
+
+def test_tuned_settings_are_used_next_time(window, capsys):
+    window[1].extend("++")
+    cli.main(["--debug", "--hand", "left"])
+    capsys.readouterr()
+    cli.main(["--debug"])
+    assert "speed 1.21" in capsys.readouterr().out
+    assert "left" not in cli.settings_path().read_text("utf-8")
+
+
+def test_nothing_is_saved_without_a_change(window):
+    cli.main(["--debug"])
+    assert not cli.settings_path().exists()
 
 
 def test_escape_closes_the_window_and_stops_the_camera(window):

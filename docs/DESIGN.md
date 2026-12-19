@@ -74,13 +74,13 @@ Measured on the target laptop. The delay inside the camera itself, before Window
 | Step | 30 FPS | 15 FPS |
 |---|---|---|
 | Wait for next camera frame, worst case | 33 ms | 67 ms |
-| Hand tracking, median | 9 ms | 9 ms |
+| Hand tracking, median, watching both hands | 17 ms | 17 ms |
 | Mouse injection | under 1 ms | under 1 ms |
-| Total before camera delay, worst case | about 43 ms | about 77 ms |
+| Total before camera delay, worst case | about 51 ms | about 85 ms |
 
-Steadying adds about 11 ms for fast moves and 34 ms for slow, careful ones. Gliding adds up to 16 ms. A fast move therefore takes about 45 ms on average, and a slow one about 70 ms, before the camera's own delay. Slow moves miss the 60 ms target on purpose, because steadiness matters more there. `beta`, `min_cutoff` and `glide` trade one for the other.
+Steadying adds about 11 ms for fast moves and 34 ms for slow, careful ones. Gliding adds up to 16 ms. A fast move therefore takes about 55 ms on average, and a slow one about 80 ms, before the camera's own delay. Slow moves miss the 60 ms target on purpose, because steadiness matters more there. `beta`, `min_cutoff` and `glide` trade one for the other.
 
-At 30 FPS the tracking steps alone leave about 17 ms for the camera's own delay. The 9 ms depends on D13 in [DECISIONS.md](DECISIONS.md): without it, tracking alone takes about 55 ms.
+At 30 FPS the tracking steps alone leave about 9 ms for the camera's own delay. The 17 ms depends on D13 in [DECISIONS.md](DECISIONS.md): without it, tracking alone takes 55 ms or more.
 
 At 15 FPS the target is missed before any processing starts. Many webcams drop to about that rate indoors (see [RESEARCH.md](RESEARCH.md)), so Wisp must ask the camera for a fixed 30 FPS, measure what it actually gets, and warn when it falls short.
 

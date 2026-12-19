@@ -1,4 +1,8 @@
-"""Made-up hands for tests. Coordinates are MediaPipe's: 0 to 1 across the frame."""
+"""Made-up hands for tests.
+
+`at` is where the person sees their hand: x grows to their right. A camera faces
+the person, so its picture is the other way round, and hand() returns that.
+"""
 
 import numpy as np
 
@@ -19,7 +23,7 @@ def hand(pinch=1.0, at=(0.5, 0.5), size=0.3, curled=False, side="Right", aspect=
     p[8] = (0.25, 0.1) if curled else (0.45, -1.0)
     p[4] = p[8] + np.array([0.0, pinch])
     points = np.zeros((21, 3), np.float32)
-    points[:, 0] = at[0] + p[:, 0] * size / aspect
+    points[:, 0] = 1 - (at[0] + p[:, 0] * size / aspect)
     points[:, 1] = at[1] + p[:, 1] * size
     return Hand(points, side, 0.95)
 
