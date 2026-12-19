@@ -1,0 +1,32 @@
+# Wisp
+
+Control the Windows mouse with one hand in front of your laptop webcam. Pinch to move the cursor, tap your fingers to click, tap and hold to drag.
+
+**Status: design stage. There is no working app yet.**
+
+## What v1 will do
+
+| Hand | Mouse |
+|---|---|
+| Pinch thumb and index, then move | Move the cursor |
+| Quick pinch | Left click |
+| Two quick pinches | Double-click |
+| Quick pinch, then pinch and hold | Drag |
+| Quick thumb and middle pinch | Right click |
+| Two fingers up, move up or down | Scroll |
+| Open palm for 1 second | Pause or resume |
+
+## Principles
+
+- **Private.** Camera frames are never saved and never leave the machine.
+- **Offline and free.** No accounts, paid services or telemetry.
+- **Light.** Designed for an ordinary laptop CPU with no graphics card.
+- **Predictable.** Avoiding accidental clicks matters more than adding gestures.
+
+## Documentation
+
+Start with [docs/README.md](docs/README.md). The [work log](docs/WORKLOG.md) shows current progress.
+
+## Licence
+
+[MIT](LICENSE). Third-party work is listed in [CREDITS.md](CREDITS.md).
