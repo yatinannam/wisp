@@ -37,8 +37,8 @@ def which_finger(index_gap, middle_gap):
     return float(np.clip((middle_gap - index_gap + EVEN) / 0.2, -1, 1))
 
 
-def measure(hand, aspect):
-    """`aspect` is frame width divided by height."""
+def measure(hand, aspect, model=None):
+    """`aspect` is frame width divided by height. `model` is a trained HandModel, if there is one."""
     points = hand.points[:, :2].astype(float)
     # The camera faces the person, so left and right are swapped in its picture.
     points[:, 0] = (1 - points[:, 0]) * aspect
@@ -53,10 +53,14 @@ def measure(hand, aspect):
     scale = max(distance(WRIST, MIDDLE_KNUCKLE), 1e-3)
     index_gap = distance(THUMB_TIP, INDEX_TIP) / scale
     middle_gap = distance(THUMB_TIP, MIDDLE_TIP) / scale
+    if model is not None and hand.world is not None:
+        which = float(model.which(hand.world[None])[0])
+    else:
+        which = which_finger(index_gap, middle_gap)
     return Features(
         pinch=index_gap,
         middle_pinch=middle_gap,
-        which=which_finger(index_gap, middle_gap),
+        which=which,
         scale=scale,
         palm=points[PALM].mean(axis=0),
         centre=(points[WRIST] + points[PALM[1:]].mean(axis=0)) / 2,

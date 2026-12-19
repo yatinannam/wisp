@@ -61,7 +61,8 @@ def describe_control(controller):
     doing = f"Wisp: {controller.state.value}"
     if controller.last_action:
         doing += f" (last: {controller.last_action})"
-    lines = [doing, *settings_lines(controller.settings)]
+    fingers = "from your training" if controller.model else "by distance. Run --teach to improve this"
+    lines = [doing, f"Index or middle finger: {fingers}", *settings_lines(controller.settings)]
     return lines + ([controller.notice] if controller.notice else [])
 
 

@@ -71,8 +71,9 @@ class Controller:
     Either hand can be used. The first to pinch has control until it lets go.
     """
 
-    def __init__(self, settings, mouse, screens):
+    def __init__(self, settings, mouse, screens, model=None):
         self._mouse = mouse
+        self.model = model  # a trained HandModel, if there is one
         self._mover = CursorMover(settings, screens)
         self._glider = Glider(mouse, settings.glide_ms)
         self._followers = []
@@ -138,7 +139,7 @@ class Controller:
     def _handle(self, result):
         now = result.captured_at
         hands = sorted(result.hands, key=lambda h: -h.score)
-        seen = _without_duplicates([(measure(h, result.aspect), h.handedness) for h in hands])
+        seen = _without_duplicates([(measure(h, result.aspect, self.model), h.handedness) for h in hands])
         self._follow(now, seen)
         wanted = any(f.machine.state is not State.NO_HAND for f in self._followers)
         self._ignored_side = seen[0][1].lower() if seen and not wanted else None

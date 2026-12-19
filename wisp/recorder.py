@@ -35,7 +35,8 @@ class Recorder:
                         {
                             "side": h.handedness,
                             "score": round(float(h.score), 3),
-                            "points": [[round(float(v), 5) for v in p] for p in h.points],
+                            "points": _rounded(h.points),
+                            "world": None if h.world is None else _rounded(h.world),
                         }
                         for h in r.hands
                     ],
@@ -47,6 +48,14 @@ class Recorder:
         path.write_text(json.dumps(data, separators=(",", ":")), "utf-8")
 
 
+def _rounded(points):
+    return [[round(float(v), 5) for v in p] for p in points]
+
+
+def _array(points):
+    return None if points is None else np.array(points, np.float32)
+
+
 def load(path):
     data = json.loads(path.read_text("utf-8"))
     return [
@@ -55,7 +64,7 @@ def load(path):
             captured_at=frame["t"],
             finished_at=frame["t"],
             hands=tuple(
-                Hand(np.array(h["points"], np.float32), h["side"], h["score"]) for h in frame["hands"]
+                Hand(_array(h["points"]), h["side"], h["score"], _array(h.get("world"))) for h in frame["hands"]
             ),
             aspect=data["aspect"],
         )

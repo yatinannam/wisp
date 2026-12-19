@@ -155,6 +155,19 @@ def test_a_bad_recording_name_is_refused_before_the_camera_opens(window, capsys)
     assert FakePipeline.made == []
 
 
+def test_teaching_can_be_stopped_without_changing_anything(window, capsys, tmp_path):
+    assert cli.main(["--teach"]) == 0
+    assert "Nothing was changed" in capsys.readouterr().out
+    assert list(tmp_path.iterdir()) == []
+    assert FakePipeline.made[0].stopped
+
+
+def test_a_broken_hand_model_is_mentioned_and_skipped(window, capsys, tmp_path):
+    (tmp_path / "hand_model.npz").write_bytes(b"broken")
+    assert cli.main(["--debug"]) == 0
+    assert "--teach" in capsys.readouterr().err
+
+
 def test_nothing_is_saved_without_a_change(window):
     cli.main(["--debug"])
     assert not cli.settings_path().exists()

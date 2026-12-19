@@ -25,6 +25,7 @@ class Hand:
     points: np.ndarray  # 21 rows of x, y, z. x and y run from 0 to 1 across the frame.
     handedness: str
     score: float
+    world: np.ndarray | None = None  # the same points in 3D, in metres around the hand's own centre
 
 
 @dataclass(frozen=True)
@@ -37,9 +38,12 @@ class TrackResult:
 
 
 def hands_from_result(result):
+    def array(points):
+        return np.array([(p.x, p.y, p.z) for p in points], np.float32)
+
     return tuple(
-        Hand(np.array([(p.x, p.y, p.z) for p in points], np.float32), side[0].category_name, side[0].score)
-        for points, side in zip(result.hand_landmarks, result.handedness)
+        Hand(array(points), side[0].category_name, side[0].score, array(world))
+        for points, side, world in zip(result.hand_landmarks, result.handedness, result.hand_world_landmarks)
     )
 
 

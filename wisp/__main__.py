@@ -8,10 +8,11 @@ import time
 from contextlib import nullcontext
 from dataclasses import replace
 
-from wisp import debug
+from wisp import debug, teach
 from wisp.camera import Camera, CameraError, choose_camera, list_cameras
 from wisp.config import load, save, settings_path
 from wisp.control import Controller, DryMouse
+from wisp.hand_model import load_model
 from wisp.input_win import DoubleClickTime, Mouse, screens, use_real_pixels
 from wisp.pipeline import Pipeline
 from wisp.recorder import Recorder, recording_path
@@ -30,6 +31,8 @@ def main(argv=None):
         camera = Camera(info, args.width, args.height)
         if args.debug:
             run_debug(camera, args, record_to)
+        elif args.teach:
+            run_teach(camera)
         else:
             pipeline = Pipeline(camera)
             try:
@@ -48,12 +51,13 @@ def main(argv=None):
 def run_debug(camera, args, record_to):
     use_real_pixels()
     saved, problems = load(settings_path())
-    for problem in problems:
+    model, model_problem = load_model(hand_model_path())
+    for problem in problems + ([model_problem] if model_problem else []):
         print(problem, file=sys.stderr)
     start = replace(saved, hand=args.hand or saved.hand)
     mouse = Mouse() if args.control else DryMouse()
     atexit.register(mouse.release_all)
-    controller = Controller(start, mouse, screens())
+    controller = Controller(start, mouse, screens(), model)
     recorder = Recorder() if record_to else None
 
     def on_result(result):
@@ -78,10 +82,40 @@ def run_debug(camera, args, record_to):
         print(f"Saved to {settings_path()}")
 
 
+def hand_model_path():
+    return settings_path().parent / "hand_model.npz"
+
+
+def run_teach(camera):
+    use_real_pixels()
+    session = teach.TeachSession()
+
+    def on_result(result):
+        hand = max(result.hands, key=lambda h: h.score, default=None)
+        session.add(result.captured_at, hand, result.aspect)
+
+    pipeline = Pipeline(camera, on_result=on_result)
+    try:
+        pipeline.start()
+        completed = teach.show(pipeline, session)
+    finally:
+        pipeline.stop()
+    if not completed:
+        print("Stopped. Nothing was changed.")
+        return
+    report = session.finish()
+    session.save_samples(hand_model_path().with_name("hand_samples.npz"))
+    print(f"Test: right {report.model_right:.0%} of the time. Judging by distance: {report.distance_right:.0%}.")
+    if report.model is not None:
+        report.model.save(hand_model_path())
+    print(report.message)
+
+
 def parse(argv):
     parser = argparse.ArgumentParser(prog="wisp", description="Control the mouse with one hand.")
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--debug", action="store_true", help="show the camera with the tracked hand")
+    action.add_argument("--teach", action="store_true", help="teach Wisp your hand, takes about a minute")
     action.add_argument("--measure", type=float, metavar="SECONDS", help="print speed, delay and CPU use")
     action.add_argument("--list-cameras", action="store_true", help="print camera names")
     parser.add_argument("--control", action="store_true", help="with --debug: use the real mouse")

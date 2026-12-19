@@ -2,6 +2,32 @@
 
 Newest first. Add an entry for every working session, in the same commit as the work. Say what changed, what was checked, and what comes next. Record failures too.
 
+## 2026-12-19: Telling the fingers apart at any angle
+
+Feedback from Yatin: much better, but the middle finger sometimes moves the pointer, depending on the angle of the hand, and right-clicks are unreliable. Suggested using existing trained models and training from there.
+
+Found in the third recording: one frame with the wrong finger closer was enough to switch. At least 8 clear middle finger pinches were treated as index pinches.
+
+Changed:
+
+- The finger is judged over the whole pinch and then locked (D40).
+- Looked for existing models and data, and tested the best one (see `RESEARCH.md`).
+- Added `--teach`, which trains a small model on the person's own hand (D41).
+- Recordings now include MediaPipe's 3D points.
+
+Checked:
+
+- 320 automated tests pass.
+- The labelled taps in the first recording are still all found: 10 of 10, 10 of 10 and 4 of 4.
+- In the third recording, 4 of 100 pinches still go against the evidence of the whole pinch. All 4 are close to even.
+- Real Windows input in a test window still gives the right events.
+
+The privacy test that forbids saving arrays was narrowed. Two files may now save hand positions, and new tests check that nothing the size of a picture fits in them.
+
+Not tested: `--teach` with a real hand. Until then, the improvement from training is only shown on computer-made hands.
+
+Next: run `--teach`, then M4, scrolling and pause.
+
 ## 2026-12-19: Instant clicks and continuous tapping
 
 Feedback from Yatin: better, but after a single tap the hand has to open and reset before a double tap works. Turning the hand disturbs the pointer sometimes. Open to different gestures.

@@ -74,6 +74,7 @@ def test_hand_is_read_from_a_mediapipe_result():
 
     class Raw:
         hand_landmarks, handedness = [[Point()] * 21] * 2, [[Side()]] * 2
+        hand_world_landmarks = [[Point()] * 21] * 2
 
     hands = hands_from_result(Raw())
     assert len(hands) == 2
@@ -82,6 +83,7 @@ def test_hand_is_read_from_a_mediapipe_result():
     assert hand.points.dtype == np.float32
     assert hand.points[8] == pytest.approx([0.25, 0.5, -0.1])
     assert (hand.handedness, hand.score) == ("Right", 0.9)
+    assert hand.world.shape == (21, 3)
 
 
 def test_unused_heavy_modules_are_not_loaded():

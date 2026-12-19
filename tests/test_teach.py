@@ -1,0 +1,106 @@
+import numpy as np
+import pytest
+
+from tests.test_hand_model import hand3d, turned
+from wisp.teach import LESSONS, TeachSession
+from wisp.tracker import Hand
+
+ASPECT = 4 / 3
+
+
+def seen(finger, rng, flat=False):
+    """What the tracker would report for a 3D hand."""
+    world = turned(hand3d(8 if finger == "index" else 12, rng), rng.uniform(-80, 80), rng.uniform(-20, 20))
+    world = world + rng.normal(0, 0.02, world.shape)
+    image = world * [0.2 / ASPECT, -0.2, 0.2] + [0.5, 0.8, 0]
+    return Hand(image.astype(np.float32), "Right", 0.9, None if flat else (world * 0.09).astype(np.float32))
+
+
+def take_part(session, answer=lambda lesson: lesson.finger, seconds=200, seed=0):
+    rng, now = np.random.default_rng(seed), 0.0
+    while not session.done and now < seconds:
+        now += 1 / 30
+        session.add(now, seen(answer(session.lesson), rng), ASPECT)
+    return now
+
+
+@pytest.fixture
+def session():
+    return TeachSession(frames_each=60, pause_s=0.5)
+
+
+def test_every_finger_is_taught_and_then_tested():
+    for testing in (False, True):
+        assert {x.finger for x in LESSONS if x.is_test is testing} == {"index", "middle"}
+
+
+def test_a_full_session_gives_a_working_model(session):
+    took = take_part(session)
+    assert session.done
+    assert took < 30
+    report = session.finish()
+    assert report.model is not None
+    assert report.model_right > 0.95
+    rng = np.random.default_rng(9)
+    assert report.model.which(np.array([seen("index", rng).world for _ in range(50)])).mean() > 0.7
+    assert report.model.which(np.array([seen("middle", rng).world for _ in range(50)])).mean() < -0.7
+
+
+def test_nothing_is_recorded_during_the_pause_before_each_lesson(session):
+    rng = np.random.default_rng(1)
+    for i in range(14):  # 0.47 seconds
+        session.add(i / 30, seen("index", rng), ASPECT)
+    assert session.progress == 0
+    assert session.is_waiting
+
+
+def test_lessons_wait_for_the_hand(session):
+    for i in range(300):
+        session.add(i / 30, None, ASPECT)
+    assert session.lesson is LESSONS[0]
+    assert session.progress == 0
+
+
+def test_an_open_hand_does_not_count(session):
+    hand = seen("index", np.random.default_rng(2))
+    hand.points[4] = hand.points[0]
+    for i in range(300):
+        session.add(i / 30, hand, ASPECT)
+    assert session.progress == 0
+
+
+def test_pinching_the_wrong_finger_is_noticed_and_nothing_is_learned(session):
+    """Right during teaching, swapped during the test."""
+    take_part(session, lambda x: x.finger if not x.is_test else {"index": "middle", "middle": "index"}[x.finger])
+    report = session.finish()
+    assert report.model is None
+    assert "again" in report.message
+
+
+def test_a_model_that_is_no_better_than_distance_is_not_used(session, monkeypatch):
+    take_part(session)
+
+    class Guessing:
+        def which(self, points):
+            return np.where(np.arange(len(points)) % 2, 1.0, -1.0)
+
+    monkeypatch.setattr("wisp.teach.train", lambda *a, **k: Guessing())
+    assert session.finish().model is None
+
+
+def test_hands_without_3d_points_are_skipped(session):
+    rng = np.random.default_rng(3)
+    for i in range(200):
+        session.add(i / 30, seen("index", rng, flat=True), ASPECT)
+    assert session.progress == 0
+
+
+def test_the_samples_can_be_saved_for_later(session, tmp_path):
+    take_part(session)
+    session.save_samples(tmp_path / "samples.npz")
+    with np.load(tmp_path / "samples.npz") as d:
+        assert d["world"].shape[1:] == (21, 3)
+        assert len(d["world"]) == len(d["image"]) == len(d["lesson"]) == 60 * len(LESSONS)
+        assert set(d.files) == {"lesson", "finger", "world", "image"}
+        for name in d.files:  # 21 points with 3 numbers each, so no room for a picture
+            assert d[name].shape[1:] in ((), (21, 3)), name

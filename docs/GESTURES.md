@@ -27,6 +27,15 @@ Either hand works. The first to pinch has control until it lets go.
 
 **The finger decides the kind, movement decides the rest.** A pinch that stays in place and ends within 0.8 seconds is a tap. A pinch that moves more than 0.07 hand sizes is a move or a drag. Nothing has to wait to see what comes next, so a click is sent the moment the fingers open.
 
+**Which finger it is gets judged over the whole pinch.** When the hand is side-on, the index and middle fingertips overlap in the picture, and single frames often show the wrong one closer. So:
+
+- Every frame of the pinch votes, and the middle vote decides at the first movement or at release.
+- If the votes are unclear, Wisp looks at up to 6 frames before it starts moving or dragging.
+- Once a move or drag has started, the finger is settled. Turning the hand cannot switch between the two.
+- If the pinching finger is more than 0.42 from the thumb for 100 ms, the thumb has slid to the other finger. That starts a new pinch.
+
+A vote comes from one of two places. Without training, it compares the two distances. After `--teach`, it comes from a small model that looks at the 3D shape of the whole hand and was trained on that person.
+
 **Open and closed are relative.** People rest their fingers at very different distances, and while tapping quickly they barely open them. So Wisp compares each position with the ones just before it:
 
 - Closing means the gap fell by 0.08 within 0.3 seconds, and is under 0.25.
@@ -82,7 +91,7 @@ The numbers were tuned on these same recordings, and neither contains a middle f
 | `tap_move_max` | 0.07 | Most movement allowed in a tap |
 | `double_click_ms` | 800 | Windows' double-click limit while Wisp has control |
 | `regrip_ms`, `regrip_move_max` | 200, 0.03 | Pinching again this soon after a move continues it after less movement |
-| `right_margin` | 0.08 | How much closer the middle finger must be than the index finger |
+| `finger_away` | 0.42 | The pinching finger itself is never this far from the thumb |
 | `click_after_ms` | 300 | No clicks this soon after a hand appears |
 | `arm_ms`, `open_ms` | 100, 60 | How long a new hand must be seen, and be open |
 | `lost_grace_ms` | 400 | How long the hand can vanish before everything is released |
@@ -107,11 +116,10 @@ The numbers were tuned on these same recordings, and neither contains a middle f
 |---|---|---|---|
 | `NO_HAND` | frozen | up | A hand appears: `ARMING` |
 | `ARMING` | frozen | up | Seen and open for long enough: `HOVER`. A pinch made in between counts as soon as it is ready. |
-| `HOVER` | frozen | up | Index pinch: `PRESSED`. Middle pinch: `MIDDLE_PRESSED` |
-| `PRESSED` | frozen | up | Moved: `MOVE`. Tap: click, `HOVER`. Other release: `HOVER` |
+| `HOVER` | frozen | up | Pinch with either finger: `PRESSED` |
+| `PRESSED` | frozen | up | Moved: `MOVE` or `DRAG`. Tap: click or right-click, `HOVER`. Middle finger held for `tap_max_ms`: `DRAG`. Other release: `HOVER` |
 | `MOVE` | follows hand | up | Release: `HOVER` |
 | `DRAG` | follows hand | down | Release: `HOVER` |
-| `MIDDLE_PRESSED` | frozen | up | Tap: right-click, `HOVER`. Moved, or held for `tap_max_ms`: `DRAG`. Index finger joins: `PRESSED` |
 | `LOST` | frozen | unchanged | Hand back in time: the state before. Otherwise: `NO_HAND` |
 | `SCROLL` (M4) | frozen | up | Pose ends: `HOVER` |
 | `PAUSED` (M4) | frozen | up | Open palm held again, or hotkey |
@@ -126,7 +134,7 @@ The numbers were tuned on these same recordings, and neither contains a middle f
 6. If the other hand pinches while one has control, it must open before it can take over.
 7. A fist is not a pinch. A pinch cannot start while the index finger is curled, and the hand must open after a fist.
 8. A tap with the thumb, index or middle fingertip outside the picture is not a click.
-9. If the thumb touches the index and middle fingers together, it is an index pinch. The middle finger must open again before it counts, and it does not count while curled.
+9. If the thumb touches the index and middle fingers together, it is an index pinch. The middle finger does not count while curled.
 10. Wisp puts Windows' double-click limit back when it stops. Windows forgets the change at sign-out, so not even a crash makes it permanent.
 
 ## Tests
