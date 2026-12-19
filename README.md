@@ -2,7 +2,7 @@
 
 Control the Windows mouse with one hand in front of your laptop webcam. Pinch to move the cursor, tap your fingers to click, tap and hold to drag.
 
-**Status: design stage. There is no working app yet.**
+**Status: research finished, design approved. There is no working app yet.**
 
 ## What v1 will do
 

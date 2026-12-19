@@ -67,3 +67,27 @@ Only `graph.json` and `GRAPH_REPORT.md` are committed. The rest of `graphify-out
 Date: 2026-12-19. Decided by: Yatin.
 
 No emojis anywhere in the project. This covers code, interface text, docs, commit messages and pull requests.
+
+## D10. Design approved
+
+Date: 2026-12-19. Decided by: Yatin.
+
+`DESIGN.md` and `GESTURES.md` are approved, including the slightly delayed single click in D2.
+
+## D11. Tracking library and package size
+
+Date: 2026-12-19. Proposed by: Claude. Confirm with the features table.
+
+- **MediaPipe with OpenCV, trimmed (chosen).** 91 MB zipped, 239 MB on disk. Least code to write. Tracking takes about 25 ms.
+- ONNX Runtime with the same kind of models. 71 MB zipped, 192 MB on disk. The main model takes about 7 ms on two threads, but Wisp would have to do the cropping and decoding itself.
+
+`tracker.py` hides which one is used. Switch to ONNX Runtime if M1 or M2 misses the 60 ms target. This reads the 120 MB target as the size of the download, not the installed size.
+
+## D12. What happens when the hand is lost for a moment
+
+Date: 2026-12-19. Proposed by: Claude. Confirm with the features table.
+
+- Release everything at once, as `GESTURES.md` says now. Safest, but one bad frame ends a drag.
+- **Freeze for 150 ms, then release (proposed).** A drag survives a short gap. VYRA uses 350 ms, but has not been tested with a real camera, so start shorter.
+
+`GESTURES.md` changes only once this is confirmed.
