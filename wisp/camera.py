@@ -12,6 +12,8 @@ import cv2
 import numpy as np
 from cv2_enumerate_cameras import enumerate_cameras
 
+from wisp.stats import RateMeter
+
 FAILED_READS_BEFORE_REOPEN = 10
 
 
@@ -83,6 +85,7 @@ class Camera:
         self._retry_s = retry_s
         self._capture = None
         self._frame = None
+        self._rate = RateMeter()
         self._changed = threading.Condition()
         self._stopping = threading.Event()
         self._thread = None
@@ -96,6 +99,9 @@ class Camera:
             )
         self._thread = threading.Thread(target=self._run, name="wisp-camera", daemon=True)
         self._thread.start()
+
+    def fps(self):
+        return self._rate.rate(time.perf_counter())
 
     def latest(self):
         return self._frame
@@ -123,6 +129,7 @@ class Camera:
                 now = time.perf_counter()
                 if ok:
                     number, failures = number + 1, 0
+                    self._rate.tick(now)
                     with self._changed:
                         self._frame = Frame(image, now, number)
                         self.status = "running"

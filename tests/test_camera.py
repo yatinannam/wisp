@@ -85,6 +85,13 @@ def test_only_the_newest_frame_is_returned(make_camera):
     assert later.captured_at > first.captured_at
 
 
+def test_fps_follows_the_frames_that_arrive(make_camera):
+    camera = make_camera(FakeCapture(delay=0.02))
+    camera.start()
+    time.sleep(0.6)
+    assert 20 < camera.fps() < 60
+
+
 def test_next_frame_times_out_without_a_new_frame(make_camera):
     camera = make_camera(FakeCapture(good=1))
     camera.start()
