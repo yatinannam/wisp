@@ -2,6 +2,31 @@
 
 Newest first. Add an entry for every working session, in the same commit as the work. Say what changed, what was checked, and what comes next. Record failures too.
 
+## 2026-12-20: New window, hand setting and first download
+
+Feedback from Yatin: likes the app and the dot, and can work the window by hand. The settings should look more refined. With only the right hand chosen, the left one still worked. Put the app on GitHub so that a friend can test it.
+
+Fixed:
+
+- The choice of hand was only checked when a hand appeared. A hand already in view kept working, and could even hold the button down in the middle of a drag. The other hand is now dropped after 250 ms.
+- Turning off "pause with a fist" during a pause left Wisp paused.
+
+Added: a new window (D61), a setting for the hotkey, an installer (D60), [RELEASING.md](RELEASING.md), and a README for new users.
+
+Checked:
+
+- Every setting in the window has a test. Most change it while a hand is working.
+- In the wave session, which names the hand for every moment, the left and right labels were wrong in 1 of 1840 frames. With one hand chosen, the other got through in none.
+- All 628 automated tests pass.
+- The installer was installed, updated over a running Wisp, and uninstalled again. Nothing was left behind, and the personal settings stayed.
+- The installed app made no network connection in 8 seconds of tracking.
+
+Went wrong: the first version of the installer would have emptied whatever folder it was pointed at. It now only ever uses its own.
+
+Not tested: a computer without developer tools, Windows 10, several screens, and the new window with a real hand.
+
+Next: what the first tester says. Then M6, calibration.
+
 ## 2026-12-20: M5, the app
 
 Feedback from Yatin: no more wrong left clicks, and the distance is fine for now. Everything should be optimized and debugged once more towards the end. Wisp should be released on GitHub like Island, so anyone can use it. See D59.
