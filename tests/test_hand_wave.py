@@ -38,7 +38,7 @@ def test_slow_or_short_movement_is_not_a_wave(detector):
     start = rest(detector, 0)
     assert sweep(detector, 3.0, 2.0, start)[0] == []
     start = rest(detector, start + 3)
-    assert sweep(detector, 1.0, 0.3, start)[0] == []  # the most seen in 950 s of normal use
+    assert sweep(detector, 1.04, 0.3, start)[0] == []  # the most seen in 950 s of normal use
 
 
 def test_moving_up_or_diagonally_is_not_a_wave(detector):
@@ -51,28 +51,72 @@ def test_a_loose_or_pinched_hand_does_not_wave(detector):
     assert sweep(detector, 2.2, 0.35, start, straight=2)[0] == []
 
 
+def blurred(detector, start, xs, side_step=1 / 30):
+    """One entry per frame: a position in hand sizes, or None when the camera lost the hand."""
+    found = []
+    for i, x in enumerate(xs, 1):
+        f = None if x is None else features(1.0, (0.2 + x * SCALE, 0.5), SCALE, straight=4)
+        found.append(detector.update(start + i * side_step, f))
+    return [f for f in found if f], start + len(xs) * side_step
+
+
+LOST = None
+# Recorded waves. The hand blurs and disappears in the middle of each one.
+REAL_LEFT = (3.4, 3.4, 3.4, 3.3, 3.2, 2.9, 2.7, LOST, LOST, LOST, LOST, 1.6, 1.5, 1.4, 1.3, 1.2, 1.2, 1.2)
+REAL_LEFT_2 = (4.4, 4.4, 4.4, 4.3, 4.2, 4.0, LOST, LOST, LOST, LOST, 2.7, 2.6, 2.5, 2.5, 2.5, 2.5)
+
+
+@pytest.mark.parametrize("path", [REAL_LEFT, REAL_LEFT_2])
+@pytest.mark.parametrize("mirrored", [False, True])
+def test_real_waves_that_blur_out_of_sight_are_noticed(detector, path, mirrored):
+    if mirrored:
+        path = [None if x is None else 5 - x for x in path]
+    assert blurred(detector, 0, path)[0] == ["right" if mirrored else "left"]
+
+
+def test_a_real_wave_that_disappears_for_a_third_of_a_second(detector):
+    path = [5.7] * 6 + [5.6, 5.5, 5.4, 5.0, 4.8] + [LOST] * 9 + [2.8, 2.9, 2.9, 2.9]
+    assert blurred(detector, 0, path)[0] == ["left"]
+
+
 def test_bringing_the_hand_back_does_not_undo_the_wave(detector):
-    start = rest(detector, 0)
-    found, now = sweep(detector, 2.2, 0.35, start)
-    back, now = sweep(detector, -2.2, 0.35, now, x=0.5 + 2.2 * SCALE)
-    assert found + back == ["right"]
+    """Recorded: after a short rest, the hand came back faster than it left."""
+    found, now = blurred(detector, 0, REAL_LEFT_2)
+    back = [2.5] * 8 + [2.6, 2.8, 3.0, 3.3, 3.6, 4.0, 4.5, 5.0, 5.5, 5.6, 5.6]
+    assert found + blurred(detector, now, back)[0] == ["left"]
 
 
-def test_waving_again_after_a_moment_works(detector):
-    start, seen = rest(detector, 0, x=0.9), []
+def test_several_waves_the_same_way_all_count(detector):
+    """Going left, back, left, back, left moves on three desktops."""
+    now, seen = rest(detector, 0, x=0.8), []
     for _ in range(3):
-        found, now = sweep(detector, -2.2, 0.35, start, x=0.9)
-        _, now = sweep(detector, 2.2, 0.6, now, x=0.9 - 2.2 * SCALE)
-        start = rest(detector, now, x=0.9, seconds=0.6)
-        seen += found
+        found, now = sweep(detector, -2.2, 0.3, now, x=0.8)
+        _, now = sweep(detector, 2.2, 0.4, now, x=0.8 - 2.2 * SCALE)
+        seen += found + _
     assert seen == ["left"] * 3
 
 
-def test_a_hand_that_vanishes_and_returns_elsewhere_is_not_a_wave(detector):
-    now = rest(detector, 0, x=0.2)
-    for i in range(1, 4):
-        detector.update(now + i / 30, None)
-    assert sweep(detector, 0.0, 0.3, now + 0.13, x=0.8)[0] == []
+def test_waving_the_other_way_works_after_a_moment(detector):
+    start = rest(detector, 0)
+    found, now = sweep(detector, 2.2, 0.35, start)
+    now = rest(detector, now, x=0.5 + 2.2 * SCALE, seconds=1.4)
+    assert found + sweep(detector, -2.2, 0.35, now, x=0.5 + 2.2 * SCALE)[0] == ["right", "left"]
+
+
+def test_a_hand_that_vanishes_for_long_and_returns_elsewhere_is_not_a_wave(detector):
+    found, _ = blurred(detector, 0, [1.0] * 15 + [LOST] * 12 + [4.0] * 10)
+    assert found == []
+
+
+def test_a_resting_hand_that_reappears_elsewhere_is_not_a_wave(detector):
+    """Without any movement before the gap, it is probably another hand."""
+    assert blurred(detector, 0, [1.0] * 15 + [LOST] * 3 + [4.0] * 10)[0] == []
+
+
+def test_quickly_moving_a_resting_hand_is_not_a_wave(detector):
+    """Recorded in normal use: nearly still, then out of sight, then at rest further along."""
+    path = [2.5] * 8 + [2.55, 2.6, 2.6, 2.65, 2.7] + [LOST] * 5 + [4.3, 4.2, 4.1, 4.1, 4.1]
+    assert blurred(detector, 0, path)[0] == []
 
 
 def test_a_jump_between_two_frames_is_a_tracking_mistake(detector):
@@ -120,6 +164,45 @@ def test_a_fast_move_while_pinched_is_not_a_wave():
         play.send(hand(0.1, (0.2 + 0.05 * i, 0.5), size=0.2))
     play.hold(0.4, x=0.8)
     assert not any("desktop" in e for e in play.mouse.events)
+
+
+@pytest.mark.parametrize("side", ["Left", "Right"])
+@pytest.mark.parametrize("direction", ["left", "right"])
+def test_both_hands_can_wave_both_ways(side, direction):
+    """The label even changes to the other hand halfway, as it did in recordings."""
+    play, other = Play(), {"Left": "Right", "Right": "Left"}[side]
+    start, step = (0.8, -1) if direction == "left" else (0.2, 1)
+    for _ in range(15):
+        play.send(open_hand((start, 0.5), side=side))
+    for i in range(1, 4):
+        play.send(open_hand((start + step * 0.04 * i, 0.5), side=side))
+    for _ in range(4):
+        play.send(None)
+    for i in range(12):
+        play.send(open_hand((start + step * min(0.38 + 0.02 * i, 0.45), 0.5), side=other))
+    assert play.mouse.events == ["next desktop" if direction == "left" else "previous desktop"]
+
+
+def test_the_other_hand_resting_in_view_does_not_matter():
+    play = Play()
+    for x in [0.75] * 15 + [0.75 - 0.045 * i for i in range(1, 11)] + [0.3] * 5:
+        play.send((open_hand((x, 0.3)), hand(1.0, (0.1, 0.8), size=0.2, side="Left")))
+    assert play.mouse.events == ["next desktop"]
+
+
+def test_a_wave_that_looks_pinched_for_a_moment_still_counts_and_never_clicks():
+    """Blur can make the fingers look closed."""
+    play = Play()
+    for _ in range(20):
+        play.send(open_hand((0.75, 0.5)))
+    for i in range(1, 11):
+        found = open_hand((0.75 - 0.045 * i, 0.5))
+        if i in (5, 6):
+            found.points[4] = found.points[8]
+        play.send(found)
+    for _ in range(20):
+        play.send(open_hand((0.3, 0.5)))
+    assert [e for e in play.mouse.events if e != "move"] == ["next desktop"]
 
 
 def test_a_wave_works_straight_after_the_hand_appears():

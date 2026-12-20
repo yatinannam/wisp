@@ -22,10 +22,12 @@ class Recorder:
     def add(self, result):
         self._results.append(result)
 
-    def save(self, path):
+    def save(self, path, **extra):
+        """`extra` is stored alongside, for example when the person was asked to do something."""
         results = list(self._results)
         start = results[0].captured_at if results else 0
         data = {
+            **extra,
             "version": 1,
             "aspect": round(results[0].aspect, 5) if results else None,
             "frames": [

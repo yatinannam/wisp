@@ -15,6 +15,7 @@ from wisp.hand_wave import WaveDetector
 
 GLIDE_STEPS = 3
 SAME_HAND_WITHIN = 1.5  # hand sizes a hand can move between two results
+FASTEST = 10.0  # hand sizes per second, so a hand that was out of sight can be further away
 DUPLICATE_WITHIN = 0.5  # closer than this, two hands are one hand found twice
 READINESS = (State.NO_HAND, State.ARMING, State.LOST, State.HOVER)
 STALLED_AFTER_S = 0.5  # no results for this long means tracking has stopped
@@ -65,13 +66,14 @@ class _Follower:
         self.wave = WaveDetector(settings)
         self.features = None
         self.waved = None  # "left" or "right", for one result only
+        self.seen_at = 0.0
 
     def update(self, now, features, side):
         self.features = features or self.features
         state = self.machine.update(now, features, side)
-        if state in PINCHING:
-            self.wave.forget()
-        self.waved = None if state in (*PINCHING, State.NO_HAND) else self.wave.update(now, features)
+        if features is not None:
+            self.seen_at = now
+        self.waved = self.wave.update(now, features, pinched=state in PINCHING)
 
 
 class Controller:
@@ -123,14 +125,17 @@ class Controller:
             for follower in self._followers:
                 follower.machine.settings = follower.wave.settings = settings
 
-    def handle(self, result):
-        """Runs on the tracking thread, so a failure here must never stop tracking."""
+    def handle(self, result, seen=None):
+        """Runs on the tracking thread, so a failure here must never stop tracking.
+
+        `seen` is for replays that have already measured the hands.
+        """
         with self._lock:
             self._last_result_at = time.monotonic()
             if self._error or self._stopped:
                 return
             try:
-                self._handle(result)
+                self._handle(result.captured_at, measure_hands(result, self.model) if seen is None else seen)
             except Exception as error:
                 traceback.print_exc()
                 self._error = str(error) or type(error).__name__
@@ -145,10 +150,7 @@ class Controller:
         if self._watchdog is not None:
             self._watchdog.join(timeout=1)
 
-    def _handle(self, result):
-        now = result.captured_at
-        hands = sorted(result.hands, key=lambda h: -h.score)
-        seen = _without_duplicates([(measure(h, result.aspect, self.model), h.handedness) for h in hands])
+    def _handle(self, now, seen):
         self._follow(now, seen)
         wanted = any(f.machine.state is not State.NO_HAND for f in self._followers)
         self._ignored_side = seen[0][1].lower() if seen and not wanted else None
@@ -157,13 +159,18 @@ class Controller:
             self._carry_out(now, self._active)
         self._followers = [f for f in self._followers if f.machine.state is not State.NO_HAND]
         self._choose_active(now)
-        if not self._active:
-            self._look_for_waves()
+        self._look_for_waves(now)
 
-    def _look_for_waves(self):
-        direction = next((f.waved for f in self._followers if f.waved), None)
-        if direction is None or not self.settings.waves:
+    def _look_for_waves(self, now):
+        follower = next((f for f in self._followers if f.waved), None)
+        if follower is None or not self.settings.waves:
             return
+        if self._active not in (None, follower):
+            return  # the other hand is busy
+        direction = follower.waved
+        follower.machine.let_go(now)  # blur can look like a pinch, so drop it
+        self._run_actions(follower.machine.take_actions(), now)
+        self._active, self._moving = None, False
         forward = (direction == "left") == (self.settings.wave_left == "next")
         self._mouse.switch_desktop(forward)
         self.last_action = "next desktop" if forward else "previous desktop"
@@ -255,7 +262,8 @@ class Controller:
         )
         matches = {}
         for distance, i, j in pairs:
-            if distance < SAME_HAND_WITHIN and i not in matches and j not in matches.values():
+            reach = SAME_HAND_WITHIN + FASTEST * (now - self._followers[i].seen_at)
+            if distance < reach and i not in matches and j not in matches.values():
                 matches[i] = j
         for i, follower in enumerate(self._followers):
             follower.update(now, *(seen[matches[i]] if i in matches else (None, None)))
@@ -280,6 +288,12 @@ class Controller:
             self._glider.go(point)
         else:
             self._mouse.move_to(*point)
+
+
+def measure_hands(result, model=None):
+    """The measurements and side of each hand, without hands that were found twice."""
+    hands = sorted(result.hands, key=lambda h: -h.score)
+    return _without_duplicates([(measure(h, result.aspect, model), h.handedness) for h in hands])
 
 
 def _apart(a, b):

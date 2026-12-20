@@ -316,3 +316,17 @@ Waving left goes to the next desktop, like a touchpad swipe. The limit sits well
 Date: 2026-12-20. Requested by: Yatin ("could be trained more").
 
 Each `--teach` session now builds on the earlier ones, up to the last six. Two lessons were added for a resting wrist. A session that fails its test is not kept, so it cannot spoil later ones. The test always uses new movements from the current session.
+
+## D45. Look past the blur in a wave
+
+Date: 2026-12-20. Decided by: Claude, from a recording of Yatin's waves. Replaces the limits in D43.
+
+Yatin's waves were often missed, or switched the wrong way. At that speed the camera loses the hand for 3 to 10 frames. The first version threw the wave away at that gap, and then took the hand coming back for a wave in the other direction. It now joins both sides of the gap, if the hand was clearly on its way before it.
+
+Checked on the recordings: 17 waves noticed where the first version noticed 8, and none in 950 seconds of normal use. The recording has no labels, so how many waves were really meant is not known.
+
+## D46. A guided session for waves
+
+Date: 2026-12-20. Suggested by: Yatin, who offered to be recorded.
+
+`--teach-waves` asks for each hand and direction in turn. This gives the first recording where the right answer is known, fits the limit to the person, and shows how many waves were noticed for each hand and direction. It is saved as `recordings/waves.json`, hand positions only.

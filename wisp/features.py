@@ -1,5 +1,6 @@
 """Turns 21 landmarks into the few measurements the gestures need."""
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -43,8 +44,10 @@ def measure(hand, aspect, model=None):
     # The camera faces the person, so left and right are swapped in its picture.
     points[:, 0] = (1 - points[:, 0]) * aspect
 
+    xy = points.tolist()  # plain numbers are much faster than NumPy for single distances
+
     def distance(a, b):
-        return float(np.linalg.norm(points[a] - points[b]))
+        return math.dist(xy[a], xy[b])
 
     def is_curled(tip, middle_joint):
         return distance(tip, WRIST) < CURLED_BELOW * distance(middle_joint, WRIST)
