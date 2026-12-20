@@ -10,6 +10,7 @@ from enum import Enum
 
 import numpy as np
 
+from wisp.features import INDEX_ABOVE
 from wisp.pinch import Pinch, _ms
 
 
@@ -239,7 +240,7 @@ class GestureMachine:
 
     def _is_middle_finger(self):
         """Judge the whole pinch. Seen from the side, single frames often show the wrong finger closer."""
-        return np.median(self._votes) < 0
+        return np.median(self._votes) < INDEX_ABOVE
 
     def _has_changed_fingers(self, now, f):
         """The thumb slid to the other finger without opening. The first finger is then well away from it."""

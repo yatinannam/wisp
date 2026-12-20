@@ -2,6 +2,31 @@
 
 Newest first. Add an entry for every working session, in the same commit as the work. Say what changed, what was checked, and what comes next. Record failures too.
 
+## 2026-12-20: Middle finger clicks and distant hands
+
+Feedback from Yatin: selecting is nice and can still be optimized. Pinching with the middle finger to scroll sometimes left-clicks. Wisp is less smooth from further away.
+
+Found in the eighth recording: three middle finger pinches that clicked, and a hand 13 to 25% smaller than in most earlier recordings. The finger model was taught with the hand much closer, at 0.275 frame heights and not 0.187.
+
+Changed: decisions D53 and D54.
+
+Checked on all nine recordings, old against new:
+
+- The three wrong left clicks are now right-clicks. All 24 taps with known answers are still right.
+- 19 more taps count as clicks, because the steadier point no longer makes them look like movement. At least two came right before selecting text, so they were meant. The rest is not known.
+- One click is gone. It came just before the hand jumped across the picture.
+- Waves and pauses are the same.
+- The pointer shakes 5 to 15% less in slow movement, on the old 640x480 recordings. The sharper picture comes on top.
+- The window runs at 30 FPS with 20 ms delay and 6.4% CPU at 1280x720.
+
+All 474 automated tests pass.
+
+Went wrong: the first picture tests compared two different hands, because the test photo shows two. They were repeated.
+
+Not tested: with a real hand.
+
+Next: teach again from the normal seat, then M5.
+
 ## 2026-12-20: Tap and move to select
 
 Feedback from Yatin: scrolling is nice now. Nothing happens by accident any more. Selecting part of a text is hard and confusing. All controls should be optimized again towards the end.

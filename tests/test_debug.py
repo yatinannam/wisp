@@ -33,3 +33,7 @@ def test_picture_is_mirrored():
 
 def test_landmarks_outside_the_frame_do_not_crash():
     draw(np.zeros((360, 640, 3), np.uint8), result_at(-3.0, 9.0), [])
+
+
+def test_a_large_picture_is_shown_smaller_in_the_same_shape():
+    assert draw(np.zeros((720, 1280, 3), np.uint8), result_at(0.5, 0.5), ["text"]).shape == (450, 800, 3)

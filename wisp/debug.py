@@ -8,6 +8,7 @@ from wisp.window import SmoothDrag
 
 TITLE = "Wisp debug"
 ESC = 27
+WIDEST = 800  # pixels
 BONES = (
     (0, 1), (1, 2), (2, 3), (3, 4),
     (0, 5), (5, 6), (6, 7), (7, 8),
@@ -19,8 +20,9 @@ BONE_COLOUR, JOINT_COLOUR, TEXT_COLOUR = (200, 160, 60), (60, 220, 255), (255, 2
 
 
 def draw(image, result, lines):
-    """A mirrored copy of `image` with the hand and text on it."""
-    shown = cv2.flip(image, 1)
+    """A mirrored copy of `image`, small enough for the window, with the hand and text on it."""
+    scale = min(1, WIDEST / image.shape[1])
+    shown = cv2.flip(cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA), 1)
     height, width = shown.shape[:2]
     for hand in result.hands if result else ():
         # Keep far-off points near the frame so OpenCV's integers cannot overflow.

@@ -409,3 +409,29 @@ Yatin kept trying to select with a double tap of the index finger, as on a touch
 Cost: moving the pointer within 0.4 seconds of a click now drags. In the sixth recording that would have happened 5 times in 277 seconds, and it is not known whether those were meant. `select_ms` sets the time.
 
 The first click is still sent at once, so clicks did not get slower. D1 had to delay them.
+
+## D53. A near tie is the middle finger
+
+Date: 2026-12-20. Decided by: Claude, after Yatin got left clicks when pinching with the middle finger.
+
+Three of the left clicks in the eighth recording were middle finger pinches. In one, the trained model was sure of the index finger although the middle finger was closer. In the other two it was nearly undecided.
+
+Tested on 3360 labelled frames from two teaching sessions, training on one and testing on the other:
+
+- In index finger pinches, the middle finger was practically never the closer one. So that now overrules the model.
+- Asking for a verdict above 0.35 and not 0 cuts middle finger pinches taken for the index finger from 1.2% to 0.3%. Index finger pinches taken for the middle finger go from 0 to 0.3%. Wisp uses 0.3.
+- Adding the distance to the model's verdict as a second opinion was worse, except with a very small weight.
+
+## D54. Sharper picture and a steadier point for distant hands
+
+Date: 2026-12-20. Decided by: Claude, after Yatin found Wisp less smooth from further away.
+
+| Measure | Effect |
+|---|---|
+| 1280x720 in place of 640x480, on a test photo | Pinch point shakes 2 to 21% less, finger gap 21 to 26% less. CPU 6.9% in place of 4.8%. |
+| Following six joints in place of two fingertips, on recordings | Shakes 27% less from far away. Travels 9% less, so the speeds were raised to match. |
+| Smoothing that allows for hand size, simulated | The pointer trails by 10 ms in place of 16 from far away. |
+
+Lower confidence limits for MediaPipe were tried on the test photo and made no difference.
+
+Not solved: tracking loses a hand of 0.16 to 0.18 frame heights in 9% of frames, against 1 to 4% for larger ones. The test photo does not show this, so it has to be checked with a real hand.

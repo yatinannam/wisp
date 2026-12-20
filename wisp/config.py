@@ -54,8 +54,8 @@ class Settings:
     # Scrolling: thumb and middle finger grab the page. Hold them still first to drag instead.
     drag_hold_ms: float = 500
     scroll_speed: float = 1.0  # multiplies both of these
-    scroll_slow: float = 4  # wheel notches for moving the hand by its own size, slowly
-    scroll_fast: float = 12  # and quickly
+    scroll_slow: float = 4.4  # wheel notches for moving the hand by its own size, slowly
+    scroll_fast: float = 13  # and quickly
     scroll_glide_ms: float = 350  # how long a thrown page keeps going
     scroll_natural: bool = True  # the page follows the hand, as on a phone
 
@@ -68,8 +68,8 @@ class Settings:
     # Pointer speed. Moving the hand by its own size moves the pointer this many
     # screen heights, depending on how fast the hand moves.
     speed: float = 1.0  # multiplies both gains
-    slow_gain: float = 0.3
-    fast_gain: float = 2.4
+    slow_gain: float = 0.33
+    fast_gain: float = 2.65
     slow_below: float = 0.5  # hand sizes per second
     fast_above: float = 2.5
 

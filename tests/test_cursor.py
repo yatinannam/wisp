@@ -173,3 +173,14 @@ def test_pointer_crosses_onto_a_second_screen():
     hand = Hand(screens=(FULL_HD, Screen(1920, 0, 1920, 1080)), at=(1800, 540))
     hand.move((0.6, 0), 0.15)
     assert hand.rest()[0] > 1920
+
+
+def test_a_distant_hand_moves_the_pointer_just_like_a_close_one():
+    """The same movement in hand sizes, once with a large hand in the picture and once with a small one."""
+    ends = []
+    for size in (0.26, 0.15):
+        mover = CursorMover(Settings(), [Screen(0, 0, 100000, 1080)])
+        mover.begin(0, np.array([0.5, 0.5]), (50000, 500))
+        path = [mover.move(i / 30, np.array([0.5 + size * 0.1 * i, 0.5]), size)[0] for i in range(1, 13)]
+        ends.append(np.array(path) - 50000)
+    assert np.abs(ends[0] - ends[1]).max() <= 3

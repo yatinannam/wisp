@@ -7,6 +7,7 @@ import numpy as np
 
 from wisp.filters import OneEuroFilter
 
+TYPICAL_SIZE = 0.25  # of a hand, in frame heights, where `beta` was tuned
 SETTLED = 0.006  # screen heights moved in 0.1 s that still count as resting
 
 
@@ -48,11 +49,14 @@ class HandMotion:
 
     def moved(self, now, anchor, scale):
         """Movement since the last call, or None if no time has passed."""
-        hand, step = self._filter(now, anchor), now - self._time
+        step = now - self._time
         if step <= 0:
             return None
         # Turning the hand changes its apparent size. Follow that slowly, so it does not count as movement.
         self._scale = scale if self._scale is None else self._scale + 0.1 * (scale - self._scale)
+        # A distant hand moves less in the picture. Without this, the filter would take it for a slow one and lag.
+        self._filter.beta = self.settings.beta * TYPICAL_SIZE / self._scale
+        hand = self._filter(now, anchor)
         moved = (hand - self._hand) / self._scale
         speed = float(np.linalg.norm(moved)) / step
         self._speed += step / (step + self.settings.speed_smoothing_ms / 1000) * (speed - self._speed)
