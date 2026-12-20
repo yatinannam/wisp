@@ -10,6 +10,7 @@ from wisp.stats import CpuMeter, DelayMeter, RateMeter, low_light_warning
 from wisp.tracker import Tracker, TrackResult
 
 CPU_REFRESH_S = 1.0
+IDLE_PAUSE_S = 0.2  # between looks for a hand when there has been none for a while
 
 
 @dataclass(frozen=True)
@@ -23,16 +24,20 @@ class Snapshot:
     cpu_percent: float
     camera_status: str
     warning: str | None
+    idle: bool = False  # no hand for a while, so looking less often
 
 
 class Pipeline:
     """One frame is tracked at a time, always the newest, so delay cannot build up."""
 
-    def __init__(self, camera, tracker_factory=Tracker, result_timeout_s=1.0, on_result=None):
+    def __init__(self, camera, tracker_factory=Tracker, result_timeout_s=1.0, on_result=None, idle_after_s=10.0):
         self._camera = camera
         self._on_result = on_result  # called on the tracking thread
         self._make_tracker = tracker_factory
         self._result_timeout_s = result_timeout_s
+        self._idle_after_s = idle_after_s
+        self._hand_seen_at = 0.0
+        self._idle = False
         self._tracker = None
         self._thread = None
         self._result = None
@@ -52,7 +57,7 @@ class Pipeline:
             self._tracker.close()
             raise
         power.allow_background_slowdown(False)
-        self._started_at = self._cpu_read_at = time.perf_counter()
+        self._started_at = self._cpu_read_at = self._hand_seen_at = time.perf_counter()
         self._cpu.percent()
         self._free.set()
         self._thread = threading.Thread(target=self._run, name="wisp-tracking", daemon=True)
@@ -87,6 +92,7 @@ class Pipeline:
             delay_p95_ms=self._delay.p95(),
             cpu_percent=self._cpu_percent,
             camera_status=status,
+            idle=self._idle,
             warning=warning,
         )
 
@@ -95,6 +101,7 @@ class Pipeline:
         while not self._stopping.is_set():
             # The timeout covers a result that never comes back.
             self._free.wait(self._result_timeout_s)
+            self._rest_if_idle()
             frame = self._camera.next_frame(after=last, timeout=0.2)
             if frame is None or self._stopping.is_set():
                 continue
@@ -102,8 +109,18 @@ class Pipeline:
             self._free.clear()
             self._tracker.submit(frame)
 
+    def _rest_if_idle(self):
+        idle = time.perf_counter() - self._hand_seen_at > self._idle_after_s
+        if idle != self._idle:
+            self._idle = idle
+            power.allow_background_slowdown(idle)
+        if idle:
+            self._stopping.wait(IDLE_PAUSE_S)
+
     def _finished(self, result):
         self._result = result
+        if result.hands:
+            self._hand_seen_at = result.finished_at
         self._tracking.tick(result.finished_at)
         self._delay.add((result.finished_at - result.captured_at) * 1000)
         try:

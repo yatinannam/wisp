@@ -13,22 +13,18 @@ Distances are divided by hand size (wrist to middle-finger knuckle), so they wor
 
 Holding thumb and middle finger still for 0.8 seconds also presses the button, for press-and-hold.
 
-| Open hand | Action |
+| Other gestures | Action |
 |---|---|
-| Wave left | Next desktop |
-| Wave right | Previous desktop |
+| Wave an open hand left | Next desktop |
+| Wave an open hand right | Previous desktop |
+| Index and middle finger up, others folded, then move | Scroll, faster the further from the start point |
+| Fist for 1 to 3 seconds, then open | Pause or resume |
 
-The direction matches a touchpad swipe. Windows needs at least two desktops for this, which Task View (Windows key and Tab) can add.
+The wave direction matches a touchpad swipe. Windows needs at least two desktops for this, which Task View (Windows key and Tab) can add.
 
-Planned for M4:
+After 10 seconds without a hand, Wisp looks for one 5 times a second and not 30. It is back at full speed as soon as one appears.
 
-| Gesture | Action |
-|---|---|
-| Index and middle extended, others curled, move up or down | Scroll, faster the further from the start point |
-| Open palm held for 1 second | Pause or resume |
-| No hand for 10 seconds | Idle at a lower frame rate |
-
-Either hand works. The first to pinch has control until it lets go.
+Either hand works. The first to pinch or scroll has control until it lets go.
 
 ## How gestures are told apart
 
@@ -52,6 +48,10 @@ What keeps other movements from counting:
 - A waving hand blurs, and the camera loses it for up to a third of a second. Wisp looks past that gap if the hand was already moving at 3.5 hand sizes per second. It ignores the left or right label, which often changes there.
 
 `--teach-waves` asks for five waves with each hand in each direction, then picks the highest limits that still notice them.
+
+**Scrolling works like a joystick.** Hold up two fingers for 0.15 seconds, and that place becomes the start point. Moving more than 0.2 hand sizes away scrolls, at 12 wheel notches a second for every hand size. Going back to the start point, or opening the hand, stops it. Moving mostly sideways scrolls sideways.
+
+**A fist pauses when it opens.** It must have been held still for 1 to 3 seconds. Shorter ones happen in passing, and longer ones are a hand at rest: in 20 minutes of recordings the first kind lasted up to 0.8 seconds, and the only one of the second kind 4.3. While paused, Wisp still watches for a fist, but nothing reaches the mouse.
 
 **Which finger it is gets judged over the whole pinch.** When the hand is side-on, the index and middle fingertips overlap in the picture, and single frames often show the wrong one closer. So:
 
@@ -138,6 +138,12 @@ The numbers were tuned on these same recordings, and neither contains a middle f
 | `waves` | on | Waving switches desktops |
 | `wave_left` | next | Set to "previous" to swap the directions |
 | `flick_distance`, `wave_distance`, `wave_ms` | 1.0, 1.15, 350 | How far the fingertips swing, or the whole hand travels, and how fast |
+| `scroll` | on | Two fingers scroll |
+| `scroll_speed`, `scroll_max` | 12, 40 | Wheel notches a second for every hand size from the start point, and the most there can be |
+| `scroll_dead_zone` | 0.2 | Hand sizes around the start point where nothing moves |
+| `scroll_start_ms`, `scroll_end_ms` | 150, 80 | How long the pose must be held, and how long it can be misread |
+| `pause`, `pause_ms` | on, 1000 | A fist pauses, and how long it must be held |
+| `idle_after_s` | 10 | Seconds without a hand before Wisp rests |
 
 ## States
 
@@ -145,13 +151,13 @@ The numbers were tuned on these same recordings, and neither contains a middle f
 |---|---|---|---|
 | `NO_HAND` | frozen | up | A hand appears: `ARMING` |
 | `ARMING` | frozen | up | Seen and open for long enough: `HOVER`. A pinch made in between counts as soon as it is ready. |
-| `HOVER` | frozen | up | Pinch with either finger: `PRESSED` |
+| `HOVER` | frozen | up | Pinch with either finger: `PRESSED`. Two fingers up: `SCROLL` |
 | `PRESSED` | frozen | up | Moved: `MOVE` or `DRAG`. Tap: click or right-click, `HOVER`. Middle finger held for `tap_max_ms`: `DRAG`. Other release: `HOVER` |
 | `MOVE` | follows hand | up | Release: `HOVER` |
 | `DRAG` | follows hand | down | Release: `HOVER` |
 | `LOST` | frozen | unchanged | Hand back in time: the state before. Otherwise: `NO_HAND` |
-| `SCROLL` (M4) | frozen | up | Pose ends: `HOVER` |
-| `PAUSED` (M4) | frozen | up | Open palm held again, or hotkey |
+| `SCROLL` | frozen | up | Pose gone for `scroll_end_ms`: `HOVER`. Pinch: `PRESSED` |
+| `PAUSED` | frozen | up | Fist held and opened again, or the `p` key. Applies to both hands. |
 
 ## Safety rules
 
@@ -161,11 +167,12 @@ The numbers were tuned on these same recordings, and neither contains a middle f
 4. If no results arrive for 500 ms, for example because the camera froze, the button is released.
 5. When movement starts, it starts from the current hand position, so the pointer never jumps to catch up. The same goes for a hand that moved while it was lost.
 6. If the other hand pinches while one has control, it must open before it can take over.
-7. A fist is not a pinch. A pinch cannot start while the index finger is curled, and the hand must open after a fist.
+7. A fist is not a pinch. A pinch cannot start while the index finger is curled, and the hand must open after a fist. A pinch that closes into a fist is dropped.
 8. A tap with the thumb, index or middle fingertip outside the picture is not a click.
 9. If the thumb touches the index and middle fingers together, it is an index pinch. The middle finger does not count while curled.
 10. Wisp puts Windows' double-click limit back when it stops. Windows forgets the change at sign-out, so not even a crash makes it permanent.
+11. Pausing releases the button first. A pinch held while resuming must open before it counts.
 
 ## Tests
 
-The rules are tested in `tests/test_taps.py`, `tests/test_gestures.py`, `tests/test_clicks.py` and `tests/test_cursor.py`, most of them at both 15 and 30 FPS. Several use finger gaps copied from the recording. The recording itself is not in the repo.
+The rules are tested in `tests/test_scroll.py`, `tests/test_pause.py`, `tests/test_taps.py`, `tests/test_gestures.py`, `tests/test_clicks.py` and `tests/test_cursor.py`, most of them at both 15 and 30 FPS. Several use finger gaps copied from the recording. The recording itself is not in the repo.

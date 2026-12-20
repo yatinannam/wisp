@@ -141,3 +141,43 @@ def test_a_lost_result_does_not_stop_tracking_for_good():
     result = pipeline.snapshot().result
     pipeline.stop()
     assert result is not None
+
+
+class FastTracker(SlowTracker):
+    """Finds a hand only when told to."""
+
+    hands = ()
+
+    def _finish(self, frame):
+        self.busy = False
+        self.on_result(TrackResult(frame.number, frame.captured_at, time.perf_counter(), type(self).hands, 1.0))
+
+
+def test_without_a_hand_it_looks_less_often_until_one_appears():
+    class Tracker(FastTracker):
+        pass
+
+    pipeline = Pipeline(FakeCamera(), tracker_factory=Tracker, idle_after_s=0.3)
+    pipeline.start()
+    try:
+        time.sleep(0.2)
+        assert not pipeline.snapshot().idle
+        time.sleep(0.4)
+        assert pipeline.snapshot().idle
+        assert not power.slowdown_is_blocked()
+        before = pipeline.snapshot().result.frame_number
+        numbers = pipeline._tracker.numbers
+        looks = len(numbers)
+        time.sleep(0.8)
+        assert 2 <= len(numbers) - looks <= 5
+        assert pipeline.snapshot().result.frame_number > before
+
+        Tracker.hands = ("a hand",)
+        time.sleep(0.4)
+        assert not pipeline.snapshot().idle
+        assert power.slowdown_is_blocked()
+        looks = len(numbers)
+        time.sleep(0.5)
+        assert len(numbers) - looks >= 7
+    finally:
+        pipeline.stop()

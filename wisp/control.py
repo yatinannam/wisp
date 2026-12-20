@@ -10,8 +10,10 @@ import numpy as np
 from wisp.config import Settings
 from wisp.cursor import CursorMover
 from wisp.features import measure
-from wisp.gestures import FOLLOWING, PINCHING, Action, GestureMachine, State
+from wisp.gestures import CONTROLLING, FOLLOWING, PINCHING, Action, GestureMachine, State
 from wisp.hand_wave import WaveDetector
+from wisp.pause import FistHold
+from wisp.scroll import Scroller
 
 GLIDE_STEPS = 3
 SAME_HAND_WITHIN = 1.5  # hand sizes a hand can move between two results
@@ -50,6 +52,9 @@ class DryMouse:
     def right_click(self):
         self.events.append("right-click")
 
+    def scroll(self, across, up):
+        self.events.append(("scroll", across, up))
+
     def switch_desktop(self, forward):
         self.events.append("next desktop" if forward else "previous desktop")
 
@@ -64,6 +69,8 @@ class _Follower:
     def __init__(self, settings):
         self.machine = GestureMachine(settings)
         self.wave = WaveDetector(settings)
+        self.fist = FistHold(settings)
+        self.opened_fist = False  # for one result only
         self.features = None
         self.waved = None  # "left" or "right", for one result only
         self.seen_at = 0.0
@@ -74,6 +81,11 @@ class _Follower:
         if features is not None:
             self.seen_at = now
         self.waved = self.wave.update(now, features, pinched=state in PINCHING)
+        usable = features if state is not State.NO_HAND and state not in FOLLOWING else None
+        self.opened_fist = self.fist.update(now, usable)
+
+    def apply(self, settings):
+        self.machine.settings = self.wave.settings = self.fist.settings = settings
 
 
 class Controller:
@@ -87,6 +99,7 @@ class Controller:
         self.model = model  # a trained HandModel, if there is one
         self._mover = CursorMover(settings, screens)
         self._glider = Glider(mouse, settings.glide_ms)
+        self._scroller = Scroller(settings)
         self._followers = []
         self._active = None  # the follower that has control
         self._moving = False
@@ -95,16 +108,20 @@ class Controller:
         self._error = None
         self._stopped = False
         self._ignored_side = None
+        self._now = 0.0  # time of the latest result
         self._lock = threading.RLock()
         self._last_result_at = time.monotonic()
         self._watchdog = None
         self._watchdog_stop = threading.Event()
         self.last_action = None
+        self.paused = False
         self.settings = settings
 
     @property
     def state(self):
         with self._lock:
+            if self.paused:
+                return State.PAUSED
             if self._active:
                 return self._active.machine.state
             states = [f.machine.state for f in self._followers]
@@ -115,15 +132,31 @@ class Controller:
         """Something the person should know, or None."""
         if self._error:
             return f"Control stopped: {self._error}"
+        if self.settings.pause and any(f.fist.is_ready for f in list(self._followers)):
+            return "Open your hand to go on" if self.paused else "Open your hand to pause"
+        if self.paused:
+            return "PAUSED. Make a fist for a second, then open it. Or press p."
         if self._ignored_side:
             return f"Ignoring the {self._ignored_side} hand"
         return None
 
     def apply(self, settings):
         with self._lock:
-            self.settings = self._mover.settings = settings
+            self.settings = self._mover.settings = self._scroller.settings = settings
             for follower in self._followers:
-                follower.machine.settings = follower.wave.settings = settings
+                follower.apply(settings)
+
+    def toggle_pause(self):
+        with self._lock:
+            for follower in self._followers:
+                if follower.machine.state in (*CONTROLLING, State.LOST):
+                    follower.machine.let_go(self._now)
+                    self._run_actions(follower.machine.take_actions(), self._now)
+            self._mouse.release_all()
+            self._scroller.stop()
+            self._active, self._moving = None, False
+            self.paused = not self.paused
+            self.last_action = "pause" if self.paused else "resume"
 
     def handle(self, result, seen=None):
         """Runs on the tracking thread, so a failure here must never stop tracking.
@@ -151,15 +184,29 @@ class Controller:
             self._watchdog.join(timeout=1)
 
     def _handle(self, now, seen):
+        self._now = now
         self._follow(now, seen)
         wanted = any(f.machine.state is not State.NO_HAND for f in self._followers)
         self._ignored_side = seen[0][1].lower() if seen and not wanted else None
 
-        if self._active:
+        if self.settings.pause and any(f.opened_fist for f in self._followers):
+            self.toggle_pause()
+        if self.paused:
+            self._do_nothing(now)
+        elif self._active:
             self._carry_out(now, self._active)
         self._followers = [f for f in self._followers if f.machine.state is not State.NO_HAND]
+        if self.paused:
+            return
         self._choose_active(now)
         self._look_for_waves(now)
+
+    def _do_nothing(self, now):
+        """Keep watching the hands, but drop whatever they do."""
+        for follower in self._followers:
+            if follower.machine.state in CONTROLLING:
+                follower.machine.let_go(now)
+            follower.machine.take_actions()
 
     def _look_for_waves(self, now):
         follower = next((f for f in self._followers if f.waved), None)
@@ -194,6 +241,13 @@ class Controller:
             self._moving = False
             if state is State.HOVER:
                 self._go(self._mover.end(now, active.machine.opened_at))
+        if state is State.SCROLL:
+            step = self._scroller.update(now, active.machine.scroll_offset)
+            if any(step):
+                self._mouse.scroll(*step)
+                self.last_action = "scroll"
+        else:
+            self._scroller.stop()
         self._run_actions(active.machine.take_actions(), now)
 
     def _anchor(self, features, machine):
@@ -273,10 +327,10 @@ class Controller:
                 self._followers[-1].update(now, features, side)
 
     def _choose_active(self, now):
-        if self._active and self._active.machine.state not in (*PINCHING, State.LOST):
+        if self._active and self._active.machine.state not in (*CONTROLLING, State.LOST):
             self._active = None
         for follower in self._followers:
-            if follower.machine.state not in PINCHING or follower is self._active:
+            if follower.machine.state not in CONTROLLING or follower is self._active:
                 continue
             if self._active:
                 follower.machine.let_go(now)

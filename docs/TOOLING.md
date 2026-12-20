@@ -73,6 +73,7 @@ Click the debug window, then tune the feel with these keys. Changes are saved wh
 | `.` `,` | Allow longer or shorter taps |
 | `g` | Glide on or off |
 | `k` | Follow the pinch or the palm |
+| `p` | Pause or resume |
 | `r` | Back to the defaults |
 
 ## Building the package

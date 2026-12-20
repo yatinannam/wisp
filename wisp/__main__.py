@@ -68,7 +68,7 @@ def run_debug(camera, args, record_to):
             recorder.add(result)
         controller.handle(result)
 
-    pipeline = Pipeline(camera, on_result=on_result)
+    pipeline = Pipeline(camera, on_result=on_result, idle_after_s=start.idle_after_s)
     with DoubleClickTime(start.double_click_ms) if args.control else nullcontext():
         try:
             pipeline.start()

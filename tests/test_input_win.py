@@ -40,6 +40,15 @@ def test_release_all_only_releases_what_wisp_pressed(sent):
     assert sent == [0x02, 0x04]
 
 
+def test_scrolling_uses_the_wheel(monkeypatch):
+    sent = []
+    monkeypatch.setattr(Mouse, "_send", lambda self, flags, dx=0, dy=0, data=0: sent.append((flags, data)))
+    Mouse().scroll(0, 30)
+    Mouse().scroll(-12, 0)
+    Mouse().scroll(0, 0)
+    assert sent == [(0x0800, 30), (0x1000, -12)]
+
+
 def test_clicks_are_complete_presses(sent):
     Mouse().right_click()
     assert sent == [0x08, 0x10]

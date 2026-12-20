@@ -133,7 +133,7 @@ class WaveSession:
     def _try(self, settings):
         """Replay the session with these settings and compare with what was asked."""
         mouse = DryMouse()
-        controller = Controller(replace(settings, waves=True, wave_left="next"), mouse, [Screen(0, 0, 1920, 1080)])
+        controller = Controller(replace(settings, waves=True, wave_left="next", pause=False), mouse, [Screen(0, 0, 1920, 1080)])
         noticed = []
         for result, seen in zip(self._results, self._seen):
             before = len(mouse.events)

@@ -15,7 +15,7 @@ class FakePipeline:
     made = []
     error = None
 
-    def __init__(self, camera, on_result=None):
+    def __init__(self, camera, on_result=None, **_options):
         self.camera, self.on_result, self.stopped = camera, on_result, False
         FakePipeline.made.append(self)
 

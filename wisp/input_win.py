@@ -12,6 +12,7 @@ INPUT_MOUSE, INPUT_KEYBOARD = 0, 1
 CTRL, WINDOWS, LEFT_ARROW, RIGHT_ARROW = 0x11, 0x5B, 0x25, 0x27
 EXTENDED_KEY, KEY_UP = 0x0001, 0x0002
 MOVE, ABSOLUTE, VIRTUAL_DESK = 0x0001, 0x8000, 0x4000
+WHEEL, SIDEWAYS_WHEEL = 0x0800, 0x1000
 LEFT_EDGE, TOP_EDGE, WIDTH, HEIGHT = 76, 77, 78, 79  # of all screens together
 SWAPPED_BUTTONS = 23
 PER_MONITOR_AWARE_V2 = -4
@@ -23,7 +24,7 @@ class _MouseInput(ctypes.Structure):
     _fields_ = [
         ("dx", wintypes.LONG),
         ("dy", wintypes.LONG),
-        ("data", wintypes.DWORD),
+        ("data", wintypes.LONG),  # signed, because the wheel turns both ways
         ("flags", wintypes.DWORD),
         ("time", wintypes.DWORD),
         ("extra", ctypes.c_size_t),
@@ -164,6 +165,13 @@ class Mouse:
         self._send(flags.right_down)
         self._send(flags.right_up)
 
+    def scroll(self, across, up):
+        """Turn the wheel. 120 units are one notch. Right and up are positive."""
+        if up:
+            self._send(WHEEL, data=up)
+        if across:
+            self._send(SIDEWAYS_WHEEL, data=across)
+
     def switch_desktop(self, forward):
         """Ctrl, Windows and an arrow key, the shortcut Windows uses for this."""
         keys = [CTRL, WINDOWS, RIGHT_ARROW if forward else LEFT_ARROW]
@@ -183,6 +191,6 @@ class Mouse:
             item.union.keyboard = _KeyInput(key, 0, extended | (0 if is_down else KEY_UP), 0, 0)
         _user32.SendInput(len(inputs), inputs, ctypes.sizeof(_Input))
 
-    def _send(self, flags, dx=0, dy=0):
-        event = _Input(INPUT_MOUSE, _Union(_MouseInput(dx, dy, 0, flags, 0, 0)))
+    def _send(self, flags, dx=0, dy=0, data=0):
+        event = _Input(INPUT_MOUSE, _Union(_MouseInput(dx, dy, data, flags, 0, 0)))
         return _user32.SendInput(1, ctypes.byref(event), ctypes.sizeof(_Input)) == 1
