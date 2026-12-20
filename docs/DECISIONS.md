@@ -471,3 +471,27 @@ A lesson needs the camera for itself and has a window of its own kind. The app t
 Date: 2026-12-20. Asked for by: Yatin.
 
 Anyone should be able to download Wisp from GitHub, as with Yatin's project Island: an installer for the current user without administrator rights, the SHA-256 in the release notes, and an explanation of the SmartScreen warning. Before that, all controls get one more round of tuning and debugging together.
+
+## D60. An NSIS installer, and two programs in one folder
+
+Date: 2026-12-20. Decided by: Claude, after Yatin asked for a version that a friend can test.
+
+- A zip file. Nothing to build, but people have to unpack it and find the right file among hundreds.
+- Inno Setup, as in the brief. Would have to be installed first.
+- **NSIS (chosen).** Free, under the zlib licence, already on this computer through Island, and Island's users know how its installers behave. 65 MB to download, 248 MB installed.
+
+The installer works without administrator rights. It empties only its own folder, whatever the command line says. It asks a running Wisp to quit, so the button and the camera are released properly, and it renames the old folder before deleting it, so an update either happens completely or not at all.
+
+`Wisp.exe` has no console, so it could not print anything. `wisp-console.exe` is the same program with one.
+
+## D61. A window that can be worked with a hand in the air
+
+Date: 2026-12-20. Asked for by: Yatin, who wanted the settings more refined. Designed by a design agent, checked by Claude.
+
+- The status comes first: Wisp's ring, large, on a panel that is teal, grey, orange or red, always with words.
+- Three pages on the left: Home, Gestures and Settings. Every gesture has a hand drawn in code, with the fingers that matter in colour.
+- Numbers have minus and plus buttons. Dragging a slider is the hardest thing to do with a hand in the air.
+- Whole rows can be clicked. Going back to the defaults can be undone.
+- The hotkey can be changed. Shift with a single letter is refused, because nobody could type that capital any more.
+
+The controls and drawings are in `wisp/widgets.py`.

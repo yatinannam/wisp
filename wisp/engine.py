@@ -59,6 +59,12 @@ class Engine:
         controller = self.controller
         return controller.hint if controller is not None and self._wanted else None
 
+    @property
+    def ignored_side(self):
+        """"left" or "right" while only a hand that is switched off can be seen."""
+        controller = self.controller
+        return controller.ignored_side if controller is not None and self._wanted else None
+
     def turn_on(self):
         with self._changed:
             if self._quitting or self._wanted:

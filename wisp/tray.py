@@ -12,6 +12,7 @@ from wisp.winapi import CLOSE, DESTROY, WINDOW_PROCEDURE, kernel32, make_icon, m
 
 WINDOW_CLASS = "WispTray"
 FROM_ICON, SHOW_YOURSELF, NEW_HOTKEY = 0x8001, 0x8002, 0x8003
+QUIT_YOURSELF = 0x8004  # sent by the installer, see packaging/installer.nsi
 HOTKEY, LEFT_CLICK, DOUBLE_CLICK, RIGHT_CLICK, BALLOON_CLICK = 0x0312, 0x0202, 0x0203, 0x0205, 0x0405
 ADD, CHANGE, REMOVE = 0, 1, 2
 HAS_MESSAGE, HAS_ICON, HAS_TIP, HAS_BALLOON = 0x01, 0x02, 0x04, 0x10
@@ -84,8 +85,9 @@ class SingleInstance:
 class Tray:
     """`menu` returns a list of (label, is_checked, command), or None for a line between entries."""
 
-    def __init__(self, menu, on_click, on_hotkey, on_show, hotkey):
-        self._menu, self._on_click, self._on_hotkey, self._on_show = menu, on_click, on_hotkey, on_show
+    def __init__(self, menu, on_click, on_hotkey, on_show, on_quit, hotkey):
+        self._menu, self._on_click, self._on_hotkey = menu, on_click, on_hotkey
+        self._on_show, self._on_quit = on_show, on_quit
         self._hotkey = hotkey
         self.hotkey_problem = None  # why the hotkey does not work, if it does not
         self._procedure = WINDOW_PROCEDURE(self._handle)  # Windows keeps a pointer to this
@@ -153,6 +155,9 @@ class Tray:
             return 0
         if message == SHOW_YOURSELF:
             self._on_show()
+            return 0
+        if message == QUIT_YOURSELF:
+            self._on_quit()
             return 0
         if message == NEW_HOTKEY:
             self._register_hotkey()

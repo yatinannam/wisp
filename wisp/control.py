@@ -112,7 +112,7 @@ class Controller:
         self._clicked_at = -10.0
         self._error = None
         self._stopped = False
-        self._ignored_side = None
+        self.ignored_side = None  # "left" or "right" while only a hand that is switched off can be seen
         self._now = 0.0  # time of the latest result
         self._lock = threading.RLock()
         self._last_result_at = time.monotonic()
@@ -144,8 +144,8 @@ class Controller:
         active = self._active
         if active and active.machine.will_drag(self._now):
             return "Move to drag"
-        if self._ignored_side:
-            return f"Ignoring the {self._ignored_side} hand"
+        if self.ignored_side:
+            return f"Ignoring the {self.ignored_side} hand"
         return None
 
     @property
@@ -165,6 +165,8 @@ class Controller:
             self.settings = self._mover.settings = self._scroller.settings = settings
             for follower in self._followers:
                 follower.apply(settings)
+            if self.paused and not settings.pause:
+                self.toggle_pause()  # nobody should be stuck in a pause they can no longer end by hand
 
     def toggle_pause(self):
         with self._lock:
@@ -208,7 +210,7 @@ class Controller:
         self._now = now
         self._follow(now, seen)
         wanted = any(f.machine.state is not State.NO_HAND for f in self._followers)
-        self._ignored_side = seen[0][1].lower() if seen and not wanted else None
+        self.ignored_side = seen[0][1].lower() if seen and not wanted else None
 
         if self.settings.pause and any(f.opened_fist for f in self._followers):
             self.toggle_pause()

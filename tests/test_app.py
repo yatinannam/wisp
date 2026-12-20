@@ -64,6 +64,22 @@ def test_settings_are_used_at_once_and_saved_after_a_moment(app):
     assert load(settings_path())[0].speed == 2.0
 
 
+def test_a_new_hotkey_is_used_at_once(app, monkeypatch):
+    used = []
+    monkeypatch.setattr(app.tray, "use_hotkey", used.append)
+    app.apply(Settings(hotkey="Ctrl+Alt+J"))
+    app.apply(Settings(hotkey="Ctrl+Alt+J", speed=2.0))
+    assert used == ["Ctrl+Alt+J"]
+
+
+def test_wisp_only_turns_on_by_itself_if_asked(app, monkeypatch):
+    for wanted in (True, False):
+        app.engine.calls.clear()
+        app.settings = Settings(start_on=wanted)
+        app._begin()
+        assert app.engine.calls == (["on"] if wanted else [])
+
+
 def entries(app):
     return {e[0]: e[2] for e in app._menu() if e}
 
@@ -148,7 +164,8 @@ def test_a_lesson_turns_wisp_off_and_on_again_and_passes_on_the_result(app, monk
 def test_wisp_knows_how_to_start_itself(monkeypatch):
     assert own_command("--teach")[-3:] == ["-m", "wisp", "--teach"]
     monkeypatch.setattr(app_module.sys, "frozen", True, raising=False)
-    assert own_command("--teach") == [app_module.sys.executable, "--teach"]
+    monkeypatch.setattr(app_module.sys, "executable", r"C:\Programs\Wisp\Wisp.exe")
+    assert own_command("--teach") == [r"C:\Programs\Wisp\wisp-console.exe", "--teach"]
 
 
 def test_a_second_wisp_shows_the_first_and_leaves(monkeypatch):

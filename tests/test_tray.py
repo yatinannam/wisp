@@ -9,7 +9,7 @@ import pytest
 from wisp.gestures import State
 from wisp.overlay import CLICK_THROUGH, NEVER_ACTIVE, Overlay
 from wisp.pictures import icon, pointer_mark
-from wisp.tray import FROM_ICON, HOTKEY, LEFT_CLICK, SHOW_YOURSELF, SingleInstance, Tray, parse_hotkey
+from wisp.tray import FROM_ICON, HOTKEY, LEFT_CLICK, QUIT_YOURSELF, SHOW_YOURSELF, SingleInstance, Tray, parse_hotkey
 from wisp.winapi import user32
 
 RARE_HOTKEY = "Ctrl+Alt+Shift+F23"
@@ -34,7 +34,7 @@ def tray():
     calls = []
     made = Tray(
         menu=lambda: [], on_click=lambda: calls.append("click"), on_hotkey=lambda: calls.append("hotkey"),
-        on_show=lambda: calls.append("show"), hotkey=RARE_HOTKEY,
+        on_show=lambda: calls.append("show"), on_quit=lambda: calls.append("quit"), hotkey=RARE_HOTKEY,
     )  # fmt: skip
     made.start()
     yield made, calls
@@ -52,14 +52,14 @@ def test_the_tray_passes_on_what_happens(tray):
     made, calls = tray
     assert made.hotkey_problem is None
     made.show(icon(32, "on"), "Wisp is on")
-    for message, lparam, expected in ((HOTKEY, 0, "hotkey"), (FROM_ICON, LEFT_CLICK, "click"), (SHOW_YOURSELF, 0, "show")):
+    for message, lparam, expected in ((HOTKEY, 0, "hotkey"), (FROM_ICON, LEFT_CLICK, "click"), (SHOW_YOURSELF, 0, "show"), (QUIT_YOURSELF, 0, "quit")):
         user32.PostMessageW(made._window, message, 0, lparam)
         wait(lambda: expected in calls)
 
 
 def test_a_hotkey_in_use_is_reported_and_can_be_changed(tray):
     first, _ = tray
-    second = Tray(lambda: [], print, print, print, RARE_HOTKEY)
+    second = Tray(lambda: [], print, print, print, print, RARE_HOTKEY)
     second.start()
     try:
         assert "already uses" in second.hotkey_problem

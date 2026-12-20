@@ -4,7 +4,7 @@ import platform
 import time
 from dataclasses import dataclass
 
-from wisp import foreground
+from wisp import __version__, foreground
 from wisp.camera import CameraError, list_cameras
 from wisp.config import load, settings_path
 from wisp.engine import open_camera
@@ -38,6 +38,7 @@ def run():
 
 def checks():
     settings, problems = load(settings_path())
+    yield Check("Wisp", GOOD, __version__)
     yield Check("Windows", GOOD, platform.platform())
     sizes = ", ".join(f"{s.width}x{s.height}" for s in screens())
     yield Check("Screens", GOOD if sizes else BAD, sizes or "none found")

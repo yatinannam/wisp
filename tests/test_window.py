@@ -19,6 +19,7 @@ user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, w
 @pytest.fixture
 def window(monkeypatch):
     cv2.namedWindow(TITLE)
+    cv2.moveWindow(TITLE, 200, 150)  # Windows may put it too low to move down
     cv2.imshow(TITLE, np.zeros((200, 300, 3), np.uint8))
     cv2.waitKey(1)
     pointer = wintypes.POINT(500, 400)
