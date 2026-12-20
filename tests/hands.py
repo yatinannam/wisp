@@ -41,7 +41,7 @@ def hand(pinch=1.0, at=(0.5, 0.5), size=0.3, curled=False, side="Right", aspect=
 
 
 def features(pinch=1.0, at=(0.5, 0.5), scale=0.3, curled=False, middle=1.0, middle_curled=False, in_view=True,
-             grip=None, straight=2, lean=0.0, two_fingers=False, fist=False):
+             grip=None, straight=2, lean=0.0, fist=False):
     return Features(
         pinch=pinch,
         middle_pinch=middle,
@@ -53,8 +53,6 @@ def features(pinch=1.0, at=(0.5, 0.5), scale=0.3, curled=False, middle=1.0, midd
         straight_fingers=straight,
         fingertips=np.array(at, float) + scale * 1.7 * np.array([np.sin(np.radians(lean)), -np.cos(np.radians(lean))]),
         lean=lean,
-        two_fingers=two_fingers,
-        two_tips=np.array(at, float),
         is_fist=fist,
         index_curled=curled or fist,
         middle_curled=middle_curled or fist,
@@ -86,10 +84,6 @@ def posed_hand(straight, at=(0.5, 0.5), size=0.2, side="Right", aspect=ASPECT):
             joint, tip = 6 + 4 * finger, 8 + 4 * finger
             found.points[tip] = wrist + 0.6 * (found.points[joint] - wrist)
     return found
-
-
-def two_fingers(at=(0.5, 0.5), **kwargs):
-    return posed_hand((0, 1), at, **kwargs)
 
 
 def fist(at=(0.5, 0.5), size=0.2, aspect=ASPECT, **kwargs):

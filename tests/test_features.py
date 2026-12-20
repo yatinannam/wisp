@@ -3,7 +3,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from tests.hands import ASPECT, fist, hand, open_hand, posed_hand, two_fingers
+from tests.hands import ASPECT, fist, hand, open_hand, posed_hand
 from wisp.features import measure
 
 
@@ -76,9 +76,8 @@ def test_leaning_is_measured_from_the_persons_side(lean):
 
 
 def test_poses_are_told_apart():
-    poses = {"open": open_hand(), "two": two_fingers(), "fist": fist(), "one": posed_hand((0,)), "three": posed_hand((0, 1, 2))}
+    poses = {"open": open_hand(), "two": posed_hand((0, 1)), "fist": fist(), "one": posed_hand((0,)), "three": posed_hand((0, 1, 2))}
     found = {name: measure(h, ASPECT) for name, h in poses.items()}
-    assert [name for name, f in found.items() if f.two_fingers] == ["two"]
     assert [name for name, f in found.items() if f.is_fist] == ["fist"]
 
 

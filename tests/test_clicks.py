@@ -17,7 +17,7 @@ def buttons(play):
 
 
 def ready(**settings):
-    play = Play(**settings)
+    play = Play(**{"drag_hold_ms": 1, **settings})
     play.hold(0.6)
     return play
 

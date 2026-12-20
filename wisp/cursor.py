@@ -31,6 +31,41 @@ def clamp_to_screens(point, screens):
     return min(options, key=lambda o: (o[0] - x) ** 2 + (o[1] - y) ** 2)
 
 
+class HandMotion:
+    """Smoothed movement of one point on the hand, in hand sizes."""
+
+    def __init__(self, settings, now, anchor):
+        self.settings = settings
+        self._time = now
+        self._scale = None
+        self._speed = 0.0  # hand sizes per second, smoothed
+        self.restart(now, anchor)
+
+    def restart(self, now, anchor):
+        """Start smoothing afresh, so nothing catches up with earlier movement."""
+        self._filter = OneEuroFilter(self.settings.min_cutoff, self.settings.beta)
+        self._hand = self._filter(now, anchor)
+
+    def moved(self, now, anchor, scale):
+        """Movement since the last call, or None if no time has passed."""
+        hand, step = self._filter(now, anchor), now - self._time
+        if step <= 0:
+            return None
+        # Turning the hand changes its apparent size. Follow that slowly, so it does not count as movement.
+        self._scale = scale if self._scale is None else self._scale + 0.1 * (scale - self._scale)
+        moved = (hand - self._hand) / self._scale
+        speed = float(np.linalg.norm(moved)) / step
+        self._speed += step / (step + self.settings.speed_smoothing_ms / 1000) * (speed - self._speed)
+        self._hand, self._time = hand, now
+        return moved
+
+    def gain(self, slow, fast):
+        """Somewhere between the two, depending on how fast the hand moves."""
+        s = self.settings
+        part = min(max((self._speed - s.slow_below) / (s.fast_above - s.slow_below), 0), 1)
+        return slow + (fast - slow) * part
+
+
 class CursorMover:
     """Follows the hand from begin() to end(). Positions are in screen pixels."""
 
@@ -39,21 +74,17 @@ class CursorMover:
         self.screens = screens
 
     def begin(self, now, anchor, at):
-        s = self.settings
-        self._filter = OneEuroFilter(s.min_cutoff, s.beta)
-        self._hand = self._filter(now, anchor)
-        self._time = now
-        self._scale = None
-        self._speed = 0.0  # hand sizes per second, smoothed
+        self._motion = HandMotion(self.settings, now, anchor)
         self._target = self._shown = np.array(at, float)
         self._unit = min(self.screens, key=lambda screen: _gap(screen, at)).height
         self._history = deque([(now, self._shown)])
 
     def move(self, now, anchor, scale):
         """The new pointer position for a hand at `anchor`, `scale` frame heights in size."""
-        moved = self._hand_movement(now, anchor, scale)
+        self._motion.settings = s = self.settings
+        moved = self._motion.moved(now, anchor, scale)
         if moved is not None:
-            wanted = self._target + moved * self._gain(self._speed) * self._unit
+            wanted = self._target + moved * s.speed * self._motion.gain(s.slow_gain, s.fast_gain) * self._unit
             self._target = np.array(clamp_to_screens(wanted, self.screens), float)
             self._follow_target()
             # The rope would stop just short of an edge, so touch it when pushed against it.
@@ -63,10 +94,8 @@ class CursorMover:
 
     def wait(self, now, anchor, scale):
         """Keep track of the hand without moving the pointer."""
-        self._hand_movement(now, anchor, scale)
-        # Start smoothing afresh, or it would catch up with this movement later.
-        self._filter = OneEuroFilter(self.settings.min_cutoff, self.settings.beta)
-        self._hand = self._filter(now, anchor)
+        self._motion.moved(now, anchor, scale)
+        self._motion.restart(now, anchor)
         self._remember(now)
 
     def end(self, now, opened_at=None):
@@ -90,24 +119,6 @@ class CursorMover:
 
     def _shown_at(self, time):
         return next((p for t, p in reversed(self._history) if t <= time), self._history[0][1])
-
-    def _hand_movement(self, now, anchor, scale):
-        """Smoothed movement since the last call, in hand sizes."""
-        hand, step = self._filter(now, anchor), now - self._time
-        if step <= 0:
-            return None
-        # Turning the hand changes its apparent size. Follow that slowly, so it does not move the pointer.
-        self._scale = scale if self._scale is None else self._scale + 0.1 * (scale - self._scale)
-        moved = (hand - self._hand) / self._scale
-        speed = float(np.linalg.norm(moved)) / step
-        self._speed += step / (step + self.settings.speed_smoothing_ms / 1000) * (speed - self._speed)
-        self._hand, self._time = hand, now
-        return moved
-
-    def _gain(self, speed):
-        s = self.settings
-        part = min(max((speed - s.slow_below) / (s.fast_above - s.slow_below), 0), 1)
-        return s.speed * (s.slow_gain + (s.fast_gain - s.slow_gain) * part)
 
     def _follow_target(self):
         """Trail the target on a short rope, so tiny wobbles do not reach the screen."""

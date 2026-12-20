@@ -1,5 +1,7 @@
 # M4 Scroll and pause
 
+> Scrolling was replaced on the same day. See decision D51.
+
 **Goal:** Scroll with two fingers, pause and resume by hand, and use less power when no hand is visible.
 
 **Spec:** [BRIEF.md](../BRIEF.md) section 5, [GESTURES.md](../GESTURES.md), decisions D48 to D50.

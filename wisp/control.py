@@ -10,10 +10,10 @@ import numpy as np
 from wisp.config import Settings
 from wisp.cursor import CursorMover
 from wisp.features import measure
-from wisp.gestures import CONTROLLING, FOLLOWING, PINCHING, Action, GestureMachine, State
+from wisp.gestures import FOLLOWING, PINCHING, WITH_MIDDLE_FINGER, Action, GestureMachine, State
 from wisp.hand_wave import WaveDetector
 from wisp.pause import FistHold
-from wisp.scroll import Scroller
+from wisp.scroll import Scroller, Stroke
 
 GLIDE_STEPS = 3
 SAME_HAND_WITHIN = 1.5  # hand sizes a hand can move between two results
@@ -94,12 +94,14 @@ class Controller:
     Either hand can be used. The first to pinch has control until it lets go.
     """
 
-    def __init__(self, settings, mouse, screens, model=None):
+    def __init__(self, settings, mouse, screens, model=None, scroller=None):
         self._mouse = mouse
         self.model = model  # a trained HandModel, if there is one
         self._mover = CursorMover(settings, screens)
         self._glider = Glider(mouse, settings.glide_ms)
-        self._scroller = Scroller(settings)
+        self._scroller = scroller or Scroller(mouse, settings)
+        self._stroke = None  # the scrolling movement going on, if any
+        self._caught_page = False  # the current pinch stopped a gliding page
         self._followers = []
         self._active = None  # the follower that has control
         self._moving = False
@@ -136,6 +138,9 @@ class Controller:
             return "Open your hand to go on" if self.paused else "Open your hand to pause"
         if self.paused:
             return "PAUSED. Make a fist for a second, then open it. Or press p."
+        active = self._active
+        if active and active.machine.will_drag(self._now):
+            return "Move to drag"
         if self._ignored_side:
             return f"Ignoring the {self._ignored_side} hand"
         return None
@@ -149,12 +154,12 @@ class Controller:
     def toggle_pause(self):
         with self._lock:
             for follower in self._followers:
-                if follower.machine.state in (*CONTROLLING, State.LOST):
+                if follower.machine.state in (*PINCHING, State.LOST):
                     follower.machine.let_go(self._now)
                     self._run_actions(follower.machine.take_actions(), self._now)
             self._mouse.release_all()
-            self._scroller.stop()
-            self._active, self._moving = None, False
+            self._scroller.catch()
+            self._nobody_has_control()
             self.paused = not self.paused
             self.last_action = "pause" if self.paused else "resume"
 
@@ -179,6 +184,7 @@ class Controller:
             self._stopped = True
             self._drop_everything()
         self._glider.stop()
+        self._scroller.stop()
         self._watchdog_stop.set()
         if self._watchdog is not None:
             self._watchdog.join(timeout=1)
@@ -204,7 +210,7 @@ class Controller:
     def _do_nothing(self, now):
         """Keep watching the hands, but drop whatever they do."""
         for follower in self._followers:
-            if follower.machine.state in CONTROLLING:
+            if follower.machine.state in PINCHING:
                 follower.machine.let_go(now)
             follower.machine.take_actions()
 
@@ -217,7 +223,7 @@ class Controller:
         direction = follower.waved
         follower.machine.let_go(now)  # blur can look like a pinch, so drop it
         self._run_actions(follower.machine.take_actions(), now)
-        self._active, self._moving = None, False
+        self._nobody_has_control()
         forward = (direction == "left") == (self.settings.wave_left == "next")
         self._mouse.switch_desktop(forward)
         self.last_action = "next desktop" if forward else "previous desktop"
@@ -226,7 +232,7 @@ class Controller:
         state = active.machine.state
         if state in FOLLOWING:
             features = active.features
-            anchor = self._anchor(features, active.machine)
+            anchor = self._anchor(features, active.machine, starting=not self._moving)
             if self._moving and active.machine.is_opening and self._mover.has_settled(now):
                 self._mover.wait(now, anchor, features.scale)
             elif self._moving:
@@ -241,23 +247,32 @@ class Controller:
             self._moving = False
             if state is State.HOVER:
                 self._go(self._mover.end(now, active.machine.opened_at))
-        if state is State.SCROLL:
-            step = self._scroller.update(now, active.machine.scroll_offset)
-            if any(step):
-                self._mouse.scroll(*step)
-                self.last_action = "scroll"
-        else:
-            self._scroller.stop()
+        self._scroll(now, active)
         self._run_actions(active.machine.take_actions(), now)
 
-    def _anchor(self, features, machine):
-        """The point the pointer follows.
+    def _scroll(self, now, active):
+        if active.machine.state is State.SCROLL:
+            features = active.features
+            anchor = self._anchor(features, active.machine, starting=self._stroke is None)
+            if self._stroke is None:
+                self._scroller.catch()
+                self._stroke = Stroke(self.settings, now, anchor)
+            else:
+                self._scroller.push(self._stroke.move(now, anchor, features.scale))
+            self.last_action = "scroll"
+        elif self._stroke is not None:
+            # Opening the fingers changes the movement, so throw the page with the speed from before.
+            self._scroller.throw(self._stroke.throw_speed(active.machine.opened_at or now))
+            self._stroke = None
+
+    def _anchor(self, features, machine, starting):
+        """The point that the pointer or the page follows.
 
         It is the pinch itself, so that bending a resting wrist is enough. Opening the
         fingers moves that point too, so from then on only the palm counts.
         """
-        grip = features.middle_grip if machine.state is State.DRAG else features.index_grip
-        if not self._moving or self._last_points is None:
+        grip = features.middle_grip if machine.state in WITH_MIDDLE_FINGER else features.index_grip
+        if starting or self._last_points is None:
             self._followed = grip
         else:
             last_grip, last_palm = self._last_points
@@ -280,6 +295,8 @@ class Controller:
                 self._mouse.left_up()
             elif action is Action.CLICK:
                 self._mouse.click()
+            elif self._caught_page:
+                continue  # touching a gliding page only stops it
             else:
                 self._mouse.right_click()
             if action not in (Action.LEFT_DOWN, Action.LEFT_UP):
@@ -291,8 +308,13 @@ class Controller:
 
     def _drop_everything(self):
         self._glider.cancel()
+        self._scroller.catch()
         self._mouse.release_all()
-        self._followers, self._active, self._moving = [], None, False
+        self._followers = []
+        self._nobody_has_control()
+
+    def _nobody_has_control(self):
+        self._active, self._moving, self._stroke = None, False, None
 
     def _start_watchdog(self):
         if self._watchdog is None:
@@ -327,15 +349,16 @@ class Controller:
                 self._followers[-1].update(now, features, side)
 
     def _choose_active(self, now):
-        if self._active and self._active.machine.state not in (*CONTROLLING, State.LOST):
+        if self._active and self._active.machine.state not in (*PINCHING, State.LOST):
             self._active = None
         for follower in self._followers:
-            if follower.machine.state not in CONTROLLING or follower is self._active:
+            if follower.machine.state not in PINCHING or follower is self._active:
                 continue
             if self._active:
                 follower.machine.let_go(now)
             else:
                 self._active = follower
+                self._caught_page = self._scroller.catch()
 
     def _go(self, point):
         if self.settings.glide:
@@ -442,6 +465,10 @@ def adjust(settings, key):
         return replace(s, tap_max_ms=min(s.tap_max_ms + 50, 1500))
     if key == ",":
         return replace(s, tap_max_ms=max(s.tap_max_ms - 50, 150))
+    if key == "0":
+        return replace(s, scroll_speed=min(s.scroll_speed * 1.15, 10))
+    if key == "9":
+        return replace(s, scroll_speed=max(s.scroll_speed / 1.15, 0.1))
     if key == "g":
         return replace(s, glide=not s.glide)
     if key == "k":

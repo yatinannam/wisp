@@ -361,6 +361,8 @@ Idea for the fist: Mausely, MIT.
 
 ## D49. Scrolling like a joystick, in step with the camera
 
+Replaced by D51 on the same day.
+
 Date: 2026-12-20. Decided by: Claude. The joystick comes from the brief.
 
 - The page follows the fingers, as on a touchpad. Feels direct, but long pages need many strokes.
@@ -373,3 +375,24 @@ Wheel steps are sent with every camera result, 30 times a second. A separate thr
 Date: 2026-12-20. Decided by: Claude. Completes D13.
 
 After 10 seconds without a hand, Wisp looks 5 times a second and lets Windows slow it down. CPU use fell from 3.5% to 1.0% of the whole processor. The camera keeps running at 30 FPS, because restarting it takes longer than the fifth of a second a new hand now has to wait.
+
+## D51. Grab the page to scroll
+
+Date: 2026-12-20. Decided by: Claude, after Yatin found two-finger scrolling rough and unreliable. Yatin left the choice of gestures open. Replaces D49 and changes the brief.
+
+The sixth recording shows why it failed:
+
+- Yatin moved two fingers in quick strokes, as on a touchpad. Wisp expected a joystick.
+- The strokes bend the fingers, so the pose was lost in the middle of them. Wisp started scrolling 62 times in 277 seconds, mostly for less than a second.
+- The pose also appeared by accident, which scrolled when nobody meant to.
+
+Options:
+
+- Keep two fingers and follow their strokes. The pose would still break, and bringing the fingers back would scroll back.
+- Make a fist to grab the page. Clear, but a fist already pauses, and resting hands make them too.
+- Pinch with the ring finger. Telling the index and middle finger apart was already hard.
+- **Pinch thumb and middle finger and move (chosen).** Pinches stay tracked while the hand moves, and opening the fingers makes it clear when a stroke ends.
+
+Cost: dragging used that movement, and now needs the pinch to be still for half a second first, like a long press on a phone. Scrolling is far more common than dragging. Right-click taps are nearly all shorter than 0.35 seconds, so they are not affected.
+
+A separate thread sends the wheel steps, up to 120 times a second. It stops by itself, so a camera that freezes cannot leave a page scrolling.

@@ -48,13 +48,13 @@ class Settings:
     wave_distance: float = 1.15  # how far the whole hand travels instead
     wave_ms: float = 350
 
-    # Two fingers up scroll, like a joystick
-    scroll: bool = True
-    scroll_speed: float = 12  # wheel notches per second for every hand size from the start point
-    scroll_max: float = 40
-    scroll_dead_zone: float = 0.2  # hand sizes around the start point where nothing moves
-    scroll_start_ms: float = 150  # how long the pose must be held first
-    scroll_end_ms: float = 80  # a wrong pose for less than this is a tracking mistake
+    # Scrolling: thumb and middle finger grab the page. Hold them still first to drag instead.
+    drag_hold_ms: float = 500
+    scroll_speed: float = 1.0  # multiplies both of these
+    scroll_slow: float = 4  # wheel notches for moving the hand by its own size, slowly
+    scroll_fast: float = 12  # and quickly
+    scroll_glide_ms: float = 350  # how long a thrown page keeps going
+    scroll_natural: bool = True  # the page follows the hand, as on a phone
 
     # A fist held for a moment, then opened, pauses and resumes
     pause: bool = True
