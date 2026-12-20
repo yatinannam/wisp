@@ -39,14 +39,19 @@ Either hand works. The first to pinch has control until it lets go.
 - Closing the fingers moves that point a little, so travel is measured from 60 ms after closing.
 - Opening them moves it a lot. As soon as they begin to open, Wisp follows the palm until the pinch ends.
 
-**A wave is fast, sideways and open.** At least three fingers are straight, the hand travels 1.15 hand sizes within 0.35 seconds, and at least twice as far sideways as up or down. Either hand can wave either way. Four details matter:
+**A wave is fast, sideways and open.** Either hand can wave either way, in one of two styles. At least three fingers must be straight, and the hand must move mostly sideways, all within 0.35 seconds.
 
-- A waving hand blurs, and the camera loses it for up to a third of a second. Wisp looks past that gap if the hand was already moving at 3.5 hand sizes per second when it disappeared.
-- When it comes back, it is often labelled as the other hand. Wisp ignores the label and follows the movement.
-- Bringing the hand back looks like a wave the other way. The opposite direction only counts 1.2 seconds after a wave.
-- The same direction counts again as soon as the hand has come back by 0.6 hand sizes, so several waves in a row move several desktops.
+- **Flick the wrist.** The fingertips swing at least 1 hand size while the palm moves much less, and the hand ends up leaning at least 16 degrees the way it waved.
+- **Move the whole hand** at least 1.15 hand sizes.
 
-`--teach-waves` asks for five waves with each hand in each direction, then picks the highest limit that still notices them, never below 1.05.
+What keeps other movements from counting:
+
+- The other direction only counts 1.5 seconds after a wave. Bringing the hand back looks the same as a wave, and took up to 1.2 seconds in the recordings.
+- The same direction counts again once the hand has been upright, or has come back by 0.6 hand sizes. Several waves in a row move several desktops.
+- A flick needs a hand that was already in view and open. Its fingertips may not have dropped by 0.9 hand sizes, because a hand going down to rest falls over sideways.
+- A waving hand blurs, and the camera loses it for up to a third of a second. Wisp looks past that gap if the hand was already moving at 3.5 hand sizes per second. It ignores the left or right label, which often changes there.
+
+`--teach-waves` asks for five waves with each hand in each direction, then picks the highest limits that still notice them.
 
 **Which finger it is gets judged over the whole pinch.** When the hand is side-on, the index and middle fingertips overlap in the picture, and single frames often show the wrong one closer. So:
 
@@ -132,7 +137,7 @@ The numbers were tuned on these same recordings, and neither contains a middle f
 | `anchor` | pinch | Point the pointer follows, "pinch" or "palm" |
 | `waves` | on | Waving switches desktops |
 | `wave_left` | next | Set to "previous" to swap the directions |
-| `wave_distance`, `wave_ms` | 1.15, 350 | How far and how fast a wave must be |
+| `flick_distance`, `wave_distance`, `wave_ms` | 1.0, 1.15, 350 | How far the fingertips swing, or the whole hand travels, and how fast |
 
 ## States
 

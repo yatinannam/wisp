@@ -330,3 +330,21 @@ Checked on the recordings: 17 waves noticed where the first version noticed 8, a
 Date: 2026-12-20. Suggested by: Yatin, who offered to be recorded.
 
 `--teach-waves` asks for each hand and direction in turn. This gives the first recording where the right answer is known, fits the limit to the person, and shows how many waves were noticed for each hand and direction. It is saved as `recordings/waves.json`, hand positions only.
+
+## D47. A wave is a flick of the wrist
+
+Date: 2026-12-20. Decided by: Claude, from Yatin's guided wave session.
+
+The session has 20 waves with a known hand and direction. Wisp noticed none of them. Yatin waves from the wrist: the palm moves 0.1 to 1 hand size, and the fingertips up to 4. Wisp only watched the palm.
+
+It now watches the fingertips and which way the hand leans. Moving the whole hand still works.
+
+| | Before | Now |
+|---|---|---|
+| Waves noticed, of 20 | 0 | 16 |
+| Switches the wrong way in the session | 0 | 0 |
+| False waves in 950 seconds of normal use | 0 | 0 |
+
+The same 16 are found with limits from 0.7 to 1.1 times the default. The rules were chosen on these same recordings, so expect somewhat less in real use. The four that were missed moved the fingertips less than 0.75 hand sizes, or were the first of their part.
+
+Cost: after a wave, the opposite direction needs a pause of 1.5 seconds.

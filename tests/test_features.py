@@ -67,6 +67,14 @@ def test_moving_the_whole_hand_moves_the_grip_just_as_far():
     assert there.index_grip - here.index_grip == pytest.approx(there.palm - here.palm, abs=1e-6)
 
 
+@pytest.mark.parametrize("lean", [-40, -15, 0, 15, 40])
+def test_leaning_is_measured_from_the_persons_side(lean):
+    found = measure(open_hand(lean=lean), ASPECT)
+    assert found.lean == pytest.approx(lean, abs=1)
+    upright = measure(open_hand(), ASPECT)
+    assert np.sign(round(found.fingertips[0] - upright.fingertips[0], 3)) == np.sign(lean)
+
+
 def test_straight_fingers_are_counted():
     assert measure(open_hand(), ASPECT).straight_fingers == 4
     assert measure(hand(curled=True), ASPECT).straight_fingers < 3

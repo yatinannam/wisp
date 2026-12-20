@@ -122,7 +122,7 @@ def run_teach_waves(camera):
     print(f"Wrong way or extra: {report.wrong}")
     if report.settings != settings:
         save(report.settings, settings_path())
-        print(f"Wisp now notices waves from {report.settings.wave_distance:.2f} hand sizes.")
+        print(f"Wisp now notices a wave when your fingertips swing {report.settings.flick_distance:.1f} hand sizes.")
 
 
 def completed_lesson(camera, session, on_result):
