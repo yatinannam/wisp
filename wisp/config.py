@@ -1,5 +1,6 @@
 """Every number that shapes how Wisp feels, and the file that stores changes to them."""
 
+import json
 import math
 import os
 import tomllib
@@ -13,6 +14,12 @@ ORDERED = (("pinch_close", "pinch_open"), ("slow_below", "fast_above"))
 
 @dataclass(frozen=True)
 class Settings:
+    # App
+    camera: str = ""  # part of its name. Empty means the first real one.
+    start_on: bool = True  # track as soon as Wisp starts
+    show_dot: bool = True  # next to the pointer
+    hotkey: str = "Ctrl+Alt+H"  # turns Wisp on and off
+
     # Hand
     hand: str = "either"  # "right", "left" or "either"
     anchor: str = "pinch"  # the point the pointer follows: "pinch" or "palm"
@@ -136,6 +143,8 @@ def save(settings, path):
 def _fits(name, value, default):
     if name in CHOICES:
         return value in CHOICES[name]
+    if isinstance(default, str):
+        return isinstance(value, str)
     if isinstance(default, bool) or isinstance(value, bool):
         return isinstance(default, bool) and isinstance(value, bool)
     return isinstance(value, (int, float)) and math.isfinite(value) and value > 0
@@ -144,4 +153,4 @@ def _fits(name, value, default):
 def _toml(value):
     if isinstance(value, bool):
         return str(value).lower()
-    return f'"{value}"' if isinstance(value, str) else repr(value)
+    return json.dumps(value, ensure_ascii=False) if isinstance(value, str) else repr(value)

@@ -1,0 +1,146 @@
+"""Turns tracking on and off. Knows nothing about windows, icons or keys.
+
+Opening a camera can take seconds, so that happens on a thread of its own. The
+thread compares what is wanted with what is running, which makes any number of
+quick key presses end in the right state.
+"""
+
+import threading
+import traceback
+
+from wisp.camera import Camera, CameraError, choose_camera, list_cameras
+from wisp.control import Controller
+from wisp.input_win import DoubleClickTime, Mouse, screens as find_screens
+from wisp.pipeline import Pipeline
+
+CAMERA_SIZE = (1280, 720)
+
+
+def open_camera(settings):
+    return Camera(choose_camera(list_cameras(), settings.camera or None), *CAMERA_SIZE)
+
+
+class Engine:
+    def __init__(
+        self, settings, model=None, open_camera=open_camera, mouse=None, screens=None, pipeline=Pipeline,
+        double_clicks=DoubleClickTime,
+    ):  # fmt: skip
+        self.settings = settings
+        self.model = model
+        self.mouse = mouse or Mouse()
+        self.controller = None
+        self.pipeline = None
+        self.problem = None  # why it could not start, worded for the person
+        self.on_change = lambda: None  # called from any thread
+        self._open_camera = open_camera
+        self._screens = screens
+        self._make_pipeline = pipeline
+        self._double_clicks = double_clicks
+        self._double_click = None
+        self._wanted = self._restart = self._quitting = False
+        self._changed = threading.Condition()
+        self._thread = threading.Thread(target=self._run, name="wisp-engine", daemon=True)
+        self._thread.start()
+
+    @property
+    def status(self):
+        if self._wanted:
+            return "on" if self.pipeline is not None else "starting"
+        return "off"
+
+    @property
+    def state(self):
+        """What the hand is doing, or None while off."""
+        controller = self.controller
+        return controller.state if controller is not None and self._wanted else None
+
+    @property
+    def notice(self):
+        controller = self.controller
+        return controller.notice if controller is not None and self._wanted else None
+
+    def turn_on(self):
+        with self._changed:
+            if self._quitting or self._wanted:
+                return
+            self._wanted, self.problem = True, None
+            self._changed.notify()
+        self.on_change()
+
+    def turn_off(self):
+        # Before anything that could wait: this must work even if tracking hangs.
+        self._wanted = False
+        self.mouse.release_all()
+        with self._changed:
+            self._changed.notify()
+        self.on_change()
+
+    def toggle(self):
+        if self._wanted:
+            self.turn_off()
+        else:
+            self.turn_on()
+
+    def apply(self, settings):
+        needs_restart = settings.camera != self.settings.camera
+        self.settings = settings
+        controller = self.controller
+        if controller is not None:
+            controller.apply(settings)
+        if needs_restart:
+            self.restart()
+
+    def restart(self):
+        """Open the camera again if it is in use, for example after choosing another one."""
+        with self._changed:
+            self._restart = self.pipeline is not None
+            self._changed.notify()
+
+    def quit(self):
+        self._wanted, self._quitting = False, True
+        self.mouse.release_all()
+        with self._changed:
+            self._changed.notify()
+        self._thread.join(timeout=5)
+
+    def _run(self):
+        while True:
+            with self._changed:
+                self._changed.wait_for(
+                    lambda: self._quitting or self._restart or self._wanted != (self.pipeline is not None)
+                )
+            if self.pipeline is not None and (self._restart or not self._wanted):
+                self._restart = False
+                self._stop()
+            elif self._wanted and not self._quitting:
+                self._start()
+            elif self._quitting:
+                return
+            self.on_change()
+
+    def _start(self):
+        pipeline = controller = None
+        try:
+            controller = Controller(self.settings, self.mouse, self._screens or find_screens(), self.model)
+            pipeline = self._make_pipeline(
+                self._open_camera(self.settings), on_result=controller.handle, idle_after_s=self.settings.idle_after_s
+            )
+            pipeline.start()
+        except Exception as error:
+            if not isinstance(error, CameraError):
+                traceback.print_exc()
+            if controller is not None:
+                controller.stop()
+            self.problem = str(error) or type(error).__name__
+            self._wanted = False
+            return
+        self._double_click = self._double_clicks(self.settings.double_click_ms)
+        self._double_click.__enter__()
+        self.controller, self.pipeline = controller, pipeline
+
+    def _stop(self):
+        controller, pipeline = self.controller, self.pipeline
+        controller.stop()
+        pipeline.stop()
+        self._double_click.__exit__(None, None, None)
+        self.controller = self.pipeline = None

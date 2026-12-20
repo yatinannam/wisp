@@ -1,5 +1,7 @@
 from dataclasses import replace
 
+import pytest
+
 from wisp.config import Settings, load, save
 
 
@@ -52,3 +54,17 @@ def test_pinch_limits_must_leave_a_gap(tmp_path):
     settings, problems = load(path)
     assert settings.pinch_close < settings.pinch_open
     assert problems
+
+
+@pytest.mark.parametrize("name", ["1080p FHD Camera", 'Quote " and \\ slash', "Kamera \u0939\u093e\u0925", ""])
+def test_a_camera_name_survives_saving(tmp_path, name):
+    path = tmp_path / "settings.toml"
+    save(Settings(camera=name), path)
+    assert load(path) == (Settings(camera=name), [])
+
+
+def test_text_where_a_number_belongs_is_refused(tmp_path):
+    path = tmp_path / "settings.toml"
+    path.write_text('speed = "fast"\ncamera = 3\n', "utf-8")
+    settings, problems = load(path)
+    assert settings == Settings() and len(problems) == 2
