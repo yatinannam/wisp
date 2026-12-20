@@ -39,7 +39,14 @@ Either hand works. The first to pinch has control until it lets go.
 - Closing the fingers moves that point a little, so travel is measured from 60 ms after closing.
 - Opening them moves it a lot. As soon as they begin to open, Wisp follows the palm until the pinch ends.
 
-**A wave is fast, sideways and open.** At least three fingers are straight, the hand travels 1.3 hand sizes within 0.35 seconds, and at least twice as far sideways as up or down. In 950 seconds of normal use, nothing came above 1.04. After a wave the hand must rest for a quarter of a second, so bringing it back does not undo the switch.
+**A wave is fast, sideways and open.** At least three fingers are straight, the hand travels 1.15 hand sizes within 0.35 seconds, and at least twice as far sideways as up or down. Either hand can wave either way. Four details matter:
+
+- A waving hand blurs, and the camera loses it for up to a third of a second. Wisp looks past that gap if the hand was already moving at 3.5 hand sizes per second when it disappeared.
+- When it comes back, it is often labelled as the other hand. Wisp ignores the label and follows the movement.
+- Bringing the hand back looks like a wave the other way. The opposite direction only counts 1.2 seconds after a wave.
+- The same direction counts again as soon as the hand has come back by 0.6 hand sizes, so several waves in a row move several desktops.
+
+`--teach-waves` asks for five waves with each hand in each direction, then picks the highest limit that still notices them, never below 1.05.
 
 **Which finger it is gets judged over the whole pinch.** When the hand is side-on, the index and middle fingertips overlap in the picture, and single frames often show the wrong one closer. So:
 
@@ -125,7 +132,7 @@ The numbers were tuned on these same recordings, and neither contains a middle f
 | `anchor` | pinch | Point the pointer follows, "pinch" or "palm" |
 | `waves` | on | Waving switches desktops |
 | `wave_left` | next | Set to "previous" to swap the directions |
-| `wave_distance`, `wave_ms` | 1.3, 350 | How far and how fast a wave must be |
+| `wave_distance`, `wave_ms` | 1.15, 350 | How far and how fast a wave must be |
 
 ## States
 

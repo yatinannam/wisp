@@ -2,6 +2,28 @@
 
 Newest first. Add an entry for every working session, in the same commit as the work. Say what changed, what was checked, and what comes next. Record failures too.
 
+## 2026-12-20: Waves with either hand, both ways
+
+Feedback from Yatin: the resting hand is good enough now. Waves are not accurate. Each hand should be able to go both ways. No accidental waves. Yatin offered to be recorded.
+
+Found in the fifth recording: the hand blurs out of sight in the middle of nearly every fast wave, and often comes back labelled as the other hand. Wisp dropped the wave and then reacted to the hand coming back, which switched the wrong way.
+
+Changed: decisions D45 and D46.
+
+| What | Before | Now |
+|---|---|---|
+| Waves noticed in the fifth recording | 8 | 17 |
+| False waves in 950 seconds of normal use | 0 | 0 |
+
+Checked:
+
+- 370 automated tests pass, with waves copied from the recording.
+- Simulated waves with each hand in each direction, including a gap and a changed label, switched the real desktops correctly.
+
+Not tested: `--teach-waves` with a real hand.
+
+Next: confirm by hand, then M4, scrolling and pause.
+
 ## 2026-12-20: Resting hand, waves and more training
 
 Feedback from Yatin: teaching helped, but could go further. With the hand resting, up and down movement is inaccurate. A wave could switch desktops.

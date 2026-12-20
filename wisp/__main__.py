@@ -9,6 +9,7 @@ from contextlib import nullcontext
 from dataclasses import replace
 
 from wisp import debug, teach
+from wisp.teach_waves import WaveSession
 from wisp.camera import Camera, CameraError, choose_camera, list_cameras
 from wisp.config import load, save, settings_path
 from wisp.control import Controller, DryMouse
@@ -33,6 +34,8 @@ def main(argv=None):
             run_debug(camera, args, record_to)
         elif args.teach:
             run_teach(camera)
+        elif args.teach_waves:
+            run_teach_waves(camera)
         else:
             pipeline = Pipeline(camera)
             try:
@@ -95,14 +98,7 @@ def run_teach(camera):
         hand = max(result.hands, key=lambda h: h.score, default=None)
         session.add(result.captured_at, hand, result.aspect)
 
-    pipeline = Pipeline(camera, on_result=on_result)
-    try:
-        pipeline.start()
-        completed = teach.show(pipeline, session)
-    finally:
-        pipeline.stop()
-    if not completed:
-        print("Stopped. Nothing was changed.")
+    if not completed_lesson(camera, session, on_result):
         return
     report = session.finish()
     print(f"Test: right {report.model_right:.0%} of the time. Judging by distance: {report.distance_right:.0%}.")
@@ -112,11 +108,41 @@ def run_teach(camera):
     print(report.message)
 
 
+def run_teach_waves(camera):
+    use_real_pixels()
+    settings, _ = load(settings_path())
+    session = WaveSession(settings)
+    if not completed_lesson(camera, session, session.add):
+        return
+    print("Working out what fits you. This takes a few seconds.")
+    report = session.finish()
+    session.save(recording_path("waves"))
+    for what, found, asked in report.rows:
+        print(f"{what}: {found} of {asked}")
+    print(f"Wrong way or extra: {report.wrong}")
+    if report.settings != settings:
+        save(report.settings, settings_path())
+        print(f"Wisp now notices waves from {report.settings.wave_distance:.2f} hand sizes.")
+
+
+def completed_lesson(camera, session, on_result):
+    pipeline = Pipeline(camera, on_result=on_result)
+    try:
+        pipeline.start()
+        completed = teach.show(pipeline, session)
+    finally:
+        pipeline.stop()
+    if not completed:
+        print("Stopped. Nothing was changed.")
+    return completed
+
+
 def parse(argv):
     parser = argparse.ArgumentParser(prog="wisp", description="Control the mouse with one hand.")
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--debug", action="store_true", help="show the camera with the tracked hand")
     action.add_argument("--teach", action="store_true", help="teach Wisp your hand, takes about 90 seconds")
+    action.add_argument("--teach-waves", action="store_true", help="teach Wisp how you wave, takes about a minute")
     action.add_argument("--measure", type=float, metavar="SECONDS", help="print speed, delay and CPU use")
     action.add_argument("--list-cameras", action="store_true", help="print camera names")
     parser.add_argument("--control", action="store_true", help="with --debug: use the real mouse")

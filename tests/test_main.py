@@ -155,8 +155,9 @@ def test_a_bad_recording_name_is_refused_before_the_camera_opens(window, capsys)
     assert FakePipeline.made == []
 
 
-def test_teaching_can_be_stopped_without_changing_anything(window, capsys, tmp_path):
-    assert cli.main(["--teach"]) == 0
+@pytest.mark.parametrize("lesson", ["--teach", "--teach-waves"])
+def test_teaching_can_be_stopped_without_changing_anything(window, capsys, tmp_path, lesson):
+    assert cli.main([lesson]) == 0
     assert "Nothing was changed" in capsys.readouterr().out
     assert list(tmp_path.iterdir()) == []
     assert FakePipeline.made[0].stopped

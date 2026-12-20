@@ -77,6 +77,23 @@ class TeachSession:
         return self._lessons[min(self.number, len(self._lessons) - 1)]
 
     @property
+    def heading(self):
+        return self.lesson.title
+
+    @property
+    def advice(self):
+        return self.lesson.advice
+
+    @property
+    def status(self):
+        step = f"Step {min(self.number + 1, len(self._lessons))} of {len(self._lessons)}. "
+        if self.is_waiting:
+            return step + f"Starting in {int(self.seconds_left) + 1}"
+        return step + ("Keep going" if self.progress else "Show the pinch to the camera")
+
+    highlight = False
+
+    @property
     def progress(self):
         return self._collected / self._frames_each
 
@@ -196,17 +213,17 @@ def show(pipeline, session):
 
 
 def draw_lesson(picture, session):
+    """Write what to do on the picture. Both kinds of teaching session use this."""
     height, width = picture.shape[:2]
     scale = height / 480
-    picture[: int(112 * scale)] //= 4
-    if session.is_waiting:
-        status = f"Starting in {int(session.seconds_left) + 1}"
-    else:
-        status = "Keep going" if session.progress else "Show the pinch to the camera"
+    top_panel = picture[: int(112 * scale)]
+    top_panel //= 4
+    if session.highlight:
+        top_panel += np.array([30, 110, 30], np.uint8)
     for text, y, size, weight in (
-        (session.lesson.title, 34, 0.8, 2),
-        (session.lesson.advice, 62, 0.5, 1),
-        (f"Step {min(session.number + 1, len(LESSONS))} of {len(LESSONS)}. {status}", 92, 0.6, 1),
+        (session.heading, 34, 0.8, 2),
+        (session.advice, 62, 0.5, 1),
+        (session.status, 92, 0.6, 2 if session.highlight else 1),
     ):
         cv2.putText(
             picture, text, (int(14 * scale), int(y * scale)), cv2.FONT_HERSHEY_SIMPLEX, size * scale,

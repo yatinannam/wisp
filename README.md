@@ -34,6 +34,8 @@ If Wisp mixes up your index and middle finger, teach it your hand. It takes abou
 uv run python -m wisp --teach
 ```
 
+If waves to switch desktops are missed, `uv run python -m wisp --teach-waves` fits them to you.
+
 See [docs/TOOLING.md](docs/TOOLING.md) for more commands.
 
 ## Principles
