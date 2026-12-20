@@ -2,6 +2,34 @@
 
 Newest first. Add an entry for every working session, in the same commit as the work. Say what changed, what was checked, and what comes next. Record failures too.
 
+## 2026-12-20: M4, scroll and pause
+
+Yatin agreed to go on with M4, and wants waves improved further later.
+
+Added: two-finger scrolling, pausing with a fist, the `p` key in the window, and resting when no hand is visible. Decisions D48 to D50. Plan: [M4](plans/M4-scroll-pause.md).
+
+Measured with the webcam, with no hand in view:
+
+| | Full speed | Resting |
+|---|---|---|
+| Looks for a hand | 30 a second | 4.5 a second |
+| CPU, whole processor | 3.5% | 1.0% |
+| Delay, median | 18 ms | 23 ms |
+
+Checked:
+
+- All 440 automated tests pass.
+- All six recordings give the same clicks, drags and waves as before, and no pauses.
+- One recording has two fingers up three times, for 0.7 to 1.8 seconds, from before scrolling existed. Wisp would now scroll there.
+- Simulated hands scrolled a real window up and down. Pausing and resuming worked, and nothing got through in between.
+- The debug window runs at 30 FPS with 16 ms delay.
+
+Failed first: a fist that paused right away was set off by a resting hand. A first version of the fist rule also lost one real click to a single misread frame.
+
+Not tested: scrolling and pausing with a real hand. Sideways scrolling in a real program.
+
+Next: try it by hand, then M5, the app shell.
+
 ## 2026-12-20: Waves are wrist flicks
 
 Feedback from Yatin: waves are better, but still need work. Yatin did the guided wave session.

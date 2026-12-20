@@ -48,7 +48,7 @@ def describe(snap):
     hands = ", ".join(f"{h.handedness} {h.score:.2f}" for h in snap.result.hands) if snap.result else ""
     lines = [
         f"Camera: {snap.camera_fps:.1f} FPS ({snap.camera_status})",
-        f"Tracking: {snap.tracking_fps:.1f} FPS",
+        f"Tracking: {snap.tracking_fps:.1f} FPS" + (" (resting until a hand appears)" if snap.idle else ""),
         f"Delay: {delay}",
         f"CPU: {snap.cpu_percent:.1f}%",
         f"Hands: {hands or 'none'}",
@@ -70,7 +70,7 @@ def settings_lines(s):
     glide = "on" if s.glide else "off"
     return [
         f"Speed {s.speed:.2f} (+ -), steadiness {1 / s.min_cutoff:.2f} (] [), tap {s.tap_max_ms:.0f} ms (. ,)",
-        f"Glide {glide} (g), follows {s.anchor} (k), reset (r)",
+        f"Glide {glide} (g), follows {s.anchor} (k), reset (r), pause (p)",
     ]
 
 
@@ -88,6 +88,8 @@ def show(pipeline, controller):
             key = cv2.waitKey(15) & 0xFF
             if key in (ESC, ord("q")):
                 return
+            if key == ord("p"):
+                controller.toggle_pause()
             controller.apply(adjust(controller.settings, chr(key)))
             if cv2.getWindowProperty(TITLE, cv2.WND_PROP_VISIBLE) < 1 and snap.frame is not None:
                 return

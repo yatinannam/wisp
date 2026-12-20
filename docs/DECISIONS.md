@@ -348,3 +348,28 @@ It now watches the fingertips and which way the hand leans. Moving the whole han
 The same 16 are found with limits from 0.7 to 1.1 times the default. The rules were chosen on these same recordings, so expect somewhat less in real use. The four that were missed moved the fingertips less than 0.75 hand sizes, or were the first of their part.
 
 Cost: after a wave, the opposite direction needs a pause of 1.5 seconds.
+
+## D48. A fist pauses, not an open palm
+
+Date: 2026-12-20. Decided by: Claude, from the recordings. Yatin left the choice of gestures open. Changes the brief.
+
+- Open palm for 1 second, as in the brief. An open hand is also how you wait between pinches, and how you wave. It would have paused Wisp 7 times in 20 minutes of normal use, and 7 times in the one-minute wave session.
+- Fist for 1 second. Once in the same 20 minutes, by a resting hand.
+- **Fist for 1 to 3 seconds, then open (chosen).** Never in those recordings. Cost: the pause comes when the hand opens, so the window says "Open your hand to pause" while the fist is held.
+
+Idea for the fist: Mausely, MIT.
+
+## D49. Scrolling like a joystick, in step with the camera
+
+Date: 2026-12-20. Decided by: Claude. The joystick comes from the brief.
+
+- The page follows the fingers, as on a touchpad. Feels direct, but long pages need many strokes.
+- **The distance from the start point sets the speed (chosen).** One small movement is enough for a long page.
+
+Wheel steps are sent with every camera result, 30 times a second. A separate thread could send more, but would need its own protection against a camera that stops. Worth adding if scrolling looks choppy.
+
+## D50. Rest when no hand is visible
+
+Date: 2026-12-20. Decided by: Claude. Completes D13.
+
+After 10 seconds without a hand, Wisp looks 5 times a second and lets Windows slow it down. CPU use fell from 3.5% to 1.0% of the whole processor. The camera keeps running at 30 FPS, because restarting it takes longer than the fifth of a second a new hand now has to wait.

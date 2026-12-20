@@ -2,7 +2,7 @@
 
 Control the Windows mouse with one hand in front of your laptop webcam. Pinch to move the pointer, tap your fingers to click, and pinch with your middle finger to drag.
 
-**Status: early development. Moving, clicking and dragging work. Scrolling and pausing are not built yet.**
+**Status: early development. Every gesture works. The tray app and installer are not built yet.**
 
 ## What v1 will do
 
@@ -14,8 +14,8 @@ Control the Windows mouse with one hand in front of your laptop webcam. Pinch to
 | Tap thumb and middle finger | Right-click |
 | Pinch thumb and middle finger, then move | Drag |
 | Wave an open hand left or right | Next or previous desktop |
-| Two fingers up, move up or down | Scroll (not built yet) |
-| Open palm for 1 second | Pause or resume (not built yet) |
+| Two fingers up, move up or down | Scroll |
+| Fist for 1 second, then open | Pause or resume |
 
 ## Try it
 

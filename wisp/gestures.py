@@ -2,6 +2,7 @@
 
     thumb and index   tap: click         move: move the pointer
     thumb and middle  tap: right-click   move: drag
+    two fingers up    scroll
 
 docs/GESTURES.md describes the states and where the numbers come from.
 """
@@ -20,7 +21,9 @@ class State(Enum):
     PRESSED = "pinched"
     MOVE = "moving"
     DRAG = "dragging"
+    SCROLL = "scrolling"
     LOST = "hand lost"
+    PAUSED = "paused"  # used by the controller, for all hands at once
 
 
 class Action(Enum):
@@ -32,9 +35,11 @@ class Action(Enum):
 
 PINCHING = (State.PRESSED, State.MOVE, State.DRAG)
 FOLLOWING = (State.MOVE, State.DRAG)  # the pointer follows the hand
+CONTROLLING = (*PINCHING, State.SCROLL)  # one hand at a time
 CLEAR = 0.8  # how one-sided the votes must be to decide at once
 ENOUGH_VOTES = 6  # otherwise, frames to look at first
 SETTLE_MS = 60  # closing the fingers moves them a little, so measure from here
+FIST_MS = 100  # a pinch that is a fist for this long was never a pinch
 
 
 class GestureMachine:
@@ -55,6 +60,10 @@ class GestureMachine:
         self._tap_move_max = settings.tap_move_max
         self._move_ended_at = -1.0
         self._lost_at = 0.0
+        self._fist_since = None
+        self._pose_since = self._pose_seen_at = None  # two fingers up
+        self._scroll_from = None
+        self.scroll_offset = (0.0, 0.0)  # across and up, in hand sizes
         self._before_lost = State.NO_HAND
 
     @property
@@ -119,13 +128,22 @@ class GestureMachine:
             self._enter(State.ARMING, now)
 
         self._watch_fingers(now, f)
+        self._watch_poses(now, f)
         if self.state is State.ARMING:
             self._arming(now, f, side)
         elif self.state is State.HOVER:
             if self._pinch.just_closed:
                 self._press(now, f)
+            elif self._pose_since is not None and _ms(now - self._pose_since) >= self._settings.scroll_start_ms:
+                self._scroll_from, self.scroll_offset = f.two_tips, (0.0, 0.0)
+                self._enter(State.SCROLL, now)
+        elif self.state is State.SCROLL:
+            self._scrolling(now, f)
         elif self.state is State.PRESSED:
-            self._pressed(now, f)
+            if self._fist_since is not None and _ms(now - self._fist_since) >= FIST_MS:
+                self.let_go(now)
+            else:
+                self._pressed(now, f)
         elif not self._pinch.closed:
             self._move_ended_at = now
             self._enter(State.HOVER, now)
@@ -145,6 +163,28 @@ class GestureMachine:
         gap = f.pinch if pointing else min(f.pinch, f.middle_pinch)
         release_ms = {State.MOVE: s.move_release_ms, State.DRAG: s.drag_release_ms}.get(self.state)
         self._pinch.update(now, gap, release_ms)
+
+    def _watch_poses(self, now, f):
+        if not f.is_fist:
+            self._fist_since = None
+        elif self._fist_since is None:
+            self._fist_since = now
+        if f.two_fingers and self._settings.scroll:
+            self._pose_seen_at = now
+            if self._pose_since is None:
+                self._pose_since = now
+        elif self._pose_since is not None and _ms(now - self._pose_seen_at) >= self._settings.scroll_end_ms:
+            self._pose_since = None
+
+    def _scrolling(self, now, f):
+        if self._pinch.just_closed:
+            self._enter(State.HOVER, now)
+            self._press(now, f)
+        elif self._pose_since is None:
+            self._enter(State.HOVER, now)
+        elif f.two_fingers:  # otherwise keep the speed until it is clear that the pose has ended
+            across, down = (f.two_tips - self._scroll_from) / f.scale
+            self.scroll_offset = (across, -down)
 
     def _arming(self, now, f, side):
         # Labels can flicker, so the side only matters until the hand is accepted.
@@ -176,7 +216,8 @@ class GestureMachine:
         self._can_be_tap &= f.fingers_in_view
         if not self._pinch.closed:
             duration = _ms((self._pinch.opened_at or now) - self._since)
-            if self._can_be_tap and s.tap_min_ms <= duration <= s.tap_max_ms and not self._moved:
+            closed_to_fist = self._fist_since is not None and _ms(now - self._fist_since) >= s.tap_release_ms
+            if self._can_be_tap and not closed_to_fist and s.tap_min_ms <= duration <= s.tap_max_ms and not self._moved:
                 self._actions.append(Action.RIGHT_CLICK if self._is_middle_finger() else Action.CLICK)
             self._enter(State.HOVER, now)
             return
