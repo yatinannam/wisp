@@ -53,6 +53,9 @@ uv sync
 
 | Command | What it does |
 |---|---|
+| `uv run python -m wisp` | Starts the app: window, tray icon, hotkey and the dot by the pointer. `--hidden` starts it without the window. |
+| `uv run python -m wisp --doctor` | Checks the camera, the light, the speed and the settings, and says what to do about problems |
+| `uv run python packaging/make_icon.py` | Writes `wisp/wisp.ico` again, after a change to the icon |
 | `uv run python -m wisp --debug` | Opens the camera window with the hand and numbers drawn on it. Esc, Q or the close button ends it. |
 | `uv run python -m wisp --debug --control` | Same window, and your hand works the real mouse |
 | `uv run python -m wisp --teach` | A guided session of about 90 seconds that teaches Wisp your pinches. Repeat it to train further, because each session builds on the last ones. Saves `hand_model.npz` and `hand_samples.npz` in `%APPDATA%\Wisp`. They hold hand positions, never pictures. Delete `hand_model.npz` to undo it. |

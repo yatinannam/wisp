@@ -98,6 +98,8 @@ At 15 FPS the target is missed before any processing starts. Many webcams drop t
 
 Unchanged from section 9 of the brief: M0 research, M1 tracking, M2 cursor, M3 clicks, M4 scroll and pause, M5 app shell, M6 calibration, M7 package. M0 ends with the "Features to adopt" table and stops for review.
 
+After M6 comes a round of tuning and debugging for all controls together. M7 ends with a public release on GitHub, see D59.
+
 One addition: M1 also runs an early PyInstaller size check, so a packaging problem shows up early and not at M7.
 
 ## Left to the builder

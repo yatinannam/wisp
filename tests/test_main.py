@@ -36,6 +36,7 @@ def fakes(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "settings_path", lambda: tmp_path / "settings.toml")
     monkeypatch.setattr("wisp.input_win._set_double_click_ms", lambda ms: None)
     monkeypatch.setattr("wisp.recorder.settings_path", lambda: tmp_path / "settings.toml")
+    monkeypatch.setattr("wisp.app.settings_path", lambda: tmp_path / "settings.toml")
     FakePipeline.made, FakePipeline.error = [], None
     monkeypatch.setattr(cli, "list_cameras", lambda: CAMERAS)
     monkeypatch.setattr(cli, "Pipeline", FakePipeline)
@@ -189,3 +190,16 @@ def test_window_error_still_stops_the_camera(monkeypatch):
     with pytest.raises(RuntimeError):
         cli.main(["--debug"])
     assert FakePipeline.made[0].stopped
+
+
+@pytest.mark.parametrize(("options", "opens"), [([], True), (["--hidden"], False)])
+def test_without_a_task_the_app_starts(monkeypatch, options, opens):
+    started = []
+    monkeypatch.setattr(cli.app, "run", lambda show_window: started.append(show_window) or 0)
+    assert cli.main(options) == 0
+    assert started == [opens]
+
+
+def test_the_doctor_gives_its_verdict(monkeypatch):
+    monkeypatch.setattr(cli.doctor, "run", lambda: 1)
+    assert cli.main(["--doctor"]) == 1

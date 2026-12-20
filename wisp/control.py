@@ -148,6 +148,18 @@ class Controller:
             return f"Ignoring the {self._ignored_side} hand"
         return None
 
+    @property
+    def hint(self):
+        """A few words to show by the pointer, or None. Never waits, because the screen asks often."""
+        if self._error:
+            return "Wisp stopped. Turn it off and on again."
+        if self.settings.pause and any(f.fist.is_ready for f in list(self._followers)):
+            return "Open your hand to go on" if self.paused else "Open your hand to pause"
+        active = self._active
+        if active and active.machine.held_long_enough(self._now):
+            return "Move to drag"
+        return None
+
     def apply(self, settings):
         with self._lock:
             self.settings = self._mover.settings = self._scroller.settings = settings

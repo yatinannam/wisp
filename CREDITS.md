@@ -18,6 +18,9 @@ Third-party work in this repository is listed below, with its licence.
 | [OpenCV](https://github.com/opencv/opencv-python) | Apache-2.0 |
 | [NumPy](https://numpy.org) | BSD-3-Clause and others |
 | [cv2-enumerate-cameras](https://github.com/chinaheyu/cv2_enumerate_cameras) | MIT |
+| [CustomTkinter](https://github.com/TomSchimansky/CustomTkinter), which includes the Roboto font | MIT, font Apache-2.0 |
+| [darkdetect](https://github.com/albertosottile/darkdetect), used by CustomTkinter | BSD-3-Clause |
+| [packaging](https://github.com/pypa/packaging), used by CustomTkinter | Apache-2.0 or BSD-2-Clause |
 
 ## Studied for ideas only
 
