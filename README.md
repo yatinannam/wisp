@@ -1,54 +1,66 @@
 # Wisp
 
-Control the Windows mouse with one hand in front of your laptop webcam. Pinch to move the pointer, tap your fingers to click, and grab the page with your middle finger to scroll.
+Control the Windows mouse with one hand in front of your webcam. Pinch to move the pointer, tap your fingers to click, and grab the page to scroll.
 
-**Status: early development. The gestures and the app work. There is no installer yet.**
+[**Download**](https://github.com/yatinannam/wisp/releases) · [Gestures](#gestures) · [Problems](#problems) · [Build it yourself](#build-it-yourself)
 
-## What v1 will do
+**Beta.** Everything works, but the controls are still being tuned.
 
-| Hand | Mouse |
+## Install
+
+Needs Windows 11 and a webcam.
+
+1. Download `wisp-setup-<version>.exe` from the [releases page](https://github.com/yatinannam/wisp/releases) and run it. It installs for your user only and needs no administrator rights.
+2. Windows may say *Windows protected your PC*, because the installer is not signed. Choose **More info**, then **Run anyway**. You can first compare the file with the SHA-256 in the release notes: `Get-FileHash wisp-setup-<version>.exe`. On PCs with Smart App Control on, Windows blocks it completely.
+3. Start Wisp and hold up a hand.
+4. In Wisp's window, start **Teach Wisp your fingers** from the place where you normally sit. It takes about 90 seconds, and Wisp gets much better at telling your index and middle finger apart.
+
+Uninstall it in Windows Settings, under Apps.
+
+## Gestures
+
+Either hand works.
+
+| Fingers | Do this | What happens |
+|---|---|---|
+| Thumb and index | Pinch and move | Moves the pointer. Let go to bring your hand back |
+| | Tap | Click. Tap twice to double-click |
+| | Tap, then pinch again and move | Selects text, or drags |
+| Thumb and middle | Pinch and move | Scrolls. Let go while moving to throw the page |
+| | Tap | Right-click |
+| | Pinch, hold for half a second, then move | Drags |
+| Open hand | Wave left or right | Next or previous desktop |
+| Fist | Hold for a second, then open | Pauses, or goes on |
+
+- **A dot by the pointer** shows what Wisp sees: a ring when it is ready, and other shapes while you move, scroll or drag.
+- **Ctrl+Alt+H** turns Wisp and the camera on and off.
+- **The tray icon** beside the clock opens the settings. Right-click it to quit.
+
+## Problems
+
+| Problem | Try this |
 |---|---|
-| Pinch thumb and index, then move | Move the pointer |
-| Tap thumb and index | Click |
-| Tap twice | Double-click |
-| Tap, then pinch again and move | Select text, or drag |
-| Tap thumb and middle finger | Right-click |
-| Pinch thumb and middle finger, then move | Scroll. Let go while moving to throw the page |
-| Pinch thumb and middle finger, hold for half a second, then move | Drag |
-| Wave an open hand left or right | Next or previous desktop |
-| Fist for 1 second, then open | Pause or resume |
+| The camera does not start | Close other programs that use it. In Windows Settings, under Privacy & security, Camera, allow desktop apps to use it |
+| It is shaky, or loses your hand | More light on your hand, and sit a little closer |
+| It clicks with the wrong finger | Teach it your fingers again |
+| Nothing happens in one program | Windows blocks Wisp in programs that run as administrator |
+| Something else | Run `wisp-console.exe --doctor` in `%LOCALAPPDATA%\Programs\Wisp`, and [open an issue](https://github.com/yatinannam/wisp/issues) with what it says |
 
-## Try it
+## Private and free
 
-Needs Windows 11, a webcam and [uv](https://docs.astral.sh/uv/).
+Everything happens on your computer. Camera pictures are never saved and never leave it. There are no accounts, no telemetry and no internet connection.
+
+## Build it yourself
+
+Needs [uv](https://docs.astral.sh/uv/).
 
 ```
 uv sync
 uv run python -m wisp
 ```
 
-Hold up either hand, pinch thumb and index finger, and move. Let go to reposition your hand. Tap thumb and index finger to click.
-
-- **A dot by the pointer** shows what Wisp sees: a ring when it is ready, and other shapes while you move, scroll or drag.
-- **Ctrl+Alt+H** turns Wisp and the camera on and off.
-- **The tray icon** opens the window, which has the settings and a list of all gestures. Right-click it to quit.
-- **Teach Wisp your fingers** in the window if it mixes up your index and middle finger, and your waves if it misses them.
-
-Windows blocks Wisp in programs that run as administrator.
-
-See [docs/TOOLING.md](docs/TOOLING.md) for more commands.
-
-## Principles
-
-- **Private.** Camera frames are never saved and never leave the machine.
-- **Offline and free.** No accounts, paid services or telemetry.
-- **Light.** Designed for an ordinary laptop CPU with no graphics card.
-- **Predictable.** Avoiding accidental clicks matters more than adding gestures.
-
-## Documentation
-
-Start with [docs/README.md](docs/README.md). The [work log](docs/WORKLOG.md) shows current progress.
+[docs/TOOLING.md](docs/TOOLING.md) has more commands, and [docs/RELEASING.md](docs/RELEASING.md) explains the installer. [docs/README.md](docs/README.md) lists all documentation, including the [decisions](docs/DECISIONS.md) and the [gesture specification](docs/GESTURES.md).
 
 ## Licence
 
-[MIT](LICENSE). Third-party work is listed in [CREDITS.md](CREDITS.md).
+[MIT](LICENSE). [CREDITS.md](CREDITS.md) lists the work of others that Wisp uses.

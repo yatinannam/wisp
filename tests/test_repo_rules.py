@@ -3,7 +3,11 @@
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
+
+from wisp import __version__
+from wisp.tray import QUIT_YOURSELF, WINDOW_CLASS
 
 ROOT = Path(__file__).parent.parent
 EMOJI = re.compile("[\U0001f000-\U0001faff\u2600-\u27bf\u2b00-\u2bff\ufe0f\u20e3]")
@@ -50,3 +54,14 @@ def test_no_module_hides_one_of_pythons_own():
     """In the packaged app, a file called wave.py would replace Python's wave module."""
     names = {p.stem for p in (ROOT / "wisp").glob("*.py")} - {"__init__", "__main__"}
     assert names & set(sys.stdlib_module_names) == set()
+
+
+def test_the_version_is_the_same_everywhere():
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["project"]
+    assert project["version"] == __version__
+
+
+def test_the_installer_uses_the_right_messages():
+    script = (ROOT / "packaging" / "installer.nsi").read_text("utf-8")
+    assert f'!define TRAY_WINDOW "{WINDOW_CLASS}"' in script
+    assert f"!define QUIT_YOURSELF {QUIT_YOURSELF:#06x}" in script

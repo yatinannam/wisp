@@ -193,7 +193,9 @@ The numbers were tuned on these same recordings, and neither contains a middle f
 8. A tap with the thumb, index or middle fingertip outside the picture is not a click.
 9. If the thumb touches the index and middle fingers together, it is an index pinch. The middle finger does not count while curled.
 10. Wisp puts Windows' double-click limit back when it stops. Windows forgets the change at sign-out, so not even a crash makes it permanent.
-11. Pausing releases the button first. A pinch held while resuming must open before it counts.
+11. With only one hand allowed, the other is dropped after 250 ms, even if it was there first or took the place of the allowed one. A shorter mix-up of left and right is ignored.
+12. Turning off the fist in the settings ends a pause.
+13. Pausing releases the button first. A pinch held while resuming must open before it counts.
 
 ## Tests
 

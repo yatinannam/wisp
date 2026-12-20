@@ -471,3 +471,15 @@ A lesson needs the camera for itself and has a window of its own kind. The app t
 Date: 2026-12-20. Asked for by: Yatin.
 
 Anyone should be able to download Wisp from GitHub, as with Yatin's project Island: an installer for the current user without administrator rights, the SHA-256 in the release notes, and an explanation of the SmartScreen warning. Before that, all controls get one more round of tuning and debugging together.
+
+## D60. An NSIS installer, and two programs in one folder
+
+Date: 2026-12-20. Decided by: Claude, after Yatin asked for a version that a friend can test.
+
+- A zip file. Nothing to build, but people have to unpack it and find the right file among hundreds.
+- Inno Setup, as in the brief. Would have to be installed first.
+- **NSIS (chosen).** Free, under the zlib licence, already on this computer through Island, and Island's users know how its installers behave. 65 MB to download, 248 MB installed.
+
+The installer works without administrator rights. It empties only its own folder, whatever the command line says. It asks a running Wisp to quit, so the button and the camera are released properly, and it renames the old folder before deleting it, so an update either happens completely or not at all.
+
+`Wisp.exe` has no console, so it could not print anything. `wisp-console.exe` is the same program with one.

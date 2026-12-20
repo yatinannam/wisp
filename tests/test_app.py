@@ -164,7 +164,8 @@ def test_a_lesson_turns_wisp_off_and_on_again_and_passes_on_the_result(app, monk
 def test_wisp_knows_how_to_start_itself(monkeypatch):
     assert own_command("--teach")[-3:] == ["-m", "wisp", "--teach"]
     monkeypatch.setattr(app_module.sys, "frozen", True, raising=False)
-    assert own_command("--teach") == [app_module.sys.executable, "--teach"]
+    monkeypatch.setattr(app_module.sys, "executable", r"C:\Programs\Wisp\Wisp.exe")
+    assert own_command("--teach") == [r"C:\Programs\Wisp\wisp-console.exe", "--teach"]
 
 
 def test_a_second_wisp_shows_the_first_and_leaves(monkeypatch):

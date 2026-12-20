@@ -10,6 +10,7 @@ import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 
 from wisp.camera import list_cameras
 from wisp.config import load, save, settings_path
@@ -37,7 +38,8 @@ def hand_model_path():
 def own_command(*arguments):
     """How to start Wisp again, from source or from the packaged program."""
     if getattr(sys, "frozen", False):
-        return [sys.executable, *arguments]
+        # Wisp.exe has no console, so it could not print its result.
+        return [str(Path(sys.executable).with_name("wisp-console.exe")), *arguments]
     return [sys.executable, "-m", "wisp", *arguments]
 
 
@@ -61,7 +63,7 @@ class App:
         self._next_slow = 0.0
         self.tray = Tray(
             self._menu, on_click=lambda: self._later(self.window.show), on_hotkey=self.engine.toggle,
-            on_show=lambda: self._later(self.window.show), hotkey=self.settings.hotkey,
+            on_show=lambda: self._later(self.window.show), on_quit=self.quit, hotkey=self.settings.hotkey,
         )  # fmt: skip
         self.overlay = Overlay(self._look)
         self.window = window(self)
