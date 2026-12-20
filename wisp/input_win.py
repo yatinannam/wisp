@@ -2,6 +2,7 @@
 
 import atexit
 import ctypes
+import time
 import winreg
 from collections import namedtuple
 from ctypes import wintypes
@@ -15,7 +16,10 @@ MOVE, ABSOLUTE, VIRTUAL_DESK = 0x0001, 0x8000, 0x4000
 WHEEL, SIDEWAYS_WHEEL = 0x0800, 0x1000
 LEFT_EDGE, TOP_EDGE, WIDTH, HEIGHT = 76, 77, 78, 79  # of all screens together
 SWAPPED_BUTTONS = 23
+DOUBLE_CLICK_HEIGHT = 37
 PER_MONITOR_AWARE_V2 = -4
+
+DOUBLE_CLICK_OVER_S = 1.5  # longer than any double-click limit Wisp sets
 
 ButtonFlags = namedtuple("ButtonFlags", "left_down left_up right_down right_up")
 
@@ -133,6 +137,7 @@ def to_absolute(pixel, start, size):
 class Mouse:
     def __init__(self):
         self.left_is_down = False
+        self._clicked_at, self._clicked = -10.0, (0, 0)  # time and place of the last click
 
     def position(self):
         point = wintypes.POINT()
@@ -159,6 +164,22 @@ class Mouse:
     def click(self):
         self.left_down()
         self.left_up()
+        self._clicked_at, self._clicked = time.monotonic(), self.position()
+
+    def start_drag(self):
+        """Press the button to drag or select.
+
+        Right after a click in the same place, Windows would take this for a double-click
+        and select whole words. It only does so within a few pixels, so press just above.
+        """
+        x, y = self.position()
+        away = _user32.GetSystemMetrics(DOUBLE_CLICK_HEIGHT) // 2 + 1
+        is_near = max(abs(x - self._clicked[0]), abs(y - self._clicked[1])) < away
+        if is_near and time.monotonic() - self._clicked_at < DOUBLE_CLICK_OVER_S:
+            self.move_to(x, self._clicked[1] - away)
+            if self.position()[1] >= y:  # already at the top of the screen
+                self.move_to(x, self._clicked[1] + away)
+        self.left_down()
 
     def right_click(self):
         flags = button_flags(buttons_are_swapped())

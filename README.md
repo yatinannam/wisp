@@ -11,6 +11,7 @@ Control the Windows mouse with one hand in front of your laptop webcam. Pinch to
 | Pinch thumb and index, then move | Move the pointer |
 | Tap thumb and index | Click |
 | Tap twice | Double-click |
+| Tap, then pinch again and move | Select text, or drag |
 | Tap thumb and middle finger | Right-click |
 | Pinch thumb and middle finger, then move | Scroll. Let go while moving to throw the page |
 | Pinch thumb and middle finger, hold for half a second, then move | Drag |

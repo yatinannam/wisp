@@ -48,6 +48,9 @@ class Settings:
     wave_distance: float = 1.15  # how far the whole hand travels instead
     wave_ms: float = 350
 
+    # A tap, then a pinch that moves, selects
+    select_ms: float = 400  # how soon after the tap the pinch must close
+
     # Scrolling: thumb and middle finger grab the page. Hold them still first to drag instead.
     drag_hold_ms: float = 500
     scroll_speed: float = 1.0  # multiplies both of these

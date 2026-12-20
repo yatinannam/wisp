@@ -2,6 +2,24 @@
 
 Newest first. Add an entry for every working session, in the same commit as the work. Say what changed, what was checked, and what comes next. Record failures too.
 
+## 2026-12-20: Tap and move to select
+
+Feedback from Yatin: scrolling is nice now. Nothing happens by accident any more. Selecting part of a text is hard and confusing. All controls should be optimized again towards the end.
+
+Changed: decision D52.
+
+Checked:
+
+- All 466 automated tests pass.
+- All eight recordings keep every click, right-click, wave and pause. All ten attempts to select in the seventh recording would now select.
+- In Edge, simulated hands selected "alpha bravo charli" and " golf hot", so letter by letter. Two taps still select a word, and moving the pointer later selects nothing.
+
+Went wrong: a scratch script named `select.py` was loaded by Python in place of its own module of that name. It opened Edge and sent clicks and drags outside the test, three times, near the top left of the screen. Windows Terminal was there when checked afterwards. It also left a browser profile in `%APPDATA%\Wisp`, which is removed. The first comparison of recordings failed for the same reason and was repeated.
+
+Not tested: with a real hand.
+
+Next: M5, the app shell.
+
 ## 2026-12-20: Grab the page to scroll
 
 Feedback from Yatin: waves work with both hands. Two-finger scrolling is rough, goes too little or too far, and starts by accident a lot.

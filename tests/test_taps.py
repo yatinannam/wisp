@@ -169,7 +169,7 @@ def test_waiting_before_moving_is_still_a_move(script):
 
 
 def test_tapping_and_then_moving_is_a_click_and_a_move(script):
-    script.tap().hold(GAP).hold(0.6, CLOSED, to=0.7)
+    script.tap().hold(0.6).hold(0.6, CLOSED, to=0.7)
     assert script.state is State.MOVE
     assert script.actions == [CLICK]
 
