@@ -14,7 +14,6 @@ FINGERTIPS = [8, 12, 16, 20]
 # Fingertip distance from the wrist compared with the middle joint's. Public
 # test photos gave 0.61 to 0.68 for curled fingers and 1.32 to 1.38 for straight.
 CURLED_BELOW, STRAIGHT_ABOVE = 0.85, 1.15
-FOLDED_BELOW = 0.95  # for the ring and little finger, which fold less far next to straight ones
 # In recordings, whole pinches split into two groups on either side of this difference.
 EVEN = 0.03
 EDGE = 0.01  # this close to the edge of the picture, a fingertip is a guess
@@ -32,8 +31,6 @@ class Features:
     straight_fingers: int  # 0 to 4, without the thumb
     fingertips: np.ndarray  # the middle of the four fingertips
     lean: float  # degrees the hand leans to the person's right, 0 when upright
-    two_fingers: bool  # only the index and middle finger are up
-    two_tips: np.ndarray  # the point between those two fingertips
     is_fist: bool
     index_curled: bool
     middle_curled: bool
@@ -57,7 +54,7 @@ def measure(hand, aspect, model=None):
         return math.dist(xy[a], xy[b])
 
     # For each finger without the thumb: how far the tip is from the wrist, compared with the middle joint
-    index, middle, ring, little = reach = [distance(tip, WRIST) / max(distance(tip - 2, WRIST), 1e-6) for tip in FINGERTIPS]
+    reach = [distance(tip, WRIST) / max(distance(tip - 2, WRIST), 1e-6) for tip in FINGERTIPS]
     tips = hand.points[[THUMB_TIP, INDEX_TIP, MIDDLE_TIP], :2]
     scale = max(distance(WRIST, MIDDLE_KNUCKLE), 1e-3)
     up = points[MIDDLE_KNUCKLE] - points[WRIST]
@@ -78,10 +75,8 @@ def measure(hand, aspect, model=None):
         straight_fingers=sum(r > STRAIGHT_ABOVE for r in reach),
         fingertips=points[FINGERTIPS].mean(axis=0),
         lean=math.degrees(math.atan2(up[0], -up[1])),
-        two_fingers=min(index, middle) > STRAIGHT_ABOVE and max(ring, little) < FOLDED_BELOW,
-        two_tips=(points[INDEX_TIP] + points[MIDDLE_TIP]) / 2,
         is_fist=max(reach) < CURLED_BELOW,
-        index_curled=index < CURLED_BELOW,
-        middle_curled=middle < CURLED_BELOW,
+        index_curled=reach[0] < CURLED_BELOW,
+        middle_curled=reach[1] < CURLED_BELOW,
         fingers_in_view=bool(((tips > EDGE) & (tips < 1 - EDGE)).all()),
     )

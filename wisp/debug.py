@@ -70,6 +70,7 @@ def settings_lines(s):
     glide = "on" if s.glide else "off"
     return [
         f"Speed {s.speed:.2f} (+ -), steadiness {1 / s.min_cutoff:.2f} (] [), tap {s.tap_max_ms:.0f} ms (. ,)",
+        f"Scroll speed {s.scroll_speed:.2f} (9 0)",
         f"Glide {glide} (g), follows {s.anchor} (k), reset (r), pause (p)",
     ]
 

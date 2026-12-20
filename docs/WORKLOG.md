@@ -2,6 +2,26 @@
 
 Newest first. Add an entry for every working session, in the same commit as the work. Say what changed, what was checked, and what comes next. Record failures too.
 
+## 2026-12-20: Grab the page to scroll
+
+Feedback from Yatin: waves work with both hands. Two-finger scrolling is rough, goes too little or too far, and starts by accident a lot.
+
+Found and changed: decision D51. Two-finger scrolling is gone. Thumb and middle finger now grab and throw the page, and holding still first drags. The keys 9 and 0 change the scrolling speed.
+
+Checked:
+
+- All 446 automated tests pass.
+- All seven recordings give the same clicks, waves and pauses as before. Two things differ: one right-click tap now catches a gliding page, and one extra wave and one extra click appear where a drag used to be.
+- Simulated hands scrolled a page in Edge. In a slow stroke it moved in every screen frame, 17 ms apart, by at most 10 pixels and never the wrong way. One hand size moved it 493 pixels slowly, and 1949 quickly, of which 1512 was the glide.
+
+Failed first: the page could glide against the stroke, because hands start back before the fingers open.
+
+Wisp paused once in the recording, at 31 seconds, and resumed 5 seconds later. Whether that was meant is not known.
+
+Not tested: with a real hand.
+
+Next: try it by hand, then M5.
+
 ## 2026-12-20: M4, scroll and pause
 
 Yatin agreed to go on with M4, and wants waves improved further later.

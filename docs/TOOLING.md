@@ -74,6 +74,7 @@ Click the debug window, then tune the feel with these keys. Changes are saved wh
 | `g` | Glide on or off |
 | `k` | Follow the pinch or the palm |
 | `p` | Pause or resume |
+| `0` and `9` | Scroll faster or slower |
 | `r` | Back to the defaults |
 
 ## Building the package

@@ -15,7 +15,9 @@ TAP, GAP = 0.4, 0.14  # a natural tap takes 0.15 to 0.65 s
 
 class Script:
     def __init__(self, fps=30, **settings):
-        self.machine, self.step, self.now, self.log = GestureMachine(Settings(**settings)), 1 / fps, 0.0, []
+        # Dragging at once keeps these tests short. tests/test_scroll.py has the hold before it.
+        settings = Settings(**{"drag_hold_ms": 1, **settings})
+        self.machine, self.step, self.now, self.log = GestureMachine(settings), 1 / fps, 0.0, []
         self.states = []
 
     def hold(self, seconds, pinch=OPEN, to=None, **pose):

@@ -1,8 +1,7 @@
 """Decides what the hand is doing. Pure logic: no camera, clock or Windows calls.
 
     thumb and index   tap: click         move: move the pointer
-    thumb and middle  tap: right-click   move: drag
-    two fingers up    scroll
+    thumb and middle  tap: right-click   move: scroll   hold, then move: drag
 
 docs/GESTURES.md describes the states and where the numbers come from.
 """
@@ -33,9 +32,9 @@ class Action(Enum):
     LEFT_UP = "left up"
 
 
-PINCHING = (State.PRESSED, State.MOVE, State.DRAG)
+PINCHING = (State.PRESSED, State.MOVE, State.DRAG, State.SCROLL)
 FOLLOWING = (State.MOVE, State.DRAG)  # the pointer follows the hand
-CONTROLLING = (*PINCHING, State.SCROLL)  # one hand at a time
+WITH_MIDDLE_FINGER = (State.DRAG, State.SCROLL)
 CLEAR = 0.8  # how one-sided the votes must be to decide at once
 ENOUGH_VOTES = 6  # otherwise, frames to look at first
 SETTLE_MS = 60  # closing the fingers moves them a little, so measure from here
@@ -53,7 +52,7 @@ class GestureMachine:
 
         self._appeared_at = 0.0
         self._closed_at = self._settled_at = None  # where the pinch was, for either finger
-        self._moved = False
+        self._moved, self._moved_at = False, 0.0
         self._votes = []  # which finger it looks like, one per frame of this pinch
         self._other_finger_since = None
         self._can_be_tap = False
@@ -61,9 +60,6 @@ class GestureMachine:
         self._move_ended_at = -1.0
         self._lost_at = 0.0
         self._fist_since = None
-        self._pose_since = self._pose_seen_at = None  # two fingers up
-        self._scroll_from = None
-        self.scroll_offset = (0.0, 0.0)  # across and up, in hand sizes
         self._before_lost = State.NO_HAND
 
     @property
@@ -81,6 +77,12 @@ class GestureMachine:
     @property
     def opened_at(self):
         return self._pinch.opened_at
+
+    def will_drag(self, now):
+        """The middle finger has been held long enough, so moving now drags."""
+        if self.state is not State.PRESSED or not self._is_middle_finger():
+            return False
+        return self._elapsed(now) >= self._settings.drag_hold_ms
 
     def update(self, now, features, side):
         """The state after one tracking result. `features` is None without a hand."""
@@ -128,17 +130,12 @@ class GestureMachine:
             self._enter(State.ARMING, now)
 
         self._watch_fingers(now, f)
-        self._watch_poses(now, f)
+        self._watch_fist(now, f)
         if self.state is State.ARMING:
             self._arming(now, f, side)
         elif self.state is State.HOVER:
             if self._pinch.just_closed:
                 self._press(now, f)
-            elif self._pose_since is not None and _ms(now - self._pose_since) >= self._settings.scroll_start_ms:
-                self._scroll_from, self.scroll_offset = f.two_tips, (0.0, 0.0)
-                self._enter(State.SCROLL, now)
-        elif self.state is State.SCROLL:
-            self._scrolling(now, f)
         elif self.state is State.PRESSED:
             if self._fist_since is not None and _ms(now - self._fist_since) >= FIST_MS:
                 self.let_go(now)
@@ -161,30 +158,18 @@ class GestureMachine:
             return
         pointing = f.middle_curled and not pinching  # the thumb may rest on the folded middle finger
         gap = f.pinch if pointing else min(f.pinch, f.middle_pinch)
-        release_ms = {State.MOVE: s.move_release_ms, State.DRAG: s.drag_release_ms}.get(self.state)
+        release_ms = {
+            State.MOVE: s.move_release_ms,
+            State.SCROLL: s.move_release_ms,
+            State.DRAG: s.drag_release_ms,
+        }.get(self.state)
         self._pinch.update(now, gap, release_ms)
 
-    def _watch_poses(self, now, f):
+    def _watch_fist(self, now, f):
         if not f.is_fist:
             self._fist_since = None
         elif self._fist_since is None:
             self._fist_since = now
-        if f.two_fingers and self._settings.scroll:
-            self._pose_seen_at = now
-            if self._pose_since is None:
-                self._pose_since = now
-        elif self._pose_since is not None and _ms(now - self._pose_seen_at) >= self._settings.scroll_end_ms:
-            self._pose_since = None
-
-    def _scrolling(self, now, f):
-        if self._pinch.just_closed:
-            self._enter(State.HOVER, now)
-            self._press(now, f)
-        elif self._pose_since is None:
-            self._enter(State.HOVER, now)
-        elif f.two_fingers:  # otherwise keep the speed until it is clear that the pose has ended
-            across, down = (f.two_tips - self._scroll_from) / f.scale
-            self.scroll_offset = (across, -down)
 
     def _arming(self, now, f, side):
         # Labels can flicker, so the side only matters until the hand is accepted.
@@ -226,11 +211,16 @@ class GestureMachine:
         self._votes.append(f.which)
         if self._settled_at is None and self._elapsed(now) >= SETTLE_MS:
             self._settled_at = _grips(f)
-        self._moved |= self._has_moved(f)
+        if not self._moved and self._has_moved(f):
+            self._moved, self._moved_at = True, now
         # From here the finger is settled, so a hand that turns cannot switch between moving and dragging.
         decided = len(self._votes) >= ENOUGH_VOTES or abs(np.median(self._votes)) >= CLEAR
         if self._moved and decided:
-            self._enter(State.DRAG if self._is_middle_finger() else State.MOVE, now)
+            if not self._is_middle_finger():
+                self._enter(State.MOVE, now)
+            else:
+                held_first = _ms(self._moved_at - self._since) >= s.drag_hold_ms
+                self._enter(State.DRAG if held_first else State.SCROLL, now)
         elif self._is_middle_finger() and self._elapsed(now) > s.tap_max_ms:
             self._enter(State.DRAG, now)  # press and hold
 
@@ -242,7 +232,7 @@ class GestureMachine:
 
     def _has_changed_fingers(self, now, f):
         """The thumb slid to the other finger without opening. The first finger is then well away from it."""
-        own_gap = f.middle_pinch if self.state is State.DRAG else f.pinch
+        own_gap = f.middle_pinch if self.state in WITH_MIDDLE_FINGER else f.pinch
         if own_gap <= self._settings.finger_away:
             self._other_finger_since = None
         elif self._other_finger_since is None:

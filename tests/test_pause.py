@@ -2,9 +2,17 @@
 
 import pytest
 
-from tests.hands import fist, hand, open_hand, two_fingers
-from tests.test_scroll import Play
+from tests.hands import fist, hand, open_hand
+from tests.test_control import Play as BasePlay
 from wisp.gestures import State
+
+
+class Play(BasePlay):
+    def show(self, pose, seconds, x=0.5, to_x=None, side="Right"):
+        frames = round(seconds * 30)
+        for i in range(1, frames + 1):
+            self.send(pose((x + ((to_x - x) * i / frames if to_x else 0), 0.5), side=side))
+        return self
 
 
 def ready(**settings):
@@ -83,9 +91,10 @@ def test_nothing_reaches_the_mouse_while_paused():
     play.hold(0.15, pinch=0.1)
     play.hold(0.5)
     play.hold(0.5, pinch=0.1, to=0.7)
-    play.hold(1.2, middle=0.1, to=0.3)
+    play.hold(0.5, middle=0.1, to=0.3)
     play.hold(0.5)
-    play.show(two_fingers, 1, to=0.2)
+    play.hold(1.2, middle=0.1)
+    play.hold(0.5)
     for x in (0.2, 0.35, 0.5, 0.65, 0.8):
         play.send(open_hand((x, 0.5)))
     assert play.mouse.events == []
@@ -100,7 +109,7 @@ def test_everything_works_again_after_resuming():
 
 
 def test_pausing_during_a_drag_lets_go_of_the_button():
-    play = Play()
+    play = Play(drag_hold_ms=1)
     play.hold(0.5)
     play.hold(0.5, middle=0.1, to=0.6)
     assert play.mouse.left_is_down

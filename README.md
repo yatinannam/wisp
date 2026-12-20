@@ -1,6 +1,6 @@
 # Wisp
 
-Control the Windows mouse with one hand in front of your laptop webcam. Pinch to move the pointer, tap your fingers to click, and pinch with your middle finger to drag.
+Control the Windows mouse with one hand in front of your laptop webcam. Pinch to move the pointer, tap your fingers to click, and grab the page with your middle finger to scroll.
 
 **Status: early development. Every gesture works. The tray app and installer are not built yet.**
 
@@ -12,9 +12,9 @@ Control the Windows mouse with one hand in front of your laptop webcam. Pinch to
 | Tap thumb and index | Click |
 | Tap twice | Double-click |
 | Tap thumb and middle finger | Right-click |
-| Pinch thumb and middle finger, then move | Drag |
+| Pinch thumb and middle finger, then move | Scroll. Let go while moving to throw the page |
+| Pinch thumb and middle finger, hold for half a second, then move | Drag |
 | Wave an open hand left or right | Next or previous desktop |
-| Two fingers up, move up or down | Scroll |
 | Fist for 1 second, then open | Pause or resume |
 
 ## Try it
