@@ -28,8 +28,12 @@ Checked:
 - All 560 automated tests pass.
 - In a live run, the app turned on by itself, the hotkey closed the camera and opened it again in 0.3 seconds, pausing showed on the icon, a second start found the first, and quitting left nothing running.
 - Wisp's window was looked at in light and dark mode.
+- The packaged app is 91 MB zipped. Its tray icon, dot, window, hotkey and `--doctor` work. It uses 222 MB of memory.
+- The ninth recording is the first with the finger fix and new finger training. All 12 left clicks in it were clearly the index finger, with the hand further away than ever, at 0.137 frame heights.
 
 Went wrong: one test read the real settings folder after a change. It changed nothing, and now uses a temporary one.
+
+Known problem: if Wisp is ended by force, Windows keeps its longer double-click time of 800 ms until the next sign-out.
 
 Not tested: the dot and the window with a real hand, the lessons started from the window, display scaling other than this laptop's, several screens, and the note about administrator windows with a real one.
 
