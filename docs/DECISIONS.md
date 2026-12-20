@@ -396,3 +396,16 @@ Options:
 Cost: dragging used that movement, and now needs the pinch to be still for half a second first, like a long press on a phone. Scrolling is far more common than dragging. Right-click taps are nearly all shorter than 0.35 seconds, so they are not affected.
 
 A separate thread sends the wheel steps, up to 120 times a second. It stops by itself, so a camera that freezes cannot leave a page scrolling.
+
+## D52. Tap, then pinch and move to select
+
+Date: 2026-12-20. Decided by: Claude, after Yatin found selecting text hard. Brings back the idea of D1.
+
+Yatin kept trying to select with a double tap of the index finger, as on a touchpad. Wisp moved the pointer instead. Holding the middle finger first does select, but is not what the hand reaches for.
+
+- Only the middle finger drags, as before. One rule fewer, but it has to be learned.
+- **A tap, then a pinch within 0.4 seconds that moves, also drags (chosen).** The middle finger keeps working too.
+
+Cost: moving the pointer within 0.4 seconds of a click now drags. In the sixth recording that would have happened 5 times in 277 seconds, and it is not known whether those were meant. `select_ms` sets the time.
+
+The first click is still sent at once, so clicks did not get slower. D1 had to delay them.

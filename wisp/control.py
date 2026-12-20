@@ -10,7 +10,7 @@ import numpy as np
 from wisp.config import Settings
 from wisp.cursor import CursorMover
 from wisp.features import measure
-from wisp.gestures import FOLLOWING, PINCHING, WITH_MIDDLE_FINGER, Action, GestureMachine, State
+from wisp.gestures import FOLLOWING, PINCHING, Action, GestureMachine, State
 from wisp.hand_wave import WaveDetector
 from wisp.pause import FistHold
 from wisp.scroll import Scroller, Stroke
@@ -41,6 +41,9 @@ class DryMouse:
     def left_down(self):
         self.left_is_down = True
         self.events.append("left down")
+
+    def start_drag(self):
+        self.left_down()
 
     def left_up(self):
         self.left_is_down = False
@@ -271,7 +274,7 @@ class Controller:
         It is the pinch itself, so that bending a resting wrist is enough. Opening the
         fingers moves that point too, so from then on only the palm counts.
         """
-        grip = features.middle_grip if machine.state in WITH_MIDDLE_FINGER else features.index_grip
+        grip = features.middle_grip if machine.uses_middle_finger else features.index_grip
         if starting or self._last_points is None:
             self._followed = grip
         else:
@@ -290,7 +293,7 @@ class Controller:
         for action in actions:
             if action is Action.LEFT_DOWN:
                 self._start_watchdog()
-                self._mouse.left_down()
+                self._mouse.start_drag()
             elif action is Action.LEFT_UP:
                 self._mouse.left_up()
             elif action is Action.CLICK:

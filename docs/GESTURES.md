@@ -9,6 +9,7 @@ Distances are divided by hand size (wrist to middle-finger knuckle), so they wor
 | Fingers | Tap | Pinch and move |
 |---|---|---|
 | Thumb and index | Click. Two taps make a double-click. | Move the pointer, like a trackpad. Letting go freezes it so the hand can be repositioned. |
+| Thumb and index, just after a tap | Double-click | Select text, or drag, until release |
 | Thumb and middle | Right-click | Scroll. The page follows the hand, and letting go while moving throws it. |
 | Thumb and middle, held still for half a second | | Drag until release |
 
@@ -49,6 +50,10 @@ What keeps other movements from counting:
 
 `--teach-waves` asks for five waves with each hand in each direction, then picks the highest limits that still notice them.
 
+**Selecting works like on a touchpad.** Tap, pinch again within 0.4 seconds, and move. In the seventh recording, Yatin did this ten times with gaps of 0.07 to 0.39 seconds. When only the pointer was meant to move, the gap was usually longer: never below 0.47 seconds in the fifth recording, but as short as 0.2 in the sixth.
+
+Windows would take the tap and the new press for a double-click, and select whole words. It only does so within a few pixels, so Wisp presses 3 pixels higher. That stays on the same line of text, and selection goes letter by letter.
+
 **Scrolling works like a phone screen.** The pinch grabs the page at the pointer.
 
 - The page follows the hand: 4 wheel notches for moving it slowly by its own size, 12 for moving it quickly.
@@ -57,7 +62,7 @@ What keeps other movements from counting:
 - The next pinch catches a gliding page. A tap with the middle finger then stops the page and does not right-click.
 - If the pinch was still for half a second before it moved, it drags.
 
-**A fist pauses when it opens.** It must have been held still for 1 to 3 seconds. Shorter ones happen in passing, and longer ones are a hand at rest: in 20 minutes of recordings the first kind lasted up to 0.8 seconds, and the only one of the second kind 4.3. While paused, Wisp still watches for a fist, but nothing reaches the mouse.
+**A fist pauses when it opens.** Pausing is for using your hands for something else in front of the camera, such as talking, eating or writing, without clicking by accident. It must have been held still for 1 to 3 seconds. Shorter ones happen in passing, and longer ones are a hand at rest: in 20 minutes of recordings the first kind lasted up to 0.8 seconds, and the only one of the second kind 4.3. While paused, Wisp still watches for a fist, but nothing reaches the mouse.
 
 **Which finger it is gets judged over the whole pinch.** When the hand is side-on, the index and middle fingertips overlap in the picture, and single frames often show the wrong one closer. So:
 
@@ -144,6 +149,7 @@ The numbers were tuned on these same recordings, and neither contains a middle f
 | `waves` | on | Waving switches desktops |
 | `wave_left` | next | Set to "previous" to swap the directions |
 | `flick_distance`, `wave_distance`, `wave_ms` | 1.0, 1.15, 350 | How far the fingertips swing, or the whole hand travels, and how fast |
+| `select_ms` | 400 | How soon after a tap the next pinch must close to select. 1 turns it off. |
 | `drag_hold_ms` | 500 | How long a middle finger pinch must be still before moving it drags. 1 makes it drag at once, without scrolling. |
 | `scroll_speed` | 1.0 | Overall scrolling speed |
 | `scroll_slow`, `scroll_fast` | 4, 12 | Wheel notches for moving the hand by its own size, slowly and quickly |
@@ -159,7 +165,7 @@ The numbers were tuned on these same recordings, and neither contains a middle f
 | `NO_HAND` | frozen | up | A hand appears: `ARMING` |
 | `ARMING` | frozen | up | Seen and open for long enough: `HOVER`. A pinch made in between counts as soon as it is ready. |
 | `HOVER` | frozen | up | Pinch with either finger: `PRESSED` |
-| `PRESSED` | frozen | up | Moved with the index finger: `MOVE`. With the middle finger: `SCROLL`, or `DRAG` after `drag_hold_ms`. Tap: click or right-click, `HOVER`. Middle finger held for `tap_max_ms`: `DRAG`. Other release: `HOVER` |
+| `PRESSED` | frozen | up | Moved with the index finger: `MOVE`, or `DRAG` just after a click. With the middle finger: `SCROLL`, or `DRAG` after `drag_hold_ms`. Tap: click or right-click, `HOVER`. Middle finger held for `tap_max_ms`: `DRAG`. Other release: `HOVER` |
 | `MOVE` | follows hand | up | Release: `HOVER` |
 | `DRAG` | follows hand | down | Release: `HOVER` |
 | `LOST` | frozen | unchanged | Hand back in time: the state before. Otherwise: `NO_HAND` |
