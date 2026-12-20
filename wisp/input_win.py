@@ -8,7 +8,9 @@ from ctypes import wintypes
 
 from wisp.cursor import Screen
 
-INPUT_MOUSE = 0
+INPUT_MOUSE, INPUT_KEYBOARD = 0, 1
+CTRL, WINDOWS, LEFT_ARROW, RIGHT_ARROW = 0x11, 0x5B, 0x25, 0x27
+EXTENDED_KEY, KEY_UP = 0x0001, 0x0002
 MOVE, ABSOLUTE, VIRTUAL_DESK = 0x0001, 0x8000, 0x4000
 LEFT_EDGE, TOP_EDGE, WIDTH, HEIGHT = 76, 77, 78, 79  # of all screens together
 SWAPPED_BUTTONS = 23
@@ -28,8 +30,18 @@ class _MouseInput(ctypes.Structure):
     ]
 
 
+class _KeyInput(ctypes.Structure):
+    _fields_ = [
+        ("key", wintypes.WORD),
+        ("scan", wintypes.WORD),
+        ("flags", wintypes.DWORD),
+        ("time", wintypes.DWORD),
+        ("extra", ctypes.c_size_t),
+    ]
+
+
 class _Union(ctypes.Union):
-    _fields_ = [("mouse", _MouseInput)]
+    _fields_ = [("mouse", _MouseInput), ("keyboard", _KeyInput)]
 
 
 class _Input(ctypes.Structure):
@@ -152,10 +164,24 @@ class Mouse:
         self._send(flags.right_down)
         self._send(flags.right_up)
 
+    def switch_desktop(self, forward):
+        """Ctrl, Windows and an arrow key, the shortcut Windows uses for this."""
+        keys = [CTRL, WINDOWS, RIGHT_ARROW if forward else LEFT_ARROW]
+        self._send_keys([(key, True) for key in keys] + [(key, False) for key in reversed(keys)])
+
     def release_all(self):
         """Let go of anything Wisp is holding. Safe to call at any time."""
         if self.left_is_down:
             self.left_up()
+
+    def _send_keys(self, events):
+        """Sent in one go, so nothing else can get in between and no key is left down."""
+        inputs = (_Input * len(events))()
+        for item, (key, is_down) in zip(inputs, events):
+            extended = 0 if key == CTRL else EXTENDED_KEY
+            item.type = INPUT_KEYBOARD
+            item.union.keyboard = _KeyInput(key, 0, extended | (0 if is_down else KEY_UP), 0, 0)
+        _user32.SendInput(len(inputs), inputs, ctypes.sizeof(_Input))
 
     def _send(self, flags, dx=0, dy=0):
         event = _Input(INPUT_MOUSE, _Union(_MouseInput(dx, dy, 0, flags, 0, 0)))

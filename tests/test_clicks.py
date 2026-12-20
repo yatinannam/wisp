@@ -2,7 +2,10 @@
 
 import time
 
-from tests.hands import hand
+import numpy as np
+import pytest
+
+from tests.hands import ASPECT, hand
 from tests.test_control import Play, two
 from wisp.gestures import Action, State
 
@@ -55,15 +58,39 @@ def test_a_middle_finger_pinch_drags():
     assert play.mouse.position()[0] > 1000
 
 
-def test_a_wrist_that_leaves_the_picture_during_a_move_does_not_jolt_the_pointer():
+def bending(degrees, pinch=0.1, middle=None):
+    """A hand resting on its wrist, bent by so many degrees in the picture."""
+    found = hand(pinch, middle=middle)
+    points = found.points[:, :2] * (ASPECT, 1)
+    angle = np.radians(degrees)
+    turn = np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
+    found.points[:, :2] = ((points - points[0]) @ turn.T + points[0]) / (ASPECT, 1)
+    return found
+
+
+def test_bending_a_resting_wrist_moves_the_pointer():
     play = ready()
-    play.hold(0.6)
-    seen = []
-    for i in range(40):  # straight down, until the wrist is out of view
-        play.send(hand(0.1, (0.5, 0.5 + 0.01 * i)))
-        seen.append(play.mouse.position())
-    steps = [abs(b[0] - a[0]) for a, b in zip(seen, seen[1:])]
-    assert max(steps) <= 2
+    for i in range(20):
+        play.send(bending(i))
+    assert play.controller.state is State.MOVE
+    assert np.hypot(*np.subtract(play.mouse.position(), (960, 540))) > 120
+
+
+def test_bending_a_resting_wrist_can_also_drag():
+    play = ready()
+    for i in range(20):
+        play.send(bending(i, pinch=1.0, middle=0.1))
+    assert play.controller.state is State.DRAG
+
+
+def test_opening_the_fingers_at_the_end_of_a_quick_move_does_not_drag_the_pointer():
+    play = ready()
+    play.hold(0.5, pinch=0.1, x=0.4, to=0.5)
+    before = play.mouse.position()
+    for pinch in (0.3, 0.6, 0.9, 1.0):
+        play.send(hand(pinch, (0.5, 0.5)))
+    play.hold(0.3)
+    assert play.mouse.position() == pytest.approx(before, abs=25)
 
 
 def test_a_wobble_does_not_stall_a_moving_pointer():

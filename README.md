@@ -13,6 +13,7 @@ Control the Windows mouse with one hand in front of your laptop webcam. Pinch to
 | Tap twice | Double-click |
 | Tap thumb and middle finger | Right-click |
 | Pinch thumb and middle finger, then move | Drag |
+| Wave an open hand left or right | Next or previous desktop |
 | Two fingers up, move up or down | Scroll (not built yet) |
 | Open palm for 1 second | Pause or resume (not built yet) |
 
@@ -27,7 +28,7 @@ uv run python -m wisp --debug --control
 
 A window shows your camera with your hand outlined. Hold up either hand, pinch thumb and index finger, and move. Let go to reposition your hand. Tap thumb and index finger to click. Click the window and press Esc to close it.
 
-If Wisp mixes up your index and middle finger, teach it your hand. It takes about a minute:
+If Wisp mixes up your index and middle finger, teach it your hand. It takes about 90 seconds, and each time builds on the last:
 
 ```
 uv run python -m wisp --teach

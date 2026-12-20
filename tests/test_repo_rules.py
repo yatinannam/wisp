@@ -2,6 +2,7 @@
 
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
@@ -37,3 +38,9 @@ def test_the_app_never_saves_camera_frames():
 def test_no_pictures_or_videos_are_committed():
     media = {".jpg", ".jpeg", ".png", ".bmp", ".mp4", ".avi", ".mov", ".mkv"}
     assert [p.name for p in tracked_files() if p.suffix.lower() in media] == []
+
+
+def test_no_module_hides_one_of_pythons_own():
+    """In the packaged app, a file called wave.py would replace Python's wave module."""
+    names = {p.stem for p in (ROOT / "wisp").glob("*.py")} - {"__init__", "__main__"}
+    assert names & set(sys.stdlib_module_names) == set()

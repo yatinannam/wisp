@@ -2,7 +2,8 @@ import numpy as np
 import pytest
 
 from tests.test_hand_model import hand3d, turned
-from wisp.teach import LESSONS, TeachSession
+from wisp import teach
+from wisp.teach import LESSONS, MOST_SESSIONS, TeachSession, load_samples
 from wisp.tracker import Hand
 
 ASPECT = 4 / 3
@@ -101,6 +102,48 @@ def test_the_samples_can_be_saved_for_later(session, tmp_path):
     with np.load(tmp_path / "samples.npz") as d:
         assert d["world"].shape[1:] == (21, 3)
         assert len(d["world"]) == len(d["image"]) == len(d["lesson"]) == 60 * len(LESSONS)
-        assert set(d.files) == {"lesson", "finger", "world", "image"}
+        assert set(d.files) == {"session", "lesson", "finger", "world", "image"}
         for name in d.files:  # 21 points with 3 numbers each, so no room for a picture
             assert d[name].shape[1:] in ((), (21, 3)), name
+
+
+def test_a_new_session_builds_on_earlier_ones(session, tmp_path, monkeypatch):
+    path, sizes = tmp_path / "samples.npz", []
+    real = teach.train
+    monkeypatch.setattr("wisp.teach.train", lambda points, answers: sizes.append(len(points)) or real(points, answers))
+    take_part(session)
+    session.finish()
+    session.save_samples(path)
+    second = TeachSession(frames_each=60, pause_s=0.5, earlier=load_samples(path))
+    take_part(second, seed=5)
+    assert second.finish().model is not None
+    second.save_samples(path)
+    each = 60 * len(LESSONS)
+    assert sizes[1] == each
+    assert sizes[3] == 2 * each
+    assert len(load_samples(path)["world"]) == 2 * each
+
+
+def test_only_the_latest_sessions_are_kept(session, tmp_path):
+    path = tmp_path / "samples.npz"
+    for seed in range(MOST_SESSIONS + 2):
+        session = TeachSession(frames_each=10, pause_s=0.1, earlier=load_samples(path))
+        take_part(session, seed=seed)
+        session.save_samples(path)
+    assert len(set(load_samples(path)["session"].tolist())) == MOST_SESSIONS
+
+
+def test_samples_from_the_first_version_are_still_used(session, tmp_path):
+    """The first version did not number its sessions."""
+    path = tmp_path / "samples.npz"
+    take_part(session)
+    session.save_samples(path)
+    with np.load(path) as d:
+        np.savez(path, **{k: d[k] for k in ("lesson", "finger", "world", "image")})
+    assert set(load_samples(path)["session"].tolist()) == {0}
+
+
+def test_missing_or_broken_samples_start_from_nothing(tmp_path):
+    assert load_samples(tmp_path / "none.npz") is None
+    (tmp_path / "broken.npz").write_bytes(b"broken")
+    assert load_samples(tmp_path / "broken.npz") is None

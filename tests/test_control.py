@@ -192,6 +192,7 @@ def test_live_keys_change_one_setting_each():
     assert adjust(s, "+").speed > s.speed > adjust(s, "-").speed
     assert adjust(s, "]").min_cutoff < s.min_cutoff < adjust(s, "[").min_cutoff
     assert adjust(s, "g").glide is not s.glide
+    assert adjust(s, "k").anchor == "palm"
     assert adjust(adjust(s, "k"), "k") == s
     assert adjust(s, "x") is s
     assert adjust(s, "") is s

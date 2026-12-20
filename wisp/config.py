@@ -6,7 +6,7 @@ import tomllib
 from dataclasses import dataclass, fields, replace
 from pathlib import Path
 
-CHOICES = {"hand": ("right", "left", "either"), "anchor": ("palm", "knuckle")}
+CHOICES = {"hand": ("right", "left", "either"), "anchor": ("pinch", "palm"), "wave_left": ("next", "previous")}
 # The first must be smaller than the second.
 ORDERED = (("pinch_close", "pinch_open"), ("slow_below", "fast_above"))
 
@@ -15,7 +15,7 @@ ORDERED = (("pinch_close", "pinch_open"), ("slow_below", "fast_above"))
 class Settings:
     # Hand
     hand: str = "either"  # "right", "left" or "either"
-    anchor: str = "palm"  # the point the pointer follows: "palm" or "knuckle"
+    anchor: str = "pinch"  # the point the pointer follows: "pinch" or "palm"
 
     # Gestures. Distances are in hand sizes (wrist to middle knuckle).
     pinch_close: float = 0.25  # never pinched above this
@@ -31,7 +31,8 @@ class Settings:
     tap_min_ms: float = 50
     tap_max_ms: float = 800
     double_click_ms: float = 800  # Windows' own limit while Wisp has control, usually 500
-    tap_move_max: float = 0.07  # real taps stayed under 0.06, real moves went over 0.10
+    tap_move_max: float = 0.075  # how far the pinch may travel in a tap, once it has settled
+    tap_drift_max: float = 0.1  # the same, including the movement of closing the fingers
     regrip_ms: float = 200  # pinching again this soon after a move usually continues it
     regrip_move_max: float = 0.03  # so it needs less movement to start
     finger_away: float = 0.42  # the pinching finger itself is never this far from the thumb
@@ -39,6 +40,12 @@ class Settings:
     arm_ms: float = 100  # a new hand must be seen this long
     open_ms: float = 60  # and be open this long, so a hand sliding in cannot pinch
     lost_grace_ms: float = 400
+
+    # Waving an open hand switches desktops, in the same direction as a touchpad swipe
+    waves: bool = True
+    wave_left: str = "next"  # or "previous"
+    wave_distance: float = 1.3  # hand sizes
+    wave_ms: float = 350
 
     # Pointer speed. Moving the hand by its own size moves the pointer this many
     # screen heights, depending on how fast the hand moves.

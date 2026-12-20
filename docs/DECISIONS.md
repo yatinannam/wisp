@@ -291,3 +291,28 @@ Date: 2026-12-19. Suggested by: Yatin, who asked whether existing models or data
 - **Reuse Mausely's hand measurements, and train a small model on the person's own hand (chosen).** A one-minute session covers different angles. Training takes under a second, needs no new library, and nothing leaves the computer.
 
 The session tests itself on two lessons it did not learn from. The model is only used if it is right at least 90% of the time and no worse than judging by distance.
+
+## D42. Follow the pinch, not the palm
+
+Date: 2026-12-20. Decided by: Claude, from four recordings. Replaces D39 and the palm part of research question 1.
+
+Yatin rests the hand while moving the pointer, and up and down movement was then poor. With a resting wrist, the point Wisp followed moved only 18% as far as the fingertips in the latest recording. D39 had made this worse by moving that point towards the wrist.
+
+- Follow the palm. Steady when the hand tilts, but ignores a resting hand.
+- **Follow the pinch (chosen).** In the same recordings the pointer now travels 9 times further during these movements, and shakes slightly less when held still (5 pixels, down from 6).
+
+The cost: tilting the hand moves the pointer more than before. That is now how it is steered. `k` switches back to the palm.
+
+Using the camera's depth estimate for hidden up and down movement was also tried. It was too noisy, and only one such moment turned up in all recordings.
+
+## D43. Wave to switch desktops
+
+Date: 2026-12-20. Requested by: Yatin. Limits by Claude, from recordings.
+
+Waving left goes to the next desktop, like a touchpad swipe. The limit sits well above anything seen in 950 seconds of normal use, so accidental switches should be rare. `wave_left` swaps the direction, and `waves` turns it off.
+
+## D44. Training adds up
+
+Date: 2026-12-20. Requested by: Yatin ("could be trained more").
+
+Each `--teach` session now builds on the earlier ones, up to the last six. Two lessons were added for a resting wrist. A session that fails its test is not kept, so it cannot spoil later ones. The test always uses new movements from the current session.

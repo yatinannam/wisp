@@ -13,6 +13,13 @@ Distances are divided by hand size (wrist to middle-finger knuckle), so they wor
 
 Holding thumb and middle finger still for 0.8 seconds also presses the button, for press-and-hold.
 
+| Open hand | Action |
+|---|---|
+| Wave left | Next desktop |
+| Wave right | Previous desktop |
+
+The direction matches a touchpad swipe. Windows needs at least two desktops for this, which Task View (Windows key and Tab) can add.
+
 Planned for M4:
 
 | Gesture | Action |
@@ -25,7 +32,14 @@ Either hand works. The first to pinch has control until it lets go.
 
 ## How gestures are told apart
 
-**The finger decides the kind, movement decides the rest.** A pinch that stays in place and ends within 0.8 seconds is a tap. A pinch that moves more than 0.07 hand sizes is a move or a drag. Nothing has to wait to see what comes next, so a click is sent the moment the fingers open.
+**The finger decides the kind, movement decides the rest.** A pinch that stays in place and ends within 0.8 seconds is a tap. A pinch that travels more than 0.075 hand sizes is a move or a drag. Nothing has to wait to see what comes next, so a click is sent the moment the fingers open.
+
+**The pointer follows the pinch itself**, the point halfway between the thumb and the pinching finger. With the wrist resting on the desk, only the fingers move, and a point in the palm would hardly notice. Two details keep it steady:
+
+- Closing the fingers moves that point a little, so travel is measured from 60 ms after closing.
+- Opening them moves it a lot. As soon as they begin to open, Wisp follows the palm until the pinch ends.
+
+**A wave is fast, sideways and open.** At least three fingers are straight, the hand travels 1.3 hand sizes within 0.35 seconds, and at least twice as far sideways as up or down. In 950 seconds of normal use, nothing came above 1.04. After a wave the hand must rest for a quarter of a second, so bringing it back does not undo the switch.
 
 **Which finger it is gets judged over the whole pinch.** When the hand is side-on, the index and middle fingertips overlap in the picture, and single frames often show the wrong one closer. So:
 
@@ -88,7 +102,7 @@ The numbers were tuned on these same recordings, and neither contains a middle f
 | `tight_pinch` | 0.17 | Below this, half of `tap_rise` is enough to close |
 | `tap_release_ms`, `move_release_ms`, `drag_release_ms` | 30, 60, 100 | How long the fingers must stay open |
 | `tap_min_ms`, `tap_max_ms` | 50, 800 | Shortest and longest tap |
-| `tap_move_max` | 0.07 | Most movement allowed in a tap |
+| `tap_move_max`, `tap_drift_max` | 0.075, 0.1 | How far the pinch may travel in a tap, once settled and in total |
 | `double_click_ms` | 800 | Windows' double-click limit while Wisp has control |
 | `regrip_ms`, `regrip_move_max` | 200, 0.03 | Pinching again this soon after a move continues it after less movement |
 | `finger_away` | 0.42 | The pinching finger itself is never this far from the thumb |
@@ -108,7 +122,10 @@ The numbers were tuned on these same recordings, and neither contains a middle f
 | `still_radius` | 0.0025 | Wobble smaller than this share of the screen height is hidden |
 | `rewind_ms`, `rewind_max` | 90, 0.08 | On release, go back to where the pointer was when the fingers began to open, if it had settled there |
 | `glide`, `glide_ms` | on, 24 | Small steps between camera frames |
-| `anchor` | palm | Point the pointer follows. "palm" is halfway between wrist and knuckles, which moves less when the hand tilts. If the wrist is outside the picture, it is nearer the knuckles. |
+| `anchor` | pinch | Point the pointer follows, "pinch" or "palm" |
+| `waves` | on | Waving switches desktops |
+| `wave_left` | next | Set to "previous" to swap the directions |
+| `wave_distance`, `wave_ms` | 1.3, 350 | How far and how fast a wave must be |
 
 ## States
 
