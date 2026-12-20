@@ -1,0 +1,201 @@
+import subprocess
+import time
+from types import SimpleNamespace
+
+import pytest
+
+from wisp import app as app_module
+from wisp import doctor
+from wisp.app import BLOCKED, App, own_command
+from wisp.config import Settings, load, save, settings_path
+from wisp.gestures import State
+
+
+class FakeEngine:
+    def __init__(self):
+        self.status, self.state, self.hint, self.problem, self.pipeline, self.model = "off", None, None, None, None, None
+        self.mouse = SimpleNamespace(release_all=lambda: None)
+        self.controller = SimpleNamespace(toggle_pause=lambda: self.calls.append("pause"))
+        self.applied, self.calls = None, []
+
+    def turn_on(self):
+        self.calls.append("on")
+
+    def turn_off(self):
+        self.calls.append("off")
+
+    def toggle(self):
+        self.calls.append("toggle")
+
+    def apply(self, settings):
+        self.applied = settings
+
+
+class FakeWindow:
+    camera_is_shown = False
+
+    def __init__(self, app):
+        self.calls = []
+
+    def refresh(self):
+        self.calls.append("refresh")
+
+    def show(self, tab=None):
+        self.calls.append(("show", tab))
+
+
+@pytest.fixture
+def app(tmp_path, monkeypatch):
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    return App(engine=FakeEngine(), window=FakeWindow)
+
+
+def do_waiting(app):
+    while not app._todo.empty():
+        app._todo.get()()
+
+
+def test_settings_are_used_at_once_and_saved_after_a_moment(app):
+    app.apply(Settings(speed=2.0))
+    assert app.engine.applied.speed == 2.0
+    app._look_around(time.monotonic())
+    assert not settings_path().exists()
+    app._look_around(time.monotonic() + 1)
+    assert load(settings_path())[0].speed == 2.0
+
+
+def entries(app):
+    return {e[0]: e[2] for e in app._menu() if e}
+
+
+def test_the_menu_fits_the_situation(app):
+    assert "Turn on" in entries(app) and "Pause" not in entries(app)
+    app.engine.status, app.engine.state = "on", State.HOVER
+    assert "Turn off" in entries(app) and "Pause" in entries(app)
+    app.engine.state = State.PAUSED
+    assert "Go on" in entries(app)
+
+
+def test_menu_commands_that_touch_the_window_wait_for_its_thread(app):
+    entries(app)["Settings"]()
+    assert app.window.calls == []
+    do_waiting(app)
+    assert app.window.calls == [("show", "Settings")]
+
+
+def test_what_the_dot_shows(app):
+    app.engine.status, app.engine.state = "on", State.MOVE
+    assert app._look() == (State.MOVE, None)
+    app._blocked = True
+    assert app._look()[1] == BLOCKED
+    app.engine.hint = "Open your hand to pause"
+    assert app._look()[1] == "Open your hand to pause"
+    app.settings = Settings(show_dot=False)
+    assert app._look()[0] is None
+
+
+def test_turning_on_and_off_is_mentioned_briefly(app):
+    app.engine.status = "on"
+    app._changed()
+    assert app._look()[1] == "Wisp is on"
+    app._toast = (app._toast[0], time.monotonic() - 1)
+    assert app._look()[1] is None
+
+
+def test_problems_and_the_goodbye_are_each_said_once(app, monkeypatch):
+    said = []
+    monkeypatch.setattr(app.tray, "notify", lambda title, text: said.append(text))
+    app.engine.problem = "The camera is in use."
+    app._changed()
+    app._changed()
+    app.window_closed()
+    app.window_closed()
+    assert len(said) == 2
+    app.engine.problem = None
+    app._changed()
+    app.engine.problem = "The camera is in use."
+    app._changed()
+    assert len(said) == 3
+
+
+def test_a_broken_settings_file_is_mentioned(tmp_path, monkeypatch):
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    settings_path().parent.mkdir(parents=True)
+    settings_path().write_text("speed = = 3", "utf-8")
+    assert "could not be read" in App(engine=FakeEngine(), window=FakeWindow).message
+
+
+@pytest.mark.parametrize(("code", "message"), [(0, "Wisp has learned your hand"), (2, "No camera was found.")])
+def test_a_lesson_turns_wisp_off_and_on_again_and_passes_on_the_result(app, monkeypatch, code, message):
+    def lesson(command, **_):
+        assert command[-1] == "--teach-waves"
+        assert app.engine.calls == ["off"]
+        save(Settings(flick_distance=0.8), settings_path())
+        out, err = ("a\n" + message, "") if code == 0 else ("", message)
+        return subprocess.CompletedProcess(command, code, out, err)
+
+    monkeypatch.setattr(app_module.subprocess, "run", lesson)
+    app.engine.status = "on"
+    app._teaching = True
+    app._teach("--teach-waves")
+    assert app.message == message
+    assert app.settings.flick_distance == 0.8
+    assert app.engine.calls == ["off", "on"]
+    do_waiting(app)
+    assert "refresh" in app.window.calls
+
+
+def test_wisp_knows_how_to_start_itself(monkeypatch):
+    assert own_command("--teach")[-3:] == ["-m", "wisp", "--teach"]
+    monkeypatch.setattr(app_module.sys, "frozen", True, raising=False)
+    assert own_command("--teach") == [app_module.sys.executable, "--teach"]
+
+
+def test_a_second_wisp_shows_the_first_and_leaves(monkeypatch):
+    shown = []
+
+    class Second:
+        is_first = False
+
+        def show_the_other(self):
+            shown.append(True)
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(app_module, "SingleInstance", Second)
+    monkeypatch.setattr(app_module, "App", lambda: 1 / 0)
+    assert app_module.run() == 0
+    assert shown == [True]
+
+
+# The doctor
+
+
+def snap(**changes):
+    import numpy as np
+
+    from wisp.camera import Frame
+
+    values = dict(frame=Frame(np.full((720, 1280, 3), 120, np.uint8), 0.0, 1), camera_fps=30.0, delay_ms=20.0, cpu_percent=5.0)
+    return SimpleNamespace(**{**values, **changes})
+
+
+def test_a_healthy_computer():
+    assert {c.verdict for c in doctor.judge(snap())} == {doctor.GOOD}
+
+
+@pytest.mark.parametrize(
+    ("changes", "word"),
+    [({"camera_fps": 12.0}, "light"), ({"delay_ms": 90.0}, "Close"), ({"cpu_percent": 40.0}, "40%"), ({"delay_ms": None}, "no results"), ({"frame": None}, "no picture")],
+)
+def test_problems_are_named_with_advice(changes, word):
+    found = [c for c in doctor.judge(snap(**changes)) if c.verdict != doctor.GOOD]
+    assert len(found) == 1 and word in found[0].text
+
+
+def test_no_camera_is_a_problem(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    monkeypatch.setattr(doctor, "list_cameras", lambda: [])
+    assert doctor.run() == 1
+    assert "[PROBLEM] Cameras" in capsys.readouterr().out

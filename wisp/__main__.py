@@ -1,4 +1,4 @@
-"""Command line: python -m wisp --debug"""
+"""Command line. Without options, python -m wisp starts the app."""
 
 import argparse
 import atexit
@@ -8,7 +8,8 @@ import time
 from contextlib import nullcontext
 from dataclasses import replace
 
-from wisp import debug, teach
+from wisp import app, debug, doctor, teach
+from wisp.app import hand_model_path
 from wisp.teach_waves import WaveSession
 from wisp.camera import Camera, CameraError, choose_camera, list_cameras
 from wisp.config import load, save, settings_path
@@ -23,6 +24,10 @@ from wisp.stats import CpuMeter
 def main(argv=None):
     args = parse(argv)
     try:
+        if args.doctor:
+            return doctor.run()
+        if not (args.list_cameras or args.debug or args.teach or args.teach_waves or args.measure):
+            return app.run(show_window=not args.hidden)
         if args.list_cameras:
             for camera in list_cameras():
                 print(camera.name + (" (virtual)" if camera.is_virtual else ""))
@@ -85,10 +90,6 @@ def run_debug(camera, args, record_to):
         print(f"Saved to {settings_path()}")
 
 
-def hand_model_path():
-    return settings_path().parent / "hand_model.npz"
-
-
 def run_teach(camera):
     use_real_pixels()
     samples_path = hand_model_path().with_name("hand_samples.npz")
@@ -139,7 +140,9 @@ def completed_lesson(camera, session, on_result):
 
 def parse(argv):
     parser = argparse.ArgumentParser(prog="wisp", description="Control the mouse with one hand.")
-    action = parser.add_mutually_exclusive_group(required=True)
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--doctor", action="store_true", help="check the camera, the speed and the settings")
+    action.add_argument("--hidden", action="store_true", help="start the app without opening its window")
     action.add_argument("--debug", action="store_true", help="show the camera with the tracked hand")
     action.add_argument("--teach", action="store_true", help="teach Wisp your hand, takes about 90 seconds")
     action.add_argument("--teach-waves", action="store_true", help="teach Wisp how you wave, takes about a minute")

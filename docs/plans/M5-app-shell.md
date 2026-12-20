@@ -6,12 +6,12 @@
 
 ## Parts
 
-- [ ] `wisp/engine.py`: turns tracking on and off on its own thread. Knows nothing about windows.
-- [ ] `wisp/tray.py`: tray icon, menu, hotkey and single instance, on one thread that never waits for tracking.
-- [ ] `wisp/overlay.py`: the dot by the pointer, and short messages under it. Clicks go through it.
-- [ ] `wisp/settings_window.py`: on and off, settings, camera picture, gesture list, teaching.
-- [ ] `wisp/doctor.py`: `--doctor` checks the camera, the model, speed, light and Windows.
-- [ ] `wisp/app.py`: puts them together.
+- [x] `wisp/engine.py`: turns tracking on and off on its own thread. Knows nothing about windows.
+- [x] `wisp/tray.py`: tray icon, menu, hotkey and single instance, on one thread that never waits for tracking.
+- [x] `wisp/overlay.py`: the dot by the pointer, and short messages under it. Clicks go through it.
+- [x] `wisp/settings_window.py`: on and off, settings, camera picture, gesture list, teaching.
+- [x] `wisp/doctor.py`: `--doctor` checks the camera, the model, speed, light and Windows.
+- [x] `wisp/app.py`: puts them together.
 
 ## Review focus
 

@@ -2,7 +2,7 @@
 
 Control the Windows mouse with one hand in front of your laptop webcam. Pinch to move the pointer, tap your fingers to click, and grab the page with your middle finger to scroll.
 
-**Status: early development. Every gesture works. The tray app and installer are not built yet.**
+**Status: early development. The gestures and the app work. There is no installer yet.**
 
 ## What v1 will do
 
@@ -24,18 +24,17 @@ Needs Windows 11, a webcam and [uv](https://docs.astral.sh/uv/).
 
 ```
 uv sync
-uv run python -m wisp --debug --control
+uv run python -m wisp
 ```
 
-A window shows your camera with your hand outlined. Hold up either hand, pinch thumb and index finger, and move. Let go to reposition your hand. Tap thumb and index finger to click. Click the window and press Esc to close it.
+Hold up either hand, pinch thumb and index finger, and move. Let go to reposition your hand. Tap thumb and index finger to click.
 
-If Wisp mixes up your index and middle finger, teach it your hand. It takes about 90 seconds, and each time builds on the last:
+- **A dot by the pointer** shows what Wisp sees: a ring when it is ready, and other shapes while you move, scroll or drag.
+- **Ctrl+Alt+H** turns Wisp and the camera on and off.
+- **The tray icon** opens the window, which has the settings and a list of all gestures. Right-click it to quit.
+- **Teach Wisp your fingers** in the window if it mixes up your index and middle finger, and your waves if it misses them.
 
-```
-uv run python -m wisp --teach
-```
-
-If waves to switch desktops are missed, `uv run python -m wisp --teach-waves` fits them to you.
+Windows blocks Wisp in programs that run as administrator.
 
 See [docs/TOOLING.md](docs/TOOLING.md) for more commands.
 

@@ -55,9 +55,9 @@ class Engine:
         return controller.state if controller is not None and self._wanted else None
 
     @property
-    def notice(self):
+    def hint(self):
         controller = self.controller
-        return controller.notice if controller is not None and self._wanted else None
+        return controller.hint if controller is not None and self._wanted else None
 
     def turn_on(self):
         with self._changed:

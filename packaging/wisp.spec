@@ -15,12 +15,17 @@ a = Analysis(
     pathex=[str(root)],
     binaries=collect_dynamic_libs("mediapipe"),
     datas=collect_data_files("mediapipe")
-    + [(str(root / "wisp" / "models" / "hand_landmarker.task"), "wisp/models")],
+    + collect_data_files("customtkinter")
+    + [
+        (str(root / "wisp" / "models" / "hand_landmarker.task"), "wisp/models"),
+        (str(root / "wisp" / "wisp.ico"), "wisp"),
+    ],
     hiddenimports=["mediapipe.tasks.c"] + collect_submodules("mediapipe.tasks.python.vision"),
     excludes=UNUSED_PACKAGES,
 )
 a.binaries = [b for b in a.binaries if not Path(b[0]).name.startswith(UNUSED_LIBRARIES)]
 a.datas = [d for d in a.datas if not Path(d[0]).name.startswith(UNUSED_LIBRARIES)]
 
-exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="wisp", console=True, upx=False)
+exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="wisp", console=True, upx=False,
+          icon=str(root / "wisp" / "wisp.ico"))
 COLLECT(exe, a.binaries, a.datas, name="wisp", upx=False)

@@ -87,8 +87,8 @@ def make_bitmap(picture, premultiplied):
     pixels = picture.astype(np.uint16)
     if premultiplied:
         pixels[:, :, :3] = pixels[:, :, :3] * pixels[:, :, 3:] // 255
-    data = np.ascontiguousarray(pixels.astype(np.uint8)).tobytes()
-    ctypes.memmove(memory, data, len(data))
+    inside = (ctypes.c_ubyte * pixels.size).from_address(memory.value)
+    np.ctypeslib.as_array(inside)[:] = pixels.astype(np.uint8).ravel()
     return bitmap
 
 

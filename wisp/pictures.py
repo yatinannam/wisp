@@ -19,6 +19,7 @@ LARGER = 4
 DOT = 22  # size of the square the dot is drawn in, in pixels at 100% display scaling
 FONT_FILE = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts" / "segoeui.ttf"
 TEXT_SIZE = 15
+ICON_FILE = Path(__file__).parent / "wisp.ico"  # made by packaging/make_icon.py
 _font = None
 
 

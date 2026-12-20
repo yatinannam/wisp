@@ -10,6 +10,9 @@ EMOJI = re.compile("[\U0001f000-\U0001faff\u2600-\u27bf\u2b00-\u2bff\ufe0f\u20e3
 SAVES_PICTURES = re.compile(r"imwrite|imencode|VideoWriter\(|\.tofile\(|np\.save\(|\.tobytes\(")
 # These store hand positions. test_teach.py and test_hand_model.py check that nothing else gets in.
 MAY_SAVE_ARRAYS = {"hand_model.py", "teach.py"}
+# Hands pictures to the window system in memory. In return, it may not touch files at all.
+MAY_MAKE_BYTES = {"settings_window.py"}
+TOUCHES_FILES = re.compile(r"\bopen\(|write_bytes|write_text|\.write\(|pathlib|shutil")
 
 
 def tracked_files():
@@ -31,6 +34,9 @@ def test_no_emojis_in_the_repo():
 def test_the_app_never_saves_camera_frames():
     for path in (ROOT / "wisp").rglob("*.py"):
         text = path.read_text("utf-8")
+        if path.name in MAY_MAKE_BYTES:
+            assert not TOUCHES_FILES.search(text), path.name
+            text = text.replace(".tobytes(", "")
         assert not SAVES_PICTURES.search(text), path.name
         assert "np.savez" not in text or path.name in MAY_SAVE_ARRAYS, path.name
 

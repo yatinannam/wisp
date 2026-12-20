@@ -85,9 +85,13 @@ class GestureMachine:
         """Moving now would drag: after a tap, or because the middle finger was held long enough."""
         if self.state is not State.PRESSED:
             return False
-        if self._is_middle_finger():
-            return self._elapsed(now) >= self._settings.drag_hold_ms
-        return self._after_click
+        return self.held_long_enough(now) or (self._after_click and not self._is_middle_finger())
+
+    def held_long_enough(self, now):
+        """The middle finger has been pinched and still for long enough to drag."""
+        if self.state is not State.PRESSED or not self._is_middle_finger():
+            return False
+        return self._elapsed(now) >= self._settings.drag_hold_ms
 
     def update(self, now, features, side):
         """The state after one tracking result. `features` is None without a hand."""

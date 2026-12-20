@@ -435,3 +435,39 @@ Date: 2026-12-20. Decided by: Claude, after Yatin found Wisp less smooth from fu
 Lower confidence limits for MediaPipe were tried on the test photo and made no difference.
 
 Not solved: tracking loses a hand of 0.16 to 0.18 frame heights in 9% of frames, against 1 to 4% for larger ones. The test photo does not show this, so it has to be checked with a real hand.
+
+## D55. CustomTkinter for the window
+
+Date: 2026-12-20. Decided by: Claude. Adds to D5.
+
+- Plain tkinter. Nothing to add, but it looks dated and needs work on sharp displays.
+- A web page in a browser engine. Looks best, but adds a browser or a local server.
+- **CustomTkinter (chosen).** 0.3 MB, MIT, follows light and dark mode and display scaling. Uses the tkinter that is already there.
+
+Its package page names CC0 as the licence and its licence file says MIT. Both are permissive.
+
+## D56. The dot is drawn by Wisp itself
+
+Date: 2026-12-20. Decided by: Claude. Changes D5, which had tkinter for this.
+
+tkinter can only make whole pixels transparent, which gives rough edges. Windows can blend each pixel, through `UpdateLayeredWindow`. The dot has its own thread, so a busy window cannot hold it up. States differ in shape and not only in colour.
+
+## D57. Off means the camera is off
+
+Date: 2026-12-20. Decided by: Claude.
+
+The hotkey and the switch close the camera, so its light goes out. Turning on again took 0.3 seconds. Pausing with a fist keeps the camera open, because Wisp has to see the next fist.
+
+The hotkey releases a held button before anything else, on a thread that never waits for tracking.
+
+## D58. Lessons run as a separate program
+
+Date: 2026-12-20. Decided by: Claude.
+
+A lesson needs the camera for itself and has a window of its own kind. The app turns off, starts `wisp --teach`, shows its last line, and turns on again.
+
+## D59. Release like Island
+
+Date: 2026-12-20. Asked for by: Yatin.
+
+Anyone should be able to download Wisp from GitHub, as with Yatin's project Island: an installer for the current user without administrator rights, the SHA-256 in the release notes, and an explanation of the SmartScreen warning. Before that, all controls get one more round of tuning and debugging together.

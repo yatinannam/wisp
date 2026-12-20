@@ -168,7 +168,7 @@ def test_what_to_show(engine):
     assert engine.state is State.NO_HAND
     engine.controller.toggle_pause()
     assert engine.state is State.PAUSED
-    assert "fist" in engine.notice
+    assert engine.hint is None
 
 
 def test_changes_are_announced(engine):

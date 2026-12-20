@@ -2,6 +2,39 @@
 
 Newest first. Add an entry for every working session, in the same commit as the work. Say what changed, what was checked, and what comes next. Record failures too.
 
+## 2026-12-20: M5, the app
+
+Feedback from Yatin: no more wrong left clicks, and the distance is fine for now. Everything should be optimized and debugged once more towards the end. Wisp should be released on GitHub like Island, so anyone can use it. See D59.
+
+Added: `python -m wisp` is now an app. Plan: [M5](plans/M5-app-shell.md). Decisions D55 to D58.
+
+- Tray icon with a menu, and the hotkey Ctrl+Alt+H.
+- A window with an on and off switch, settings, all gestures, and the lessons.
+- A dot by the pointer that shows the state, with short messages such as "Open your hand to pause".
+- The camera picture is hidden. A small window shows it when asked.
+- A note when an administrator window blocks Wisp.
+- `--doctor`.
+
+Measured with the webcam, no hand in view:
+
+| | CPU, whole processor |
+|---|---|
+| Tracking, in the tray | 5.7% |
+| With the camera picture open | 5.2% |
+| Turned off | 0.2% |
+
+Checked:
+
+- All 560 automated tests pass.
+- In a live run, the app turned on by itself, the hotkey closed the camera and opened it again in 0.3 seconds, pausing showed on the icon, a second start found the first, and quitting left nothing running.
+- Wisp's window was looked at in light and dark mode.
+
+Went wrong: one test read the real settings folder after a change. It changed nothing, and now uses a temporary one.
+
+Not tested: the dot and the window with a real hand, the lessons started from the window, display scaling other than this laptop's, several screens, and the note about administrator windows with a real one.
+
+Next: try it by hand. Then M6, calibration.
+
 ## 2026-12-20: Middle finger clicks and distant hands
 
 Feedback from Yatin: selecting is nice and can still be optimized. Pinching with the middle finger to scroll sometimes left-clicks. Wisp is less smooth from further away.
