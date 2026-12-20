@@ -136,6 +136,15 @@ def test_a_hand_resting_loosely_does_not_click(real):
     assert real.actions == []
 
 
+def test_fingers_that_settle_while_closing_are_still_a_tap(real):
+    """Closing the pinch shifts the fingertips a little. Only later movement counts."""
+    for i, gap in enumerate((55, 22, 14, 12, 12, 12, 12, 12, 40, 55)):
+        shift = 0.5 + min(i, 3) * 0.008
+        real._send(features(gap / 100, grip=(shift, 0.5)))
+    real.hold(0.3)
+    assert real.actions == [CLICK]
+
+
 # Moves
 
 

@@ -88,7 +88,8 @@ def hand_model_path():
 
 def run_teach(camera):
     use_real_pixels()
-    session = teach.TeachSession()
+    samples_path = hand_model_path().with_name("hand_samples.npz")
+    session = teach.TeachSession(earlier=teach.load_samples(samples_path))
 
     def on_result(result):
         hand = max(result.hands, key=lambda h: h.score, default=None)
@@ -104,10 +105,10 @@ def run_teach(camera):
         print("Stopped. Nothing was changed.")
         return
     report = session.finish()
-    session.save_samples(hand_model_path().with_name("hand_samples.npz"))
     print(f"Test: right {report.model_right:.0%} of the time. Judging by distance: {report.distance_right:.0%}.")
     if report.model is not None:
         report.model.save(hand_model_path())
+        session.save_samples(samples_path)  # a failed session must not spoil later ones
     print(report.message)
 
 
@@ -115,7 +116,7 @@ def parse(argv):
     parser = argparse.ArgumentParser(prog="wisp", description="Control the mouse with one hand.")
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--debug", action="store_true", help="show the camera with the tracked hand")
-    action.add_argument("--teach", action="store_true", help="teach Wisp your hand, takes about a minute")
+    action.add_argument("--teach", action="store_true", help="teach Wisp your hand, takes about 90 seconds")
     action.add_argument("--measure", type=float, metavar="SECONDS", help="print speed, delay and CPU use")
     action.add_argument("--list-cameras", action="store_true", help="print camera names")
     parser.add_argument("--control", action="store_true", help="with --debug: use the real mouse")

@@ -11,6 +11,7 @@ from wisp.config import Settings
 from wisp.cursor import CursorMover
 from wisp.features import measure
 from wisp.gestures import FOLLOWING, PINCHING, Action, GestureMachine, State
+from wisp.hand_wave import WaveDetector
 
 GLIDE_STEPS = 3
 SAME_HAND_WITHIN = 1.5  # hand sizes a hand can move between two results
@@ -48,6 +49,9 @@ class DryMouse:
     def right_click(self):
         self.events.append("right-click")
 
+    def switch_desktop(self, forward):
+        self.events.append("next desktop" if forward else "previous desktop")
+
     def release_all(self):
         if self.left_is_down:
             self.left_up()
@@ -58,11 +62,16 @@ class _Follower:
 
     def __init__(self, settings):
         self.machine = GestureMachine(settings)
+        self.wave = WaveDetector(settings)
         self.features = None
+        self.waved = None  # "left" or "right", for one result only
 
     def update(self, now, features, side):
         self.features = features or self.features
-        return self.machine.update(now, features, side)
+        state = self.machine.update(now, features, side)
+        if state in PINCHING:
+            self.wave.forget()
+        self.waved = None if state in (*PINCHING, State.NO_HAND) else self.wave.update(now, features)
 
 
 class Controller:
@@ -79,7 +88,7 @@ class Controller:
         self._followers = []
         self._active = None  # the follower that has control
         self._moving = False
-        self._use_centre = True
+        self._followed = self._last_points = None
         self._clicked_at = -10.0
         self._error = None
         self._stopped = False
@@ -112,7 +121,7 @@ class Controller:
         with self._lock:
             self.settings = self._mover.settings = settings
             for follower in self._followers:
-                follower.machine.settings = settings
+                follower.machine.settings = follower.wave.settings = settings
 
     def handle(self, result):
         """Runs on the tracking thread, so a failure here must never stop tracking."""
@@ -148,15 +157,22 @@ class Controller:
             self._carry_out(now, self._active)
         self._followers = [f for f in self._followers if f.machine.state is not State.NO_HAND]
         self._choose_active(now)
+        if not self._active:
+            self._look_for_waves()
+
+    def _look_for_waves(self):
+        direction = next((f.waved for f in self._followers if f.waved), None)
+        if direction is None or not self.settings.waves:
+            return
+        forward = (direction == "left") == (self.settings.wave_left == "next")
+        self._mouse.switch_desktop(forward)
+        self.last_action = "next desktop" if forward else "previous desktop"
 
     def _carry_out(self, now, active):
         state = active.machine.state
         if state in FOLLOWING:
             features = active.features
-            if not self._moving:
-                # Choose once per move, because switching halfway would make the pointer jump.
-                self._use_centre = features.wrist_in_view
-            anchor = self._anchor(features)
+            anchor = self._anchor(features, active.machine)
             if self._moving and active.machine.is_opening and self._mover.has_settled(now):
                 self._mover.wait(now, anchor, features.scale)
             elif self._moving:
@@ -173,10 +189,23 @@ class Controller:
                 self._go(self._mover.end(now, active.machine.opened_at))
         self._run_actions(active.machine.take_actions(), now)
 
-    def _anchor(self, features):
-        if self.settings.anchor == "knuckle":
-            return features.knuckle
-        return features.centre if self._use_centre else features.palm
+    def _anchor(self, features, machine):
+        """The point the pointer follows.
+
+        It is the pinch itself, so that bending a resting wrist is enough. Opening the
+        fingers moves that point too, so from then on only the palm counts.
+        """
+        grip = features.middle_grip if machine.state is State.DRAG else features.index_grip
+        if not self._moving or self._last_points is None:
+            self._followed = grip
+        else:
+            last_grip, last_palm = self._last_points
+            if self.settings.anchor == "palm" or machine.opened_at is not None:
+                self._followed = self._followed + (features.palm - last_palm)
+            else:
+                self._followed = self._followed + (grip - last_grip)
+        self._last_points = grip, features.palm
+        return self._followed
 
     def _run_actions(self, actions, now=0.0):
         if not actions:
@@ -348,5 +377,5 @@ def adjust(settings, key):
     if key == "g":
         return replace(s, glide=not s.glide)
     if key == "k":
-        return replace(s, anchor="knuckle" if s.anchor == "palm" else "palm")
+        return replace(s, anchor="palm" if s.anchor == "pinch" else "pinch")
     return settings

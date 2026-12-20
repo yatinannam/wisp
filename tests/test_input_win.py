@@ -77,3 +77,15 @@ def test_a_longer_limit_chosen_by_the_person_is_kept(windows_limit):
 
 def test_the_configured_limit_can_be_read():
     assert 100 <= configured_double_click_ms() <= 5000
+
+
+def test_switching_desktops_presses_and_releases_every_key(monkeypatch):
+    keys = []
+    monkeypatch.setattr(Mouse, "_send_keys", lambda self, events: keys.extend(events))
+    Mouse().switch_desktop(forward=True)
+    pressed = [k for k, down in keys if down]
+    assert pressed == [0x11, 0x5B, 0x27]  # Ctrl, Windows, right arrow
+    assert [k for k, down in keys if not down] == pressed[::-1]
+    keys.clear()
+    Mouse().switch_desktop(forward=False)
+    assert (0x25, True) in keys

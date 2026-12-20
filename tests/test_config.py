@@ -5,7 +5,7 @@ from wisp.config import Settings, load, save
 
 def test_settings_survive_saving(tmp_path):
     path = tmp_path / "new folder" / "settings.toml"
-    tuned = Settings(speed=1.46, glide=False, anchor="knuckle", hand="left")
+    tuned = Settings(speed=1.46, glide=False, anchor="palm", hand="left")
     save(tuned, path)
     assert load(path) == (tuned, [])
 

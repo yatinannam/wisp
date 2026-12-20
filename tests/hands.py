@@ -40,17 +40,29 @@ def hand(pinch=1.0, at=(0.5, 0.5), size=0.3, curled=False, side="Right", aspect=
     return Hand(points, side, 0.95)
 
 
-def features(pinch=1.0, at=(0.5, 0.5), scale=0.3, curled=False, middle=1.0, middle_curled=False, in_view=True):
+def features(pinch=1.0, at=(0.5, 0.5), scale=0.3, curled=False, middle=1.0, middle_curled=False, in_view=True,
+             grip=None, straight=2):
     return Features(
         pinch=pinch,
         middle_pinch=middle,
         which=which_finger(pinch, middle),
         scale=scale,
         palm=np.array(at, float),
-        centre=np.array(at, float),
-        knuckle=np.array(at, float),
-        wrist_in_view=True,
+        index_grip=np.array(at if grip is None else grip, float),
+        middle_grip=np.array(at if grip is None else grip, float),
+        straight_fingers=straight,
         index_curled=curled,
         middle_curled=middle_curled,
         fingers_in_view=in_view,
     )
+
+
+def open_hand(at=(0.5, 0.5), size=0.2, side="Right", aspect=ASPECT):
+    """All four fingers straight, as in a wave."""
+    found = hand(1.0, at, size, side=side, aspect=aspect)
+    for base, (x, y) in {5: (0.3, -0.35), 9: (0, -0.4), 13: (-0.25, -0.33), 17: (-0.45, -0.2)}.items():
+        for joint in range(4):
+            found.points[base + joint, 0] = 1 - (at[0] + x * size / aspect)
+            found.points[base + joint, 1] = at[1] + (y - 0.3 * joint) * size
+    found.points[4, 0] = 1 - (at[0] + 0.8 * size / aspect)
+    return found

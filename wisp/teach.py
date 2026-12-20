@@ -6,6 +6,7 @@ right more often than judging by distance. Only hand positions are kept, never
 pictures, and nothing leaves this computer.
 """
 
+import zipfile
 from dataclasses import dataclass
 
 import cv2
@@ -16,8 +17,10 @@ from wisp.features import measure
 from wisp.hand_model import HandModel, train
 from wisp.window import SmoothDrag
 
+SAMPLE_FIELDS = ("session", "lesson", "finger", "world", "image")
 STILL_PINCHED = 0.45  # a wider gap means the fingers came apart
 GOOD_ENOUGH = 0.9
+MOST_SESSIONS = 6  # older ones are forgotten, so Wisp can follow changes
 FRAMES_PER_VERDICT = 6  # Wisp judges several frames together, so the test does too
 
 
@@ -37,6 +40,8 @@ LESSONS = (
     Lesson("middle", "Hold the pinch, palm towards the camera. Move around slowly."),
     Lesson("index", "Hold the pinch and turn your hand side-on, then back."),
     Lesson("middle", "Hold the pinch and turn your hand side-on, then back."),
+    Lesson("index", "Rest your wrist and bend it up and down, slowly."),
+    Lesson("middle", "Rest your wrist and bend it up and down, slowly."),
     Lesson("index", "Hold it the way you would when using the mouse.", is_test=True),
     Lesson("middle", "Hold it the way you would when dragging.", is_test=True),
 )
@@ -51,7 +56,9 @@ class Report:
 
 
 class TeachSession:
-    def __init__(self, lessons=LESSONS, frames_each=240, pause_s=3.0):
+    def __init__(self, lessons=LESSONS, frames_each=240, pause_s=3.0, earlier=None):
+        """`earlier` holds the samples of previous sessions, from load_samples()."""
+        self._earlier = earlier
         self._lessons = lessons
         self._frames_each = frames_each
         self._pause_s = pause_s
@@ -104,7 +111,17 @@ class TeachSession:
         is_index = np.array([x.finger == "index" for x in lessons])
         is_test = np.array([x.is_test for x in lessons])
 
-        model = train(world[~is_test], is_index[~is_test])
+        old_world, old_is_index = np.empty((0, 21, 3)), np.empty(0, bool)
+        if self._earlier is not None:
+            old_world, old_is_index = self._earlier["world"], self._earlier["finger"] == "index"
+
+        def learn(chosen):
+            return train(
+                np.concatenate([old_world, world[chosen]]), np.concatenate([old_is_index, is_index[chosen]])
+            )
+
+        # Test on this session only. Earlier ones cannot have seen it.
+        model = learn(~is_test)
         answer = is_index[is_test]
         model_right = _share_right(model.which(world[is_test]), answer)
         distance_right = _share_right(by_distance[is_test], answer)
@@ -116,14 +133,37 @@ class TeachSession:
             )  # fmt: skip
         # It passed, so let the final version learn from everything.
         return Report(
-            train(world, is_index), model_right, distance_right, "Wisp has learned your hand and will use it from now on."
-        )
+            learn(np.ones(len(world), bool)), model_right, distance_right,
+            "Wisp has learned your hand and will use it from now on.",
+        )  # fmt: skip
 
     def save_samples(self, path):
         path.parent.mkdir(parents=True, exist_ok=True)
         numbers, world, image, _ = zip(*self._samples)
-        fingers = [self._lessons[n].finger for n in numbers]
-        np.savez_compressed(path, lesson=numbers, finger=fingers, world=world, image=image)
+        data = {
+            "session": np.zeros(len(numbers), int),
+            "lesson": np.array(numbers),
+            "finger": np.array([self._lessons[n].finger for n in numbers]),
+            "world": np.array(world),
+            "image": np.array(image),
+        }
+        if self._earlier is not None:
+            data["session"] += self._earlier["session"].max() + 1
+            data = {name: np.concatenate([self._earlier[name], data[name]]) for name in SAMPLE_FIELDS}
+            recent = data["session"] > data["session"].max() - MOST_SESSIONS
+            data = {name: values[recent] for name, values in data.items()}
+        np.savez_compressed(path, **data)
+
+
+def load_samples(path):
+    """Samples from earlier sessions, or None."""
+    try:
+        with np.load(path, allow_pickle=False) as d:
+            data = {name: d[name] for name in SAMPLE_FIELDS if name in d.files}
+            data.setdefault("session", np.zeros(len(data["world"]), int))  # not in the first version
+            return data if set(data) == set(SAMPLE_FIELDS) else None
+    except (OSError, ValueError, KeyError, EOFError, zipfile.BadZipFile):
+        return None
 
 
 def _share_right(verdicts, is_index):

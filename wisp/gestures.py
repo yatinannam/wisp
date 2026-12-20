@@ -34,6 +34,7 @@ PINCHING = (State.PRESSED, State.MOVE, State.DRAG)
 FOLLOWING = (State.MOVE, State.DRAG)  # the pointer follows the hand
 CLEAR = 0.8  # how one-sided the votes must be to decide at once
 ENOUGH_VOTES = 6  # otherwise, frames to look at first
+SETTLE_MS = 60  # closing the fingers moves them a little, so measure from here
 
 
 class GestureMachine:
@@ -46,7 +47,8 @@ class GestureMachine:
         self._pinch = Pinch(settings)
 
         self._appeared_at = 0.0
-        self._pressed_at = None  # palm position when the pinch closed
+        self._closed_at = self._settled_at = None  # where the pinch was, for either finger
+        self._moved = False
         self._votes = []  # which finger it looks like, one per frame of this pinch
         self._other_finger_since = None
         self._can_be_tap = False
@@ -156,10 +158,13 @@ class GestureMachine:
 
     def _press(self, now, f):
         s = self._settings
-        self._pressed_at, self._votes = f.palm, [f.which]
+        self._votes = [f.which]
+        self._closed_at, self._settled_at, self._moved = _grips(f), None, False
         self._other_finger_since = None
         regrip = _ms(now - self._move_ended_at) < s.regrip_ms
         self._tap_move_max = s.regrip_move_max if regrip else s.tap_move_max
+        if regrip:
+            self._settled_at = self._closed_at
         # Arriving and leaving hands make false pinches, so be strict about clicks.
         seen_long_enough = _ms(now - self._appeared_at) >= s.click_after_ms
         self._can_be_tap = seen_long_enough and f.fingers_in_view
@@ -171,16 +176,19 @@ class GestureMachine:
         self._can_be_tap &= f.fingers_in_view
         if not self._pinch.closed:
             duration = _ms((self._pinch.opened_at or now) - self._since)
-            if self._can_be_tap and s.tap_min_ms <= duration <= s.tap_max_ms and not self._has_moved(f):
+            if self._can_be_tap and s.tap_min_ms <= duration <= s.tap_max_ms and not self._moved:
                 self._actions.append(Action.RIGHT_CLICK if self._is_middle_finger() else Action.CLICK)
             self._enter(State.HOVER, now)
             return
-        if self._pinch.is_opening:
-            return
+        if self._pinch.is_opening or self._pinch.opened_at is not None:
+            return  # opening the fingers moves them too
         self._votes.append(f.which)
+        if self._settled_at is None and self._elapsed(now) >= SETTLE_MS:
+            self._settled_at = _grips(f)
+        self._moved |= self._has_moved(f)
         # From here the finger is settled, so a hand that turns cannot switch between moving and dragging.
         decided = len(self._votes) >= ENOUGH_VOTES or abs(np.median(self._votes)) >= CLEAR
-        if self._has_moved(f) and decided:
+        if self._moved and decided:
             self._enter(State.DRAG if self._is_middle_finger() else State.MOVE, now)
         elif self._is_middle_finger() and self._elapsed(now) > s.tap_max_ms:
             self._enter(State.DRAG, now)  # press and hold
@@ -202,7 +210,14 @@ class GestureMachine:
         return since is not None and _ms(now - since) >= self._settings.drag_release_ms
 
     def _has_moved(self, f):
-        return np.linalg.norm(f.palm - self._pressed_at) / f.scale > self._tap_move_max
+        finger = 1 if self._is_middle_finger() else 0
+
+        def travelled(start):
+            return np.linalg.norm(_grips(f)[finger] - start[finger]) / f.scale
+
+        if self._settled_at is not None and travelled(self._settled_at) > self._tap_move_max:
+            return True
+        return travelled(self._closed_at) > self._settings.tap_drift_max
 
     def _is_wanted(self, side):
         return self._settings.hand in ("either", (side or "").lower())
@@ -216,3 +231,7 @@ class GestureMachine:
 
     def _elapsed(self, now):
         return _ms(now - self._since)
+
+
+def _grips(f):
+    return f.index_grip, f.middle_grip

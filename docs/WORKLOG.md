@@ -2,6 +2,40 @@
 
 Newest first. Add an entry for every working session, in the same commit as the work. Say what changed, what was checked, and what comes next. Record failures too.
 
+## 2026-12-20: Resting hand, waves and more training
+
+Feedback from Yatin: teaching helped, but could go further. With the hand resting, up and down movement is inaccurate. A wave could switch desktops.
+
+Result of Yatin's first `--teach` session, on the lessons kept for testing: the model is right on 99.2% of frames, distance alone on 92.5%. This is the first result with a real hand.
+
+Changed: decisions D42 to D44.
+
+Measured on the four recordings:
+
+| What | Before | Now |
+|---|---|---|
+| Pointer travel with a resting wrist, up and down, per third of a second | 0.016 screen heights | 0.151 |
+| Such moments where the pointer hardly moves | 30% | 7% |
+| Shake while holding still | 6.0 pixels | 5.0 pixels |
+| Unevenness of pointer steps | 0.73 | 0.78 |
+| Labelled taps found | all 24 | all 24 |
+| Waves noticed in normal use | | 0 |
+
+Checked:
+
+- 346 automated tests pass.
+- Simulated waves switched the real desktop in both directions. No key was left down.
+- Real clicks in a test window: six different actions arrived correctly, and five more clicks left the pointer exactly in place.
+
+Problems:
+
+- The pinch point shifts as the fingers open, which first dragged the pointer away at every release. Wisp now switches to the palm at that moment.
+- The new file was first called `wave.py`, the name of one of Python's own modules. That could have broken the packaged app. It was renamed, and a test now prevents this.
+
+Not tested: waves and the resting wrist with a real hand.
+
+Next: confirm by hand, then M4, scrolling and pause.
+
 ## 2026-12-19: Telling the fingers apart at any angle
 
 Feedback from Yatin: much better, but the middle finger sometimes moves the pointer, depending on the angle of the hand, and right-clicks are unreliable. Suggested using existing trained models and training from there.
