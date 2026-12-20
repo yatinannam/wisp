@@ -79,6 +79,8 @@ class App:
 
     def apply(self, settings):
         """Use these settings now, and save them once the person stops changing things."""
+        if settings.hotkey != self.settings.hotkey:
+            self.tray.use_hotkey(settings.hotkey)
         self.settings = settings
         self.engine.apply(settings)
         self._save_at = time.monotonic() + SAVE_AFTER_S
@@ -100,17 +102,20 @@ class App:
     def run(self, show_window):
         self.tray.start()
         self.overlay.start()
-        self._changed()
         self.window.refresh()
         if not show_window:
             self.window.hide()
-        if self.settings.start_on:
-            self.engine.turn_on()
+        self._begin()
         self.window.after(FAST_MS, self._tick)
         try:
             self.window.mainloop()
         finally:
             self.close()
+
+    def _begin(self):
+        self._changed()
+        if self.settings.start_on:
+            self.engine.turn_on()
 
     def close(self):
         if self._closing:

@@ -38,6 +38,7 @@ FOLLOWING = (State.MOVE, State.DRAG)  # the pointer follows the hand
 CLEAR = 0.8  # how one-sided the votes must be to decide at once
 ENOUGH_VOTES = 6  # otherwise, frames to look at first
 SETTLE_MS = 60  # closing the fingers moves them a little, so measure from here
+WRONG_HAND_MS = 250  # labels flicker, mostly in quick waves, so a hand must be the wrong one for this long
 FIST_MS = 100  # a pinch that is a fist for this long was never a pinch
 
 
@@ -63,6 +64,7 @@ class GestureMachine:
         self.uses_middle_finger = False  # for the move, drag or scroll going on
         self._lost_at = 0.0
         self._fist_since = None
+        self._wrong_hand_since = None
         self._before_lost = State.NO_HAND
 
     @property
@@ -137,6 +139,10 @@ class GestureMachine:
             self._pinch = Pinch(self._settings)
             self._appeared_at = now
             self._enter(State.ARMING, now)
+
+        if self._is_wrong_hand(now, side):
+            self._enter(State.NO_HAND, now)
+            return
 
         self._watch_fingers(now, f)
         self._watch_fist(now, f)
@@ -265,6 +271,15 @@ class GestureMachine:
         if self._settled_at is not None and travelled(self._settled_at) > self._tap_move_max:
             return True
         return travelled(self._closed_at) > self._settings.tap_drift_max
+
+    def _is_wrong_hand(self, now, side):
+        """The choice of hand can change while one is in view, or the other hand can take its place."""
+        if self._is_wanted(side):
+            self._wrong_hand_since = None
+        elif self._wrong_hand_since is None:
+            self._wrong_hand_since = now
+        since = self._wrong_hand_since
+        return since is not None and _ms(now - since) >= WRONG_HAND_MS
 
     def _is_wanted(self, side):
         return self._settings.hand in ("either", (side or "").lower())

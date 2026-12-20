@@ -64,6 +64,22 @@ def test_settings_are_used_at_once_and_saved_after_a_moment(app):
     assert load(settings_path())[0].speed == 2.0
 
 
+def test_a_new_hotkey_is_used_at_once(app, monkeypatch):
+    used = []
+    monkeypatch.setattr(app.tray, "use_hotkey", used.append)
+    app.apply(Settings(hotkey="Ctrl+Alt+J"))
+    app.apply(Settings(hotkey="Ctrl+Alt+J", speed=2.0))
+    assert used == ["Ctrl+Alt+J"]
+
+
+def test_wisp_only_turns_on_by_itself_if_asked(app, monkeypatch):
+    for wanted in (True, False):
+        app.engine.calls.clear()
+        app.settings = Settings(start_on=wanted)
+        app._begin()
+        assert app.engine.calls == (["on"] if wanted else [])
+
+
 def entries(app):
     return {e[0]: e[2] for e in app._menu() if e}
 
