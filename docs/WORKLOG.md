@@ -2,6 +2,22 @@
 
 Newest first. Add an entry for every working session, in the same commit as the work. Say what changed, what was checked, and what comes next. Record failures too.
 
+## 2026-12-20: Waves are wrist flicks
+
+Feedback from Yatin: waves are better, but still need work. Yatin did the guided wave session.
+
+Found: Wisp noticed 0 of those 20 waves. Yatin flicks the wrist, and Wisp only watched the palm. So the 17 waves in the entry below, from a recording without labels, said little about how well waves work.
+
+Changed: decision D47. `--teach-waves` now fits the flick, and accepts waves that start up to 0.8 seconds late.
+
+Checked:
+
+- Replaying the session finds 4 of 5 waves for each hand in each direction. Three more were noticed outside the cues, each in the direction asked for in that part.
+- No false waves in 950 seconds of normal use.
+- All 396 automated tests pass.
+
+Not tested: live, with a real hand.
+
 ## 2026-12-20: Waves with either hand, both ways
 
 Feedback from Yatin: the resting hand is good enough now. Waves are not accurate. Each hand should be able to go both ways. No accidental waves. Yatin offered to be recorded.

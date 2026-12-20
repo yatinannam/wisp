@@ -44,7 +44,8 @@ class Settings:
     # Waving an open hand switches desktops, in the same direction as a touchpad swipe
     waves: bool = True
     wave_left: str = "next"  # or "previous"
-    wave_distance: float = 1.15  # hand sizes. --teach-waves fits this to the person.
+    flick_distance: float = 1.0  # how far the fingertips swing, in hand sizes. Fitted by --teach-waves.
+    wave_distance: float = 1.15  # how far the whole hand travels instead
     wave_ms: float = 350
 
     # Pointer speed. Moving the hand by its own size moves the pointer this many

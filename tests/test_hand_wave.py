@@ -124,6 +124,75 @@ def test_a_jump_between_two_frames_is_a_tracking_mistake(detector):
     assert sweep(detector, 0, 0.3, now, x=0.7)[0] == []
 
 
+def flick(detector, start, leans, x=0.5, drift=0.0, straight=4, fps=30):
+    """A hand that turns around the wrist, so the palm moves a little too. One lean in degrees per frame."""
+    found = []
+    for i, lean in enumerate(leans, 1):
+        at = (x + SCALE * (0.6 * np.sin(np.radians(lean)) + drift * i / len(leans)), 0.5)
+        found.append(detector.update(start + i / fps, features(1.0, at, SCALE, straight=straight, lean=lean)))
+    return [f for f in found if f], start + len(leans) / fps
+
+
+def turn(first, last, seconds, fps=30):
+    return list(np.linspace(first, last, max(2, round(seconds * fps))))
+
+
+STILL = [0] * 20
+
+
+@pytest.mark.parametrize("sign", [-1, 1])
+@pytest.mark.parametrize(("first", "last", "seconds"), [(5, -22, 0.2), (25, -40, 0.3), (-5, -38, 0.25), (39, -33, 0.27)])
+def test_a_flick_of_the_wrist_is_a_wave(detector, sign, first, last, seconds):
+    """The way Yatin really waves: the palm hardly moves, the fingertips swing."""
+    leans = STILL + turn(0, first, 1.0) + turn(first, last, seconds) + [last] * 5  # people swing back first, slowly
+    assert flick(detector, 0, [sign * x for x in leans])[0] == ["left" if sign > 0 else "right"]
+
+
+def test_bringing_the_wrist_back_up_is_not_a_wave(detector):
+    for wait in (0.1, 0.5, 1.0, 2.0):
+        leans = STILL + turn(0, -35, 0.2) + [-35] * round(wait * 30) + turn(-35, 0, 0.2) + [0] * 45
+        found, _ = flick(WaveDetector(Settings()), 0, leans)
+        assert found == ["left"], wait
+
+
+def test_several_flicks_the_same_way_all_count(detector):
+    leans = STILL + (turn(0, -35, 0.2) + turn(-35, 0, 0.25) + [0] * 3) * 3
+    assert flick(detector, 0, leans)[0] == ["left"] * 3
+
+
+def test_flicking_the_other_way_works_soon_after(detector):
+    leans = STILL + turn(0, -35, 0.2) + turn(-35, 0, 0.3) + [0] * 36 + turn(0, 35, 0.2) + [35] * 5
+    assert flick(detector, 0, leans)[0] == ["left", "right"]
+
+
+def test_turning_the_hand_slowly_is_not_a_wave(detector):
+    assert flick(detector, 0, STILL + turn(0, -40, 1.5) + turn(-40, 40, 2.5))[0] == []
+
+
+def test_a_loose_hand_that_turns_is_not_a_wave(detector):
+    assert flick(detector, 0, STILL + turn(0, -40, 0.25), straight=2)[0] == []
+
+
+def test_lowering_the_hand_to_rest_is_not_a_wave(detector):
+    """Recorded twice in normal use: the hand sinks, and falls over sideways on the way."""
+    found, start = flick(detector, 0, STILL)
+    for i in range(1, 20):
+        down, lean = min(i / 9, 1) * 1.5, 0 if i < 5 else max(-45, -8 * (i - 4))
+        at = (0.5 + 0.6 * SCALE * np.sin(np.radians(lean)), 0.5 + down * SCALE)
+        found.append(detector.update(start + i / 30, features(1.0, at, SCALE, straight=4, lean=lean)))
+    assert not any(found)
+
+
+def test_a_loosely_held_hand_must_open_first(detector):
+    fist, start = flick(detector, 0, STILL, straight=1)
+    assert fist + flick(detector, start, turn(0, -40, 0.25) + [-40] * 5)[0] == []
+
+
+def test_raising_the_hand_into_view_is_not_a_wave(detector):
+    """Recorded: a hand came into view already swinging upright."""
+    assert flick(detector, 0, turn(50, -20, 0.3) + [-20] * 10)[0] == []
+
+
 def wave(play, direction, seconds=0.35):
     frames = round(seconds * 30)
     start, end = (0.75, 0.3) if direction == "left" else (0.3, 0.75)
@@ -133,6 +202,15 @@ def wave(play, direction, seconds=0.35):
         play.send(open_hand((start + (end - start) * i / frames, 0.5)))
     for _ in range(20):
         play.send(open_hand((end, 0.5)))
+
+
+@pytest.mark.parametrize("side", ["Left", "Right"])
+@pytest.mark.parametrize(("sign", "desktop"), [(-1, "next desktop"), (1, "previous desktop")])
+def test_a_wrist_flick_with_either_hand_switches_desktops(side, sign, desktop):
+    play = Play()
+    for lean in STILL + turn(0, 35, 0.22) + [35] * 6 + turn(35, 0, 0.3) + [0] * 30:
+        play.send(open_hand((0.5, 0.6), side=side, lean=sign * lean))
+    assert play.mouse.events == [desktop]
 
 
 def test_waves_switch_desktops_like_a_touchpad():

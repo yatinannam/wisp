@@ -10,8 +10,8 @@ from wisp.teach_waves import WAVES, WaveSession
 from wisp.tracker import TrackResult
 
 
-def take_part(session, distance=2.0, seconds=0.3, obey=True, sloppy=0.0):
-    """Wave when asked. `distance` is in hand sizes."""
+def take_part(session, distance=2.0, seconds=0.3, obey=True, sloppy=0.0, lean=0):
+    """Wave when asked. `distance` is in hand sizes. With `lean`, flick the wrist that far instead."""
     rng, now, frame, cue_seen, began = np.random.default_rng(0), 0.0, 0, None, 0.0
     while not session.done and now < 200:
         now, frame = now + 1 / 30, frame + 1
@@ -26,7 +26,8 @@ def take_part(session, distance=2.0, seconds=0.3, obey=True, sloppy=0.0):
             part = min(since / seconds, 1) if since < 1.2 else max(0.0, 1 - (since - 1.2) / 0.9)
             part *= distance_now
         x = start + sign * part * 0.2 / ASPECT
-        session.add(TrackResult(frame, now, now, (open_hand((x, 0.5), side=session.lesson.hand.title()),), ASPECT))
+        hand = open_hand((0.5 if lean else x, 0.5), side=session.lesson.hand.title(), lean=sign * lean * part / distance)
+        session.add(TrackResult(frame, now, now, (hand,), ASPECT))
     return now
 
 
@@ -41,6 +42,14 @@ def test_clear_waves_are_all_found():
     assert [found for _, found, _ in report.rows] == [5, 5, 5, 5]
     assert report.wrong == 0
     assert report.settings.wave_distance >= 1.2
+
+
+def test_wrist_flicks_are_all_found():
+    session = WaveSession(Settings())
+    take_part(session, lean=40)
+    report = session.finish()
+    assert [found for _, found, _ in report.rows] == [5, 5, 5, 5]
+    assert report.wrong == 0
 
 
 def test_gentle_waves_lower_the_limit():

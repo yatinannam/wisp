@@ -8,15 +8,16 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
+from wisp.config import Settings
 from wisp.control import Controller, DryMouse, measure_hands
 from wisp.cursor import Screen
 from wisp.recorder import Recorder
 
 CUE_S = 1.2  # time to make one wave
 BACK_S = 1.6  # time to bring the hand back
-LATE_S = 0.3  # a wave started at the last moment still counts
-# Normal use reached 1.04 hand sizes, so never go that low.
-LIMITS = np.arange(1.05, 1.55, 0.05)
+LATE_S = 0.8  # a wave started at the last moment still counts
+STRENGTHS = np.arange(0.7, 1.35, 0.1)  # how big a wave must be, compared with the defaults
+SHORTEST_SWEEP = 1.05  # normal use moved the whole hand up to 1.04 hand sizes
 
 
 @dataclass(frozen=True)
@@ -106,8 +107,10 @@ class WaveSession:
     def finish(self):
         self._seen = [measure_hands(result) for result in self._results]
         best, best_score = None, None
-        for limit in LIMITS:
-            report = self._try(replace(self._settings, wave_distance=round(float(limit), 2)))
+        for strength in STRENGTHS:
+            flick = round(Settings.flick_distance * float(strength), 2)
+            sweep = round(max(SHORTEST_SWEEP, Settings.wave_distance * float(strength)), 2)
+            report = self._try(replace(self._settings, flick_distance=flick, wave_distance=sweep))
             found = sum(row[1] for row in report.rows)
             score = found - 2 * report.wrong
             if best is None or score >= best_score:  # between equals, the higher limit is safer
