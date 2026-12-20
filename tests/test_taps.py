@@ -1,5 +1,7 @@
 """Taps, clicks and drags. Timings and finger gaps come from recordings of a real hand."""
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -449,3 +451,19 @@ def test_letting_go_during_a_drag_releases_the_button(script):
     assert script.machine.take_actions() == [UP]
     script.hold(0.5, middle=CLOSED, to=0.7)
     assert script.actions == [DOWN]
+
+
+def votes(script, *values):
+    """One frame per vote of a tap, then an open hand."""
+    for which in values:
+        script._send(replace(features(CLOSED, middle=CLOSED), which=which))
+    return script.hold(0.5)
+
+
+def test_an_unclear_tap_right_clicks():
+    """Recorded between right-clicks, with the hand far away. A wrong left click does more harm."""
+    assert votes(Script().hold(0.6), 0.1, 0.3, 0.3, 0.1).actions == [RIGHT]
+
+
+def test_a_fairly_clear_index_tap_still_clicks():
+    assert votes(Script().hold(0.6), 0.4, 0.4, 0.6, 0.7, 0.7).actions == [CLICK]

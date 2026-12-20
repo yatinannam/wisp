@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from tests.hands import ASPECT, fist, hand, open_hand, posed_hand
-from wisp.features import measure
+from wisp.features import INDEX_ABOVE, measure, which_finger
 
 
 @pytest.mark.parametrize("size", [0.15, 0.3, 0.6])
@@ -126,3 +126,46 @@ def test_a_collapsed_hand_does_not_divide_by_zero():
     flat = hand()
     flat.points[:] = 0.5
     assert measure(flat, ASPECT).scale > 0
+
+
+class Insists:
+    """A trained model that always gives the same answer."""
+
+    def __init__(self, answer):
+        self.answer = answer
+
+    def which(self, points):
+        return np.array([self.answer])
+
+
+def with_world(found):
+    return replace(found, world=np.zeros((21, 3), np.float32))
+
+
+def test_the_middle_finger_being_closer_overrules_the_model():
+    """Recorded: a middle finger tap that the model took for the index finger, which clicked."""
+    closer = with_world(hand(pinch=0.21, middle=0.13))
+    assert measure(closer, ASPECT, Insists(0.7)).which < INDEX_ABOVE
+
+
+def test_the_index_finger_being_closer_proves_nothing():
+    """Seen from the side, the index finger often looks closer in a middle finger pinch."""
+    closer = with_world(hand(pinch=0.15))
+    assert measure(closer, ASPECT, Insists(-0.7)).which == pytest.approx(-0.7)
+
+
+def test_without_a_model_the_closer_finger_decides_and_a_tie_is_the_index_finger():
+    assert which_finger(0.15, 0.40) > 0.8
+    assert which_finger(0.15, 0.15) > INDEX_ABOVE
+    assert which_finger(0.20, 0.14) < INDEX_ABOVE
+    assert which_finger(0.45, 0.15) < -0.8
+
+
+def test_the_grip_is_steadier_than_the_fingertips():
+    rng, still = np.random.default_rng(0), hand(0.1)
+    grips, tips = [], []
+    for _ in range(300):
+        shaky = replace(still, points=still.points + rng.normal(0, 0.003, still.points.shape).astype(np.float32))
+        grips.append(measure(shaky, ASPECT).index_grip)
+        tips.append(shaky.points[[4, 8], :2].mean(axis=0))
+    assert np.std(grips, axis=0)[1] < 0.75 * np.std(tips, axis=0)[1]

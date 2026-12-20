@@ -149,8 +149,8 @@ def parse(argv):
     parser.add_argument("--record", metavar="NAME", help="with --debug: save hand positions, never pictures")
     parser.add_argument("--hand", choices=("right", "left", "either"), help="use only this hand")
     parser.add_argument("--camera", metavar="NAME", help="part of the camera's name")
-    parser.add_argument("--width", type=int, default=640)
-    parser.add_argument("--height", type=int, default=480)
+    parser.add_argument("--width", type=int, default=1280)
+    parser.add_argument("--height", type=int, default=720)
     parser.add_argument("--settle", type=float, default=3.0, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if (args.control or args.record is not None) and not args.debug:

@@ -34,6 +34,9 @@ def hand(pinch=1.0, at=(0.5, 0.5), size=0.3, curled=False, side="Right", aspect=
     elif middle is not None:
         p[12] = (-0.02, -0.8)
         p[4] = p[12] + np.array([0.0, middle])
+    p[1] = (0.35, 0.35)
+    p[2], p[3] = p[1] + 0.35 * (p[4] - p[1]), p[1] + 0.7 * (p[4] - p[1])
+    p[7], p[11] = (p[6] + p[8]) / 2, (p[10] + p[12]) / 2
     points = np.zeros((21, 3), np.float32)
     points[:, 0] = 1 - (at[0] + p[:, 0] * size / aspect)
     points[:, 1] = at[1] + p[:, 1] * size

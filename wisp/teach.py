@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 
 from wisp.debug import ESC, TITLE, draw
-from wisp.features import measure
+from wisp.features import INDEX_ABOVE, measure
 from wisp.hand_model import HandModel, train
 from wisp.window import SmoothDrag
 
@@ -189,7 +189,7 @@ def _share_right(verdicts, is_index):
     for finger in (True, False):
         runs = verdicts[is_index == finger]
         for start in range(0, len(runs) - FRAMES_PER_VERDICT + 1, FRAMES_PER_VERDICT):
-            right.append((np.median(runs[start : start + FRAMES_PER_VERDICT]) > 0) == finger)
+            right.append((np.median(runs[start : start + FRAMES_PER_VERDICT]) > INDEX_ABOVE) == finger)
     return float(np.mean(right)) if right else 0.0
 
 

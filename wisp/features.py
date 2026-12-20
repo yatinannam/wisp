@@ -10,12 +10,18 @@ INDEX_TIP = 8
 MIDDLE_KNUCKLE, MIDDLE_TIP = 9, 12
 PALM = [0, 5, 9, 13, 17]
 FINGERTIPS = [8, 12, 16, 20]
+# The three outer joints of the thumb and the finger. Their middle shakes 27% less than that of the tips.
+INDEX_GRIP, MIDDLE_GRIP = [2, 3, 4, 6, 7, 8], [2, 3, 4, 10, 11, 12]
 
 # Fingertip distance from the wrist compared with the middle joint's. Public
 # test photos gave 0.61 to 0.68 for curled fingers and 1.32 to 1.38 for straight.
 CURLED_BELOW, STRAIGHT_ABOVE = 0.85, 1.15
-# In recordings, whole pinches split into two groups on either side of this difference.
-EVEN = 0.03
+# A finger verdict above this means the index finger. It is not 0, because a wrong left
+# click does more harm than a wrong right-click, and hardly any index pinch scores lower.
+INDEX_ABOVE = 0.3
+# The middle finger's gap minus the index finger's, and the verdict from distance alone.
+# In recordings, whole pinches split into two groups on either side of -0.03.
+GAP_DIFFERENCE, VERDICT = (-0.23, -0.03, 0.17), (-1, INDEX_ABOVE, 1)
 EDGE = 0.01  # this close to the edge of the picture, a fingertip is a guess
 
 
@@ -25,8 +31,8 @@ class Features:
     middle_pinch: float  # thumb tip to middle tip, in hand sizes
     scale: float  # hand size in frame heights
     palm: np.ndarray  # x, y in frame heights, as the person sees them: x grows to their right
-    which: float  # 1 means surely the index finger, -1 surely the middle finger
-    index_grip: np.ndarray  # halfway between thumb tip and index tip
+    which: float  # 1 means surely the index finger, -1 surely the middle finger. See INDEX_ABOVE.
+    index_grip: np.ndarray  # where thumb and index finger meet, the middle of their outer joints
     middle_grip: np.ndarray
     straight_fingers: int  # 0 to 4, without the thumb
     fingertips: np.ndarray  # the middle of the four fingertips
@@ -39,7 +45,7 @@ class Features:
 
 def which_finger(index_gap, middle_gap):
     """Judge one frame by distance alone. Both fingers equally close counts as the index finger."""
-    return float(np.clip((middle_gap - index_gap + EVEN) / 0.2, -1, 1))
+    return float(np.interp(middle_gap - index_gap, GAP_DIFFERENCE, VERDICT))
 
 
 def measure(hand, aspect, model=None):
@@ -60,18 +66,20 @@ def measure(hand, aspect, model=None):
     up = points[MIDDLE_KNUCKLE] - points[WRIST]
     index_gap = distance(THUMB_TIP, INDEX_TIP) / scale
     middle_gap = distance(THUMB_TIP, MIDDLE_TIP) / scale
+    which = by_distance = which_finger(index_gap, middle_gap)
     if model is not None and hand.world is not None:
         which = float(model.which(hand.world[None])[0])
-    else:
-        which = which_finger(index_gap, middle_gap)
+        if by_distance < INDEX_ABOVE:
+            # The middle finger is closer. That never happened in an index finger pinch while teaching.
+            which = min(which, by_distance)
     return Features(
         pinch=index_gap,
         middle_pinch=middle_gap,
         which=which,
         scale=scale,
         palm=points[PALM].mean(axis=0),
-        index_grip=(points[THUMB_TIP] + points[INDEX_TIP]) / 2,
-        middle_grip=(points[THUMB_TIP] + points[MIDDLE_TIP]) / 2,
+        index_grip=points[INDEX_GRIP].mean(axis=0),
+        middle_grip=points[MIDDLE_GRIP].mean(axis=0),
         straight_fingers=sum(r > STRAIGHT_ABOVE for r in reach),
         fingertips=points[FINGERTIPS].mean(axis=0),
         lean=math.degrees(math.atan2(up[0], -up[1])),

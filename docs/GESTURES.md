@@ -31,7 +31,7 @@ Either hand works. The first to pinch has control until it lets go.
 
 **The finger decides the kind, movement decides the rest.** A pinch that stays in place and ends within 0.8 seconds is a tap. A pinch that travels more than 0.075 hand sizes is a move or a drag. Nothing has to wait to see what comes next, so a click is sent the moment the fingers open.
 
-**The pointer follows the pinch itself**, the point halfway between the thumb and the pinching finger. With the wrist resting on the desk, only the fingers move, and a point in the palm would hardly notice. Two details keep it steady:
+**The pointer follows the pinch itself**, the middle of the outer joints of the thumb and the pinching finger. With the wrist resting on the desk, only the fingers move, and a point in the palm would hardly notice. Two details keep it steady:
 
 - Closing the fingers moves that point a little, so travel is measured from 60 ms after closing.
 - Opening them moves it a lot. As soon as they begin to open, Wisp follows the palm until the pinch ends.
@@ -56,17 +56,26 @@ Windows would take the tap and the new press for a double-click, and select whol
 
 **Scrolling works like a phone screen.** The pinch grabs the page at the pointer.
 
-- The page follows the hand: 4 wheel notches for moving it slowly by its own size, 12 for moving it quickly.
+- The page follows the hand: 4.4 wheel notches for moving it slowly by its own size, 13 for moving it quickly.
 - Each stroke scrolls only up and down, or only sideways. It is sideways if the hand first goes at least twice as far across as up or down.
 - Letting go at more than 4 notches a second throws the page. It slows down by about two thirds every 0.35 seconds. It is only thrown the way the whole stroke went, because hands often start back before the fingers open.
 - The next pinch catches a gliding page. A tap with the middle finger then stops the page and does not right-click.
 - If the pinch was still for half a second before it moved, it drags.
+
+**A hand far from the camera is shakier.** In the recordings, a hand of 0.16 to 0.18 frame heights shook 2.6 times as much as one above 0.25, measured in hand sizes. Four things help:
+
+- The camera runs at 1280x720.
+- The pointer and the page follow the middle of six joints, three on the thumb and three on the finger, and not only the two fingertips.
+- The smoothing allows for the size of the hand, so the pointer does not lag more when the hand is far away.
+- `--teach` works best from the place where you normally sit.
 
 **A fist pauses when it opens.** Pausing is for using your hands for something else in front of the camera, such as talking, eating or writing, without clicking by accident. It must have been held still for 1 to 3 seconds. Shorter ones happen in passing, and longer ones are a hand at rest: in 20 minutes of recordings the first kind lasted up to 0.8 seconds, and the only one of the second kind 4.3. While paused, Wisp still watches for a fist, but nothing reaches the mouse.
 
 **Which finger it is gets judged over the whole pinch.** When the hand is side-on, the index and middle fingertips overlap in the picture, and single frames often show the wrong one closer. So:
 
 - Every frame of the pinch votes, and the middle vote decides at the first movement or at release.
+- Verdicts run from -1, surely the middle finger, to 1, surely the index finger. The index finger needs more than 0.3, so a near tie counts as the middle finger. A wrong left click does more harm than a wrong right-click.
+- If the middle finger is the closer one, it is the middle finger, whatever the trained model says. The other way round proves nothing: from the side, the index finger often looks closer in a middle finger pinch.
 - If the votes are unclear, Wisp looks at up to 6 frames before it starts moving, scrolling or dragging.
 - Once one of these has started, the finger is settled. Turning the hand cannot switch between them.
 - If the pinching finger is more than 0.42 from the thumb for 100 ms, the thumb has slid to the other finger. That starts a new pinch.
@@ -138,7 +147,7 @@ The numbers were tuned on these same recordings, and neither contains a middle f
 | Setting | Value | Meaning |
 |---|---|---|
 | `speed` | 1.0 | Overall pointer speed |
-| `slow_gain`, `fast_gain` | 0.3, 2.4 | Screen heights moved per hand size of movement, slow and fast |
+| `slow_gain`, `fast_gain` | 0.33, 2.65 | Screen heights moved per hand size of movement, slow and fast |
 | `slow_below`, `fast_above` | 0.5, 2.5 | Hand sizes per second that count as slow and fast |
 | `speed_smoothing_ms` | 50 | Evens out acceleration |
 | `min_cutoff`, `beta` | 1.0, 20 | One Euro filter: steadiness and response |
@@ -152,7 +161,7 @@ The numbers were tuned on these same recordings, and neither contains a middle f
 | `select_ms` | 400 | How soon after a tap the next pinch must close to select. 1 turns it off. |
 | `drag_hold_ms` | 500 | How long a middle finger pinch must be still before moving it drags. 1 makes it drag at once, without scrolling. |
 | `scroll_speed` | 1.0 | Overall scrolling speed |
-| `scroll_slow`, `scroll_fast` | 4, 12 | Wheel notches for moving the hand by its own size, slowly and quickly |
+| `scroll_slow`, `scroll_fast` | 4.4, 13 | Wheel notches for moving the hand by its own size, slowly and quickly |
 | `scroll_glide_ms` | 350 | How long a thrown page keeps going |
 | `scroll_natural` | on | The page follows the hand. Turn it off to scroll the other way. |
 | `pause`, `pause_ms` | on, 1000 | A fist pauses, and how long it must be held |
