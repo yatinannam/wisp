@@ -8,6 +8,14 @@ Like Yatin's project Island: an installer on GitHub Releases that anyone can run
 
 The folder has two programs. `Wisp.exe` is the app. `wisp-console.exe` is the same program with a console, for `--doctor` and the lessons.
 
+## Updates
+
+`wisp/updates.py` looks at the newest releases on GitHub a minute after Wisp starts and then every 6 hours, pre-releases included. It downloads an installer named `wisp-setup-<version>.exe` that is newer than the running version, and checks its size and the SHA-256 that GitHub publishes for every file. It installs with `/S /RESTART` once nobody has used Wisp for 10 minutes, on quitting, or from the tray menu. The installer asks the running Wisp to quit and starts the new one with `--hidden --updated`.
+
+So a release only needs an installer with exactly that name. Version 0.1.0 has no updater, so its users have to install a newer version once by hand.
+
+For tests, `WISP_UPDATES` can point the installed app at a server on the same computer, such as `http://127.0.0.1:8765/releases`. Any other address is ignored.
+
 ## Steps
 
 1. Set the version in `pyproject.toml` and `wisp/__init__.py`.
@@ -19,5 +27,4 @@ The folder has two programs. `Wisp.exe` is the app. `wisp-console.exe` is the sa
 ## Known limits
 
 - The installer is not signed, so SmartScreen warns about it, and Smart App Control blocks it. The README explains this.
-- There are no automatic updates yet.
 - It has not been tried on a computer without developer tools.

@@ -2,6 +2,20 @@
 
 Newest first. Add an entry for every working session, in the same commit as the work. Say what changed, what was checked, and what comes next. Record failures too.
 
+## 2026-12-21: Updates, the dot, and the README
+
+Asked for by Yatin: Wisp should update itself from GitHub, like Island. A design agent should check the pointer dot and its spacing. The README should be professional and technical. The newest version should be on the releases page.
+
+Added: updates (D63) and a new dot (D64). `--doctor` also says whether a newer version exists. The README was rewritten.
+
+Checked:
+
+- The real update path, with a pretend GitHub on this computer: the installed app found a newer version, downloaded and checked it, and its installer replaced the running Wisp and started it again in the tray. Nothing was left behind.
+- `--doctor` reached the real GitHub.
+- All 725 automated tests pass. The app ran with the new dot at 6% CPU.
+
+Not tested: an update from the real GitHub page, which needs a release newer than the installed one.
+
 ## 2026-12-21: M6, setup
 
 Yatin tried the release on this computer: installed it, used it, and uninstalled it with the choice to delete Wisp's data. That also deleted all recordings and the finger training. Wisp had not said that recordings were part of it, so the question now names them.

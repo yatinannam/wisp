@@ -14,7 +14,7 @@ from wisp.gestures import State
 TESTED_HERE = {
     "hand", "speed", "min_cutoff", "scroll_speed", "scroll_natural", "waves", "wave_left", "pause", "drag_hold_ms",
 }  # fmt: skip
-TESTED_IN_TEST_APP_AND_ENGINE = {"camera", "start_on", "show_dot", "hotkey"}
+TESTED_IN_TEST_APP_AND_ENGINE = {"camera", "start_on", "show_dot", "hotkey", "updates"}
 
 
 def change(play, **settings):

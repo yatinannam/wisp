@@ -514,3 +514,36 @@ Options:
 - **A short setup, with the finger lesson offered after it (chosen).** A minute, and each part can be repeated alone.
 
 Not checked with a real hand yet. The reach of 2 hand sizes for Yatin is an estimate, because the recordings that could have measured it were deleted with the app.
+
+## D63. Wisp updates itself from GitHub
+
+Date: 2026-12-21. Asked for by: Yatin, like Island. Changes "offline" in the design.
+
+Wisp now goes online for one thing: it looks for new versions on its GitHub page, and downloads them. GitHub sees an ordinary download from the person's computer. Nothing about the person or the camera is sent. A switch in Settings turns it off.
+
+- Download only, and let the person run the installer. Simple, but most people would stay on old versions.
+- **Install by itself when nobody uses Wisp (chosen).** As in Island: after 10 minutes without a hand in view and with the window closed, on quitting, or from the tray menu. An update never interrupts someone in the middle of using it.
+
+Safety, as in Island: only installers from Wisp's own GitHub page are taken, their size must make sense, and the SHA-256 that GitHub publishes for each file must match. Anything else is thrown away. The installers are not signed, so a stolen GitHub account could still publish a harmful one. Signing would close that gap, and costs money.
+
+Only the installed app updates itself. Running from source does not.
+
+## D64. The dot is placed from the real pointer
+
+Date: 2026-12-21. Asked for by: Yatin, who wanted the dot and its spacing checked. Designed by a design agent, checked by Claude.
+
+The dot sat a fixed 16 pixels from the pointer, scaled with the display. Windows keeps the pointer at 32 pixels at 125%, so the dot floated about two lines of text below the tip. With the larger pointers in Windows' accessibility settings, the pointer covered it.
+
+- **Placement:** Wisp now reads the pointer that is showing, finds which of its pixels can be seen, and puts the dot just clear of them, 3 pixels at 100%. The shape is measured once per pointer. Near the right or bottom edge of the screen the dot moves to the other side, and only moves back with room to spare, so it does not flicker between sides.
+- **Size:** larger pointers make the dot larger by the square root, so a pointer twice as big gives a dot 1.41 times as big.
+- **Ready and pinched** look different on any background: a ring with a see-through middle while ready, and a smaller solid dot while pinched, as if the ring closed.
+- **Messages:** the dot sits in the round end of an opaque label, in Segoe UI Variable semibold. Messages wider than 260 pixels break into two lines.
+
+| | Before | After |
+|---|---|---|
+| Gap between arrow and dot, 125% | 21 px | 7.6 px |
+| Pixels of the dot covered by a large pointer | up to 98 | 0 |
+| Width of a 60-character message | 470 px | about 260 px |
+| Contrast of message text | 13.7 to 17.1 | 17.3 |
+
+Not tested: screens with different scaling side by side.

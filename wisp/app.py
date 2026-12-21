@@ -5,6 +5,7 @@ anything that touches the window over through a queue.
 """
 
 import atexit
+import os
 import queue
 import subprocess
 import sys
@@ -12,6 +13,7 @@ import threading
 import time
 from pathlib import Path
 
+from wisp import __version__
 from wisp.camera import list_cameras
 from wisp.config import load, save, settings_path
 from wisp.engine import Engine
@@ -23,8 +25,10 @@ from wisp.overlay import Overlay
 from wisp.pictures import icon
 from wisp.settings_window import SettingsWindow
 from wisp.tray import SingleInstance, Tray
+from wisp.updates import Updater, default_folder
 
 FAST_MS, SLOW_MS = 33, 200
+QUIET_BEFORE_UPDATE_S = 600  # with no hand in view and the window closed
 SAVE_AFTER_S = 0.5
 TOAST_S = 1.6
 BLOCKED = "Windows blocks Wisp here (administrator window)"
@@ -44,7 +48,7 @@ def own_command(*arguments):
 
 
 class App:
-    def __init__(self, engine=None, window=SettingsWindow):
+    def __init__(self, engine=None, window=SettingsWindow, updater=None):
         self.settings, problems = load(settings_path())
         model, model_problem = load_model(hand_model_path())
         self.message = next(iter([*problems, *filter(None, [model_problem])]), None)  # shown in the window
@@ -68,6 +72,13 @@ class App:
         self.overlay = Overlay(self._look)
         self.window = window(self)
         self.engine.on_change = self._changed
+        if updater is None and getattr(sys, "frozen", False):  # only the installed app can update itself
+            updater = Updater(__version__, default_folder(), api=os.environ.get("WISP_UPDATES"), wanted=lambda: self.settings.updates)
+        self.updater = updater
+        if updater is not None:
+            updater.on_change = self._update_changed
+        self._quiet_since = time.monotonic()
+        self._installing = False
 
     # What the window uses
 
@@ -101,8 +112,13 @@ class App:
 
     # Running
 
-    def run(self, show_window):
+    def run(self, show_window, updated=False):
         self.tray.start()
+        if updated:
+            self.tray.notify("Wisp is up to date", f"Wisp was updated to {__version__}.")
+        if self.updater is not None:
+            self.updater.clean()
+            self.updater.start()
         self.overlay.start()
         self.window.refresh()
         if not show_window:
@@ -123,6 +139,10 @@ class App:
         if self._closing:
             return
         self._closing = True
+        if self.updater is not None:
+            self.updater.stop()
+            if not self._installing:
+                self._installing = self.updater.install(restart=False)  # quitting is a good moment
         self.engine.quit()
         self._save_now()
         self.overlay.stop()
@@ -150,6 +170,28 @@ class App:
         self._warning = snap.warning if snap else None
         self._blocked = self.engine.status == "on" and self.engine.state is not State.NO_HAND and is_blocked()
         self._draw_icon()
+        self._maybe_update(now)
+
+    def _maybe_update(self, now):
+        """Install a waiting update once nobody has used Wisp for a while."""
+        busy = self.engine.state not in (None, State.NO_HAND) or self.window.winfo_viewable() or self._teaching
+        if busy:
+            self._quiet_since = now
+        ready = self.updater is not None and self.updater.status == "ready"
+        if ready and now - self._quiet_since >= QUIET_BEFORE_UPDATE_S:
+            self._install_update()
+
+    def _install_update(self):
+        if not self._installing and self.updater.install(restart=True):
+            self._installing = True
+            self.quit()
+
+    def _update_changed(self):
+        """Runs on the updater's thread."""
+        if self.updater.status == "ready":
+            version = self.updater.version
+            self.message = f"Wisp {version} is ready. It installs when you are not using Wisp."
+            self.tray.notify(f"Wisp {version} is ready", "It installs by itself when you are not using Wisp, or choose Update in this icon's menu.")
 
     def _save_now(self):
         if self._save_at is not None:
@@ -199,7 +241,7 @@ class App:
             ("Gestures", False, lambda: do(lambda: self.window.show("Gestures"))),
             None,
             ("Quit Wisp", False, self.quit),
-        ]
+        ] + ([None, (f"Update to {self.updater.version}", False, lambda: do(self._install_update))] if self.updater is not None and self.updater.status == "ready" else [])
 
     # Teaching
 
@@ -223,7 +265,7 @@ class App:
                 self.engine.turn_on()
 
 
-def run(show_window=True):
+def run(show_window=True, updated=False):
     """Start the app, or bring the one that is already running to the front."""
     only = SingleInstance()
     try:
@@ -231,7 +273,7 @@ def run(show_window=True):
             only.show_the_other()
             return 0
         use_real_pixels()
-        App().run(show_window)
+        App().run(show_window, updated)
         return 0
     finally:
         only.close()
