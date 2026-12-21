@@ -2,6 +2,24 @@
 
 Newest first. Add an entry for every working session, in the same commit as the work. Say what changed, what was checked, and what comes next. Record failures too.
 
+## 2026-12-21: Launch film
+
+Asked for by Yatin: a short, cinematic launch film for LinkedIn and GitHub, with and without narration.
+
+Made: a 24.9-second film at 1920x1080 and 60 FPS, in two versions, one with narration. It was built with HyperFrames from an HTML composition. The composition, the sound generator and the films are outside the repository, in `%LOCALAPPDATA%\wisp\brag-output`. Nothing in the app changed.
+
+- The hand is drawn live from the same 21 landmarks that Wisp tracks, so the landmark scene matches it exactly. No camera footage was recorded or used.
+- The Wisp window in the film is the real one, captured with a fake engine: no camera, and no input sent.
+- The shapes and colours of the pointer dot are copied from `wisp/pictures.py`.
+- The music and sound effects were synthesised for the film. The narration uses the Kokoro voice model, run on this computer.
+- The numbers shown are the README's: 30 FPS, 20 to 25 ms, 5 to 8% CPU, on the Intel Core Ultra 5 225U laptop.
+
+Checked: `hyperframes check` passes with no findings. Both versions are 24.9 s at 60 FPS and -14 LUFS, with the title frame as the first frame for thumbnails.
+
+Not done: the sound was only measured (loudness, spectrum), not listened to.
+
+Next: Yatin watches both versions and picks one to post.
+
 ## 2026-12-21: Updates, the dot, and the README
 
 Asked for by Yatin: Wisp should update itself from GitHub, like Island. A design agent should check the pointer dot and its spacing. The README should be professional and technical. The newest version should be on the releases page.
