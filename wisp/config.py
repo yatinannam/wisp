@@ -19,6 +19,7 @@ class Settings:
     start_on: bool = True  # track as soon as Wisp starts
     show_dot: bool = True  # next to the pointer
     hotkey: str = "Ctrl+Alt+H"  # turns Wisp on and off
+    set_up: bool = False  # the guided setup was done
 
     # Hand
     hand: str = "either"  # "right", "left" or "either"

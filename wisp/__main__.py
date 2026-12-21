@@ -10,6 +10,7 @@ from dataclasses import replace
 
 from wisp import app, debug, doctor, teach
 from wisp.app import hand_model_path
+from wisp.setup_session import SetupSession
 from wisp.teach_waves import WaveSession
 from wisp.camera import Camera, CameraError, choose_camera, list_cameras
 from wisp.config import load, save, settings_path
@@ -26,7 +27,7 @@ def main(argv=None):
     try:
         if args.doctor:
             return doctor.run()
-        if not (args.list_cameras or args.debug or args.teach or args.teach_waves or args.measure):
+        if not (args.list_cameras or args.debug or args.teach or args.teach_waves or args.setup or args.measure):
             return app.run(show_window=not args.hidden)
         if args.list_cameras:
             for camera in list_cameras():
@@ -41,6 +42,8 @@ def main(argv=None):
             run_teach(camera)
         elif args.teach_waves:
             run_teach_waves(camera)
+        elif args.setup:
+            run_setup(camera)
         else:
             pipeline = Pipeline(camera)
             try:
@@ -126,6 +129,25 @@ def run_teach_waves(camera):
         print(f"Wisp now notices a wave when your fingertips swing {report.settings.flick_distance:.1f} hand sizes.")
 
 
+def run_setup(camera):
+    use_real_pixels()
+    settings, _ = load(settings_path())
+    session = SetupSession(settings)
+
+    def on_result(result):
+        frame = camera.latest() if result.frame_number % 15 == 0 else None
+        session.add(result, None if frame is None else float(frame.image[::8, ::8].mean()))
+
+    if not completed_lesson(camera, session, on_result):
+        return
+    report = session.finish()
+    session.save(recording_path("setup"))
+    for what, verdict in report.rows:
+        print(f"{what}: {verdict}")
+    save(report.settings, settings_path())
+    print("Done. Next, teach Wisp your fingers. It takes 90 seconds.")
+
+
 def completed_lesson(camera, session, on_result):
     pipeline = Pipeline(camera, on_result=on_result)
     try:
@@ -145,6 +167,7 @@ def parse(argv):
     action.add_argument("--hidden", action="store_true", help="start the app without opening its window")
     action.add_argument("--debug", action="store_true", help="show the camera with the tracked hand")
     action.add_argument("--teach", action="store_true", help="teach Wisp your hand, takes about 90 seconds")
+    action.add_argument("--setup", action="store_true", help="a guided setup of about a minute")
     action.add_argument("--teach-waves", action="store_true", help="teach Wisp how you wave, takes about a minute")
     action.add_argument("--measure", type=float, metavar="SECONDS", help="print speed, delay and CPU use")
     action.add_argument("--list-cameras", action="store_true", help="print camera names")
