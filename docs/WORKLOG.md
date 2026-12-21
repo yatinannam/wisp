@@ -18,7 +18,9 @@ Checked: `hyperframes check` passes with no findings. Both versions are 24.9 s a
 
 Not done: the sound was only measured (loudness, spectrum), not listened to.
 
-Next: Yatin watches both versions and picks one to post.
+Then the version with narration went at the top of the README. GitHub only plays a video there if it was uploaded on its website, and only up to 10 MB, so a 9.7 MB copy at the same size and frame rate was made for it, and Yatin uploaded it.
+
+Next: Yatin posts the film on LinkedIn.
 
 ## 2026-12-21: Updates, the dot, and the README
 
