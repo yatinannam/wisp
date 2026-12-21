@@ -1,70 +1,142 @@
+<div align="center">
+
 # Wisp
 
-Control the Windows mouse with one hand in front of your webcam. Pinch to move the pointer, tap your fingers to click, and grab the page to scroll.
+**Hand-gesture mouse control for Windows, through any webcam.**<br>
+Pinch to move the pointer, tap to click, grab the page to scroll. Everything runs on your own computer.
 
-[**Download**](https://github.com/yatinannam/wisp/releases) · [Gestures](#gestures) · [Problems](#problems) · [Build it yourself](#build-it-yourself)
+[![Latest release](https://img.shields.io/github/v/release/yatinannam/wisp?include_prereleases&style=flat-square&label=release&color=0b7f74)](https://github.com/yatinannam/wisp/releases) ![Windows 11](https://img.shields.io/badge/Windows-11-0b7f74?style=flat-square) ![Python 3.11](https://img.shields.io/badge/Python-3.11-0b7f74?style=flat-square) [![MIT licence](https://img.shields.io/github/license/yatinannam/wisp?style=flat-square&color=0b7f74)](LICENSE)
 
-**Beta.** Everything works, but the controls are still being tuned.
+[**Download**](https://github.com/yatinannam/wisp/releases) · [Gestures](#gestures) · [How it works](#how-it-works) · [Configuration](#configuration) · [Troubleshooting](#troubleshooting) · [Development](#development)
+
+</div>
+
+> [!NOTE]
+> Wisp is in beta. All gestures work, and the controls are still being tuned. Feedback is welcome in the [issues](https://github.com/yatinannam/wisp/issues).
+
+## Features
+
+- **The whole mouse by hand:** move, click, double-click, right-click, select text, drag, scroll and throw pages.
+- **Either hand.** Optionally only the left or only the right one.
+- **Switch virtual desktops** with a flick of the wrist, in the same direction as a touchpad swipe.
+- **Pause** with a fist, so you can talk with your hands without clicking anything.
+- **Learns your hand.** A one-minute setup fits Wisp to where you sit and how you pinch. A 90-second lesson teaches it to tell your index and middle finger apart.
+- **Stays out of the way:** a tray icon, a global hotkey, and a small dot by the pointer that shows what Wisp sees.
+- **Private.** Camera pictures never leave memory. No accounts and no telemetry.
+- **Light.** About 6% of a laptop processor while tracking, and 1% when no hand is in view.
+- **Updates itself** from this repository's releases.
 
 ## Install
 
-Needs Windows 11 and a webcam.
+Requirements: Windows 11 (x64) and a webcam. No administrator rights.
 
-1. Download `wisp-setup-<version>.exe` from the [releases page](https://github.com/yatinannam/wisp/releases) and run it. It installs for your user only and needs no administrator rights.
-2. Windows may say *Windows protected your PC*, because the installer is not signed. Choose **More info**, then **Run anyway**. You can first compare the file with the SHA-256 in the release notes: `Get-FileHash wisp-setup-<version>.exe`. On PCs with Smart App Control on, Windows blocks it completely.
-3. Start Wisp and hold up a hand.
-4. In Wisp's window, start **Set up Wisp for you**, then **Teach Wisp your fingers**, from the place where you normally sit. They take about a minute each, and Wisp gets much better at telling your index and middle finger apart.
+1. Download `wisp-setup-<version>.exe` from the newest [release](https://github.com/yatinannam/wisp/releases) and run it. It installs into `%LOCALAPPDATA%\Programs\Wisp` and adds a Start menu entry.
+2. The installer is not code-signed, so SmartScreen may show *Windows protected your PC*. Choose **More info**, then **Run anyway**. You can first compare the file with the SHA-256 in the release notes: `Get-FileHash wisp-setup-<version>.exe`. PCs with Smart App Control turned on block unsigned installers completely.
+3. Start Wisp, then run **Set up Wisp for you** and **Teach Wisp your fingers** from Home, sitting where you normally sit.
 
-Wisp updates itself. A new version installs when you have not used Wisp for 10 minutes, when you quit it, or when you choose **Update** in its tray menu. Version 0.1.0 cannot do this yet, so install a newer one once by hand.
-
-Uninstall it in Windows Settings, under Apps.
+Version 0.1.0 cannot update itself. Install a newer version once by hand, and Wisp keeps itself up to date from then on. Uninstall Wisp in Windows Settings, under Apps.
 
 ## Gestures
 
-Either hand works.
-
-| Fingers | Do this | What happens |
+| Fingers | Gesture | Action |
 |---|---|---|
-| Thumb and index | Pinch and move | Moves the pointer. Let go to bring your hand back |
-| | Tap | Click. Tap twice to double-click |
-| | Tap, then pinch again and move | Selects text, or drags |
-| Thumb and middle | Pinch and move | Scrolls. Let go while moving to throw the page |
+| Thumb and index | Pinch and move | Move the pointer. Release to reposition your hand, like lifting a mouse |
+| | Tap | Click. Two taps double-click |
+| | Tap, then pinch again and move | Select text, or drag |
+| Thumb and middle | Pinch and move | Scroll. Release while moving to throw the page |
 | | Tap | Right-click |
-| | Pinch, hold for half a second, then move | Drags |
-| Open hand | Wave left or right | Next or previous desktop |
-| Fist | Hold for a second, then open | Pauses, or goes on |
+| | Pinch, hold still for 0.5 s, then move | Drag |
+| Open hand | Flick the wrist left or right | Next or previous virtual desktop |
+| Fist | Hold for 1 to 3 s, then open | Pause or resume |
 
-- **A dot by the pointer** shows what Wisp sees: a ring when it is ready, and other shapes while you move, scroll or drag.
-- **Ctrl+Alt+H** turns Wisp and the camera on and off.
-- **The tray icon** beside the clock opens the settings. Right-click it to quit.
+**Ctrl+Alt+H** turns Wisp and the camera on and off from anywhere. The dot next to the pointer changes shape with what your hand is doing: ready, moving, scrolling, dragging or paused.
 
-## Problems
+The [gesture specification](docs/GESTURES.md) has every threshold and the recordings behind them.
 
-| Problem | Try this |
+## How it works
+
+```
+webcam (1280x720, 30 FPS, newest frame only)
+  -> MediaPipe HandLandmarker: 21 points per hand, about 20 ms on the CPU
+  -> features: finger gaps, hand size, lean, all measured in hand sizes
+  -> gesture state machine per visible hand, wave detector, fist detector
+  -> One Euro filter and acceleration curve
+  -> SendInput (Win32, through ctypes)
+```
+
+- **Distance does not matter.** Every distance is divided by the size of the hand in the picture, from the wrist to the middle knuckle.
+- **Pinches are judged against your own recent finger gaps,** so loose and tight pinches both work, and fast taps are not missed.
+- **Index or middle finger** is decided over the whole pinch, by a small neural network trained on your hand in the finger lesson. It runs in NumPy, with no extra libraries.
+- **Movement is relative,** like a touchpad, so the hand can rest on the desk and the wrist does the work.
+- **Safety:** losing the hand releases a held button, a hand entering or leaving the picture never clicks, and a stalled camera releases everything after 500 ms.
+- **Threads:** tracking, the dot, the tray and hotkey, scrolling and updates each have their own, so a busy window can never hold up the pointer or the hotkey.
+
+The [design](docs/DESIGN.md) and the [decisions](docs/DECISIONS.md) explain why it is built this way, with measurements.
+
+## Performance
+
+Measured on an Intel Core Ultra 5 225U laptop with its built-in camera.
+
+| | Value |
 |---|---|
-| The camera does not start | Close other programs that use it. In Windows Settings, under Privacy & security, Camera, allow desktop apps to use it |
-| It is shaky, or loses your hand | More light on your hand, and sit a little closer |
-| It clicks with the wrong finger | Teach it your fingers again |
-| Nothing happens in one program | Windows blocks Wisp in programs that run as administrator |
-| Something else | Run `wisp-console.exe --doctor` in `%LOCALAPPDATA%\Programs\Wisp`, and [open an issue](https://github.com/yatinannam/wisp/issues) with what it says |
+| Tracking rate | 30 FPS |
+| Delay from camera frame to tracking result, median | 20 to 25 ms |
+| CPU while tracking, whole processor | 5 to 8% |
+| CPU with no hand in view for 10 s | about 1% |
+| CPU while switched off | 0.2% |
+| Installer / installed size | 65 MB / 248 MB |
 
-## Private and free
+## Configuration
 
-Everything happens on your computer. Camera pictures are never saved and never leave it. There are no accounts and no telemetry.
+Everything can be changed in Wisp's window. All settings, about 60 in total, are stored in `%APPDATA%\Wisp\settings.toml`, and only the ones that differ from the defaults are written. For example:
 
-The only thing Wisp does online is look for new versions on this project's GitHub page, every 6 hours. Nothing about you or your camera is sent, and **Keep Wisp up to date** in Settings turns it off.
+```toml
+hand = "right"          # "either", "left" or "right"
+speed = 1.2             # pointer speed
+scroll_natural = false  # scroll like a mouse wheel
+hotkey = "Ctrl+Alt+J"
+updates = false         # do not look for new versions
+```
 
-## Build it yourself
+The full list, with what each value does, is in [docs/GESTURES.md](docs/GESTURES.md) and [wisp/config.py](wisp/config.py).
 
-Needs [uv](https://docs.astral.sh/uv/).
+## Privacy
+
+Camera pictures are processed in memory and never written to disk or sent anywhere. The lessons and `--record` store hand positions only: 21 points per hand, as numbers.
+
+The only network access is the update check: every 6 hours Wisp asks this repository's GitHub releases for a newer installer. Nothing about you or your camera is sent. **Keep Wisp up to date** in Settings turns it off. Downloads are only taken from this repository, and are checked against the SHA-256 that GitHub publishes for every file.
+
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| The camera does not start | Close other apps that use it. In Windows Settings, Privacy and security, Camera, allow desktop apps |
+| Shaky pointer, or the hand is lost | More light on the hand, and sit a little closer. Run the setup again |
+| Clicks with the wrong finger | Run **Teach Wisp your fingers** again, where you normally sit |
+| Nothing happens in one program | Windows blocks simulated input in programs that run as administrator |
+| Anything else | Run `%LOCALAPPDATA%\Programs\Wisp\wisp-console.exe --doctor` and add its output to an [issue](https://github.com/yatinannam/wisp/issues) |
+
+## Development
+
+Requires Windows 11 and [uv](https://docs.astral.sh/uv/).
 
 ```
 uv sync
-uv run python -m wisp
+uv run python -m wisp             # the app
+uv run python -m wisp --debug     # camera window with the tracked hand and live numbers
+uv run pytest                     # about 725 tests, no camera needed
 ```
 
-[docs/TOOLING.md](docs/TOOLING.md) has more commands, and [docs/RELEASING.md](docs/RELEASING.md) explains the installer. [docs/README.md](docs/README.md) lists all documentation, including the [decisions](docs/DECISIONS.md) and the [gesture specification](docs/GESTURES.md).
+| Command | Purpose |
+|---|---|
+| `--setup`, `--teach`, `--teach-waves` | The guided lessons |
+| `--doctor` | Checks the camera, light, speed, settings and updates |
+| `--debug --control --record NAME` | Works the real mouse and records hand positions for tests |
+| `--measure 10` | Prints speed, delay and CPU use |
+| `packaging\build.ps1` | Builds the app and the installer, see [docs/RELEASING.md](docs/RELEASING.md) |
 
-## Licence
+The code is in [wisp/](wisp), one module per part: `camera`, `tracker`, `features`, `gestures`, `cursor`, `scroll`, `hand_wave`, `control`, `engine`, `app` and others. [docs/README.md](docs/README.md) lists all documentation, including the [work log](docs/WORKLOG.md) and the [tools](docs/TOOLING.md).
 
-[MIT](LICENSE). [CREDITS.md](CREDITS.md) lists the work of others that Wisp uses.
+## Credits and licence
+
+Wisp is [MIT licensed](LICENSE). It uses MediaPipe and its hand landmark model by Google, OpenCV, NumPy and CustomTkinter. [CREDITS.md](CREDITS.md) lists every library and project it builds on, with its licence.
