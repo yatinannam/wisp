@@ -5,9 +5,9 @@
 **Hand-gesture mouse control for Windows, through any webcam.**<br>
 Pinch to move the pointer, tap to click, grab the page to scroll. Everything runs on your own computer.
 
-[![Latest release](https://img.shields.io/github/v/release/yatinannam/wisp?include_prereleases&style=flat-square&label=release&color=0b7f74)](https://github.com/yatinannam/wisp/releases) ![Windows 11](https://img.shields.io/badge/Windows-11-0b7f74?style=flat-square) ![Python 3.11](https://img.shields.io/badge/Python-3.11-0b7f74?style=flat-square) [![MIT licence](https://img.shields.io/github/license/yatinannam/wisp?style=flat-square&color=0b7f74)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/yatinannam/wisp?style=flat-square&label=release&color=0b7f74)](https://github.com/yatinannam/wisp/releases/latest) ![Windows 11](https://img.shields.io/badge/Windows-11-0b7f74?style=flat-square) ![Python 3.11](https://img.shields.io/badge/Python-3.11-0b7f74?style=flat-square) [![MIT licence](https://img.shields.io/github/license/yatinannam/wisp?style=flat-square&color=0b7f74)](LICENSE)
 
-[**Download**](https://github.com/yatinannam/wisp/releases) · [Gestures](#gestures) · [How it works](#how-it-works) · [Configuration](#configuration) · [Troubleshooting](#troubleshooting) · [Development](#development)
+[**Download**](https://github.com/yatinannam/wisp/releases/latest) · [Gestures](#gestures) · [How it works](#how-it-works) · [Configuration](#configuration) · [Troubleshooting](#troubleshooting) · [Development](#development)
 
 </div>
 
@@ -30,7 +30,7 @@ Pinch to move the pointer, tap to click, grab the page to scroll. Everything run
 
 Requirements: Windows 11 (x64) and a webcam. No administrator rights.
 
-1. Download `wisp-setup-<version>.exe` from the newest [release](https://github.com/yatinannam/wisp/releases) and run it. It installs into `%LOCALAPPDATA%\Programs\Wisp` and adds a Start menu entry.
+1. Download `wisp-setup-<version>.exe` from the [latest release](https://github.com/yatinannam/wisp/releases/latest) and run it. It installs into `%LOCALAPPDATA%\Programs\Wisp` and adds a Start menu entry.
 2. The installer is not code-signed, so SmartScreen may show *Windows protected your PC*. Choose **More info**, then **Run anyway**. You can first compare the file with the SHA-256 in the release notes: `Get-FileHash wisp-setup-<version>.exe`. PCs with Smart App Control turned on block unsigned installers completely.
 3. Start Wisp, then run **Set up Wisp for you** and **Teach Wisp your fingers** from Home, sitting where you normally sit.
 
