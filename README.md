@@ -13,7 +13,7 @@ Needs Windows 11 and a webcam.
 1. Download `wisp-setup-<version>.exe` from the [releases page](https://github.com/yatinannam/wisp/releases) and run it. It installs for your user only and needs no administrator rights.
 2. Windows may say *Windows protected your PC*, because the installer is not signed. Choose **More info**, then **Run anyway**. You can first compare the file with the SHA-256 in the release notes: `Get-FileHash wisp-setup-<version>.exe`. On PCs with Smart App Control on, Windows blocks it completely.
 3. Start Wisp and hold up a hand.
-4. In Wisp's window, start **Teach Wisp your fingers** from the place where you normally sit. It takes about 90 seconds, and Wisp gets much better at telling your index and middle finger apart.
+4. In Wisp's window, start **Set up Wisp for you**, then **Teach Wisp your fingers**, from the place where you normally sit. They take about a minute each, and Wisp gets much better at telling your index and middle finger apart.
 
 Uninstall it in Windows Settings, under Apps.
 

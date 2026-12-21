@@ -114,7 +114,7 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\Wisp.lnk"
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
   ; Silent uninstalls keep the settings.
-  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Also delete your Wisp settings and what Wisp learned about your hand?" /SD IDNO IDNO keep
+  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Also delete your Wisp settings, what Wisp learned about your hand, and your recordings in $APPDATA\Wisp?" /SD IDNO IDNO keep
     RMDir /r "$APPDATA\Wisp"
   keep:
 SectionEnd

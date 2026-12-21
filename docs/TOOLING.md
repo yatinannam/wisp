@@ -58,6 +58,7 @@ uv sync
 | `uv run python packaging/make_icon.py` | Writes `wisp/wisp.ico` again, after a change to the icon |
 | `uv run python -m wisp --debug` | Opens the camera window with the hand and numbers drawn on it. Esc, Q or the close button ends it. |
 | `uv run python -m wisp --debug --control` | Same window, and your hand works the real mouse |
+| `uv run python -m wisp --setup` | The guided setup of about a minute: spot, pinches and reach. Saves hand positions as `recordings/setup.json`. |
 | `uv run python -m wisp --teach` | A guided session of about 90 seconds that teaches Wisp your pinches. Repeat it to train further, because each session builds on the last ones. Saves `hand_model.npz` and `hand_samples.npz` in `%APPDATA%\Wisp`. They hold hand positions, never pictures. Delete `hand_model.npz` to undo it. |
 | `uv run python -m wisp --teach-waves` | A guided session of about 70 seconds that fits the desktop wave to you, for both hands and both directions. Saves hand positions as `recordings/waves.json`. |
 | `uv run python -m wisp --debug --record taps` | Same window, and saves hand positions to `%APPDATA%\Wisp\recordings\taps.json`. Numbers only, never pictures. |

@@ -228,7 +228,12 @@ class SettingsWindow(ctk.CTk):
         self._message.title.configure(font=ui.font(14))
         self._message.add(ui.Button(self._message, "OK", self._dismiss, width=64))
 
+        self._new_here = ctk.CTkFrame(page, fg_color="transparent")
+        self._group(self._new_here, "New here?")
+        self._lesson(self._new_here, "Set up Wisp for you", "One minute. It checks your spot and fits Wisp to your hand.", "--setup", "main")
+        self._refreshers.append(self._show_new_here)
         self._group(page, "Start with these three")
+        self._first_gestures = page.winfo_children()[-1]  # the new setup goes above this
         tiles = ctk.CTkFrame(page, fg_color="transparent")
         tiles.pack(fill="x")
         for i, (label, drawing) in enumerate(FIRST_GESTURES):
@@ -242,6 +247,12 @@ class SettingsWindow(ctk.CTk):
         self._lesson(page, "Teach Wisp your fingers", fingers, "--teach")
         self._lesson(page, "Teach Wisp your waves", "70 seconds. It learns how you wave to switch desktops.", "--teach-waves")
 
+    def _show_new_here(self):
+        if self._app.settings.set_up:
+            self._new_here.pack_forget()
+        elif not self._new_here.winfo_manager():
+            self._new_here.pack(fill="x", before=self._first_gestures)
+
     def _tile(self, parent, label, drawing):
         """A gesture to begin with. The page with all of them says more."""
         tile = ctk.CTkFrame(parent, fg_color=ui.CARD, corner_radius=8, border_width=1, border_color=ui.EDGE)
@@ -250,14 +261,14 @@ class SettingsWindow(ctk.CTk):
         ui.clickable(tile, lambda: self._open("Gestures"), partial(ui.lighten, tile))
         return tile
 
-    def _lesson(self, page, title, help, lesson):
+    def _lesson(self, page, title, help, lesson, kind="plain"):
         def start():
             self._app.teach(lesson)
             button.configure(text="Opening", state="disabled")  # it takes a few seconds to appear
             self.after(4000, lambda: button.configure(text="Start", state="normal"))
 
         row = self._row(page, title, help)
-        button = row.add(ui.Button(row, "Start", start))
+        button = row.add(ui.Button(row, "Start", start, kind))
 
     def _show_status(self):
         engine = self._app.engine

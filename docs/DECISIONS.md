@@ -495,3 +495,22 @@ Date: 2026-12-20. Asked for by: Yatin, who wanted the settings more refined. Des
 - The hotkey can be changed. Shift with a single letter is refused, because nobody could type that capital any more.
 
 The controls and drawings are in `wisp/widgets.py`.
+
+## D62. Setup in place of a calibration wizard
+
+Date: 2026-12-21. Decided by: Claude. Changes item 7 of the brief.
+
+The brief asked for the comfortable hand zone, the pinch limit and the sensitivity. Most of that has since been solved without one: movement is relative to where the pinch starts, pinches are judged against the gaps just before, and the finger lesson learns each hand. What still differs from person to person:
+
+- **Where they sit, and the light.** A distant hand shakes more, and a dark room slows the camera.
+- **How tightly they pinch.** Yatin's tight pinches measured 0.09 to 0.14 hand sizes, well under the limit of 0.25. Someone whose fingers close less would be missed.
+- **How far they move comfortably.** The default speed suits Yatin.
+
+The setup checks the spot, asks for 5 index and 3 middle finger taps, and replays them with pinch limits from 0.25 to 0.34. It keeps the tightest limit that finds the most taps without extra clicks. Then the person sweeps a pinched hand as far as is comfortable, and the speed is set so that one relaxed sweep crosses the screen: 2 hand sizes gives the default speed of 1.
+
+Options:
+
+- One wizard for everything, the finger lesson included. Over 2 minutes before anything works.
+- **A short setup, with the finger lesson offered after it (chosen).** A minute, and each part can be repeated alone.
+
+Not checked with a real hand yet. The reach of 2 hand sizes for Yatin is an estimate, because the recordings that could have measured it were deleted with the app.

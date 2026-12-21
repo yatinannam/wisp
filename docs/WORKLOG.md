@@ -2,6 +2,22 @@
 
 Newest first. Add an entry for every working session, in the same commit as the work. Say what changed, what was checked, and what comes next. Record failures too.
 
+## 2026-12-21: M6, setup
+
+Yatin tried the release on this computer: installed it, used it, and uninstalled it with the choice to delete Wisp's data. That also deleted all recordings and the finger training. Wisp had not said that recordings were part of it, so the question now names them.
+
+Added: `--setup`, a guided setup of about a minute, offered on Home until it has been done. Plan: [M6](plans/M6-setup.md). Decision D62.
+
+Checked:
+
+- Simulated people: one like Yatin keeps the defaults, a loose pincher gets a looser pinch limit and all 8 taps noticed, a short or long reach changes the speed within 0.5 to 2, and too near, too far and too dark each get advice.
+- Doing nothing, or stopping early, changes nothing. With the camera, the setup window opened, and stopping it saved nothing.
+- All 644 automated tests pass.
+
+Not tested: with a real hand. The reach of 2 hand sizes that gives the default speed is an estimate.
+
+Next: Yatin runs the setup and the finger lesson, and a new recording. Then the tuning round.
+
 ## 2026-12-20: New window, hand setting and first download
 
 Feedback from Yatin: likes the app and the dot, and can work the window by hand. The settings should look more refined. With only the right hand chosen, the left one still worked. Put the app on GitHub so that a friend can test it.

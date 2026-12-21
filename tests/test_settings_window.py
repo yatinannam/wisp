@@ -1,5 +1,5 @@
 import runpy
-from dataclasses import fields
+from dataclasses import replace, fields
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -264,7 +264,18 @@ def test_the_buttons_start_the_lessons(opened):
         if button.cget("text") == "Start":
             button.invoke()
             button.invoke()  # in doubt whether the first click worked
-    assert app.lessons == ["--teach", "--teach-waves"]
+    assert app.lessons == ["--setup", "--teach", "--teach-waves"]
+
+
+def test_the_setup_is_offered_until_it_is_done(opened):
+    window, app = opened
+    assert window._new_here.winfo_manager()
+    app.settings = replace(app.settings, set_up=True)
+    window.refresh()
+    assert not window._new_here.winfo_manager()
+    app.settings = replace(app.settings, set_up=False)
+    window.refresh()
+    assert window._new_here.winfo_manager()
 
 
 # The window itself
