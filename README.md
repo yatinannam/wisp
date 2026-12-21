@@ -15,6 +15,8 @@ Needs Windows 11 and a webcam.
 3. Start Wisp and hold up a hand.
 4. In Wisp's window, start **Set up Wisp for you**, then **Teach Wisp your fingers**, from the place where you normally sit. They take about a minute each, and Wisp gets much better at telling your index and middle finger apart.
 
+Wisp updates itself. A new version installs when you have not used Wisp for 10 minutes, when you quit it, or when you choose **Update** in its tray menu. Version 0.1.0 cannot do this yet, so install a newer one once by hand.
+
 Uninstall it in Windows Settings, under Apps.
 
 ## Gestures
@@ -48,7 +50,9 @@ Either hand works.
 
 ## Private and free
 
-Everything happens on your computer. Camera pictures are never saved and never leave it. There are no accounts, no telemetry and no internet connection.
+Everything happens on your computer. Camera pictures are never saved and never leave it. There are no accounts and no telemetry.
+
+The only thing Wisp does online is look for new versions on this project's GitHub page, every 6 hours. Nothing about you or your camera is sent, and **Keep Wisp up to date** in Settings turns it off.
 
 ## Build it yourself
 

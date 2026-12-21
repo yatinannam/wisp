@@ -20,6 +20,7 @@ class Settings:
     show_dot: bool = True  # next to the pointer
     hotkey: str = "Ctrl+Alt+H"  # turns Wisp on and off
     set_up: bool = False  # the guided setup was done
+    updates: bool = True  # look for new versions on GitHub
 
     # Hand
     hand: str = "either"  # "right", "left" or "either"

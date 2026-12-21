@@ -392,6 +392,7 @@ class SettingsWindow(ctk.CTk):
         card = self._group(page, "Starting and stopping")
         self._hotkey_choice(card)
         self._toggle(card, "Turn on when Wisp starts", "start_on")
+        self._toggle(card, "Keep Wisp up to date", "updates", "Checks GitHub for new versions. Nothing about you is sent.")
         row = self._row(card, "Back to the defaults", "Keeps your hand, camera, hotkey and what you taught Wisp.")
         self._reset_button = row.add(ui.Button(row, "Reset", self._reset_or_undo))
 

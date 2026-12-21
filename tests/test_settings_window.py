@@ -81,7 +81,7 @@ def key(name, code=0):
 def test_every_switch_changes_one_setting_and_back(opened):
     window, app = opened
     switches = list(every(window, ui.Switch))
-    assert len(switches) == 5
+    assert len(switches) == 6
     for switch in switches:
         switch.toggle()
         assert len(changed(app.settings)) == 1
@@ -128,7 +128,7 @@ def test_the_window_shows_saved_settings(opened):
     window.tick()
     assert [s.label.cget("text") for s in every(window, ui.Stepper)] == ["200%", "200%", "100%", "0.5 s"]
     assert next(every(window, ui.Choice)).get() == "left"
-    assert [s.get() for s in every(window, ui.Switch)] == [True, True, False, True, True]
+    assert [s.get() for s in every(window, ui.Switch)] == [True, True, False, True, True, True]
     texts = [t.cget("text") for t in every(window, ui.Text)]
     assert "Camera Share" in texts and "or press Alt+F9" in texts
     assert window._hotkey.cget("text") == "Alt+F9"

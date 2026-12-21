@@ -514,3 +514,16 @@ Options:
 - **A short setup, with the finger lesson offered after it (chosen).** A minute, and each part can be repeated alone.
 
 Not checked with a real hand yet. The reach of 2 hand sizes for Yatin is an estimate, because the recordings that could have measured it were deleted with the app.
+
+## D63. Wisp updates itself from GitHub
+
+Date: 2026-12-21. Asked for by: Yatin, like Island. Changes "offline" in the design.
+
+Wisp now goes online for one thing: it looks for new versions on its GitHub page, and downloads them. GitHub sees an ordinary download from the person's computer. Nothing about the person or the camera is sent. A switch in Settings turns it off.
+
+- Download only, and let the person run the installer. Simple, but most people would stay on old versions.
+- **Install by itself when nobody uses Wisp (chosen).** As in Island: after 10 minutes without a hand in view and with the window closed, on quitting, or from the tray menu. An update never interrupts someone in the middle of using it.
+
+Safety, as in Island: only installers from Wisp's own GitHub page are taken, their size must make sense, and the SHA-256 that GitHub publishes for each file must match. Anything else is thrown away. The installers are not signed, so a stolen GitHub account could still publish a harmful one. Signing would close that gap, and costs money.
+
+Only the installed app updates itself. Running from source does not.

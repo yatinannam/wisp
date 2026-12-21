@@ -4,7 +4,9 @@ import platform
 import time
 from dataclasses import dataclass
 
-from wisp import __version__, foreground
+import json
+
+from wisp import __version__, foreground, updates
 from wisp.camera import CameraError, list_cameras
 from wisp.config import load, settings_path
 from wisp.engine import open_camera
@@ -46,6 +48,7 @@ def checks():
     yield _hotkey(settings)
     yield _training()
     yield _rights()
+    yield _updates(settings)
     yield from _camera(settings)
 
 
@@ -65,6 +68,18 @@ def _training():
         "Finger training", GOOD if model else WARNING,
         "done" if model else "not done yet. It helps Wisp tell your fingers apart: wisp --teach",
     )  # fmt: skip
+
+
+def _updates(settings, fetch=updates.fetch):
+    if not settings.updates:
+        return Check("Updates", GOOD, "turned off in Settings")
+    try:
+        found = updates.newest(json.loads(fetch(updates.API)), updates.version_of(__version__))
+    except (OSError, ValueError) as problem:
+        return Check("Updates", WARNING, f"GitHub could not be reached ({problem}). Wisp works without it.")
+    if found is None:
+        return Check("Updates", GOOD, "this is the newest version")
+    return Check("Updates", WARNING, f"{'.'.join(map(str, found[0]))} is available. It installs when Wisp is not in use.")
 
 
 def _rights():

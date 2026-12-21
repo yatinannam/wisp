@@ -37,6 +37,9 @@ class FakeWindow:
     def __init__(self, app):
         self.calls = []
 
+    def winfo_viewable(self):
+        return False
+
     def refresh(self):
         self.calls.append("refresh")
 
@@ -78,6 +81,80 @@ def test_wisp_only_turns_on_by_itself_if_asked(app, monkeypatch):
         app.settings = Settings(start_on=wanted)
         app._begin()
         assert app.engine.calls == (["on"] if wanted else [])
+
+
+class FakeUpdater:
+    def __init__(self, status="idle", version=None):
+        self.status, self.version, self.installed, self.on_change = status, version, [], None
+
+    def install(self, restart=True):
+        self.installed.append(restart)
+        return True
+
+    def clean(self):
+        pass
+
+    def start(self):
+        pass
+
+    def stop(self):
+        pass
+
+
+def test_a_waiting_update_installs_once_wisp_has_been_quiet_for_a_while(app):
+    app.updater = FakeUpdater("ready", "0.9.0")
+    app.window.winfo_viewable = lambda: False
+    app.quit = lambda: app.calls.append("quit") if hasattr(app, "calls") else None
+    now = time.monotonic()
+    app._quiet_since = now
+    app.engine.status, app.engine.state = "on", State.MOVE
+    app._maybe_update(now + 2000)
+    assert app.updater.installed == []  # someone is using it
+    app.engine.state = State.NO_HAND
+    app._maybe_update(now + 2001)
+    app._maybe_update(now + 2000 + 599)  # quiet since the hand went, at 2000
+    assert app.updater.installed == []
+    app._maybe_update(now + 2000 + 601)
+    assert app.updater.installed == [True]
+    app._maybe_update(now + 2001 + 700)
+    assert app.updater.installed == [True]  # only once
+
+
+def test_an_open_window_keeps_an_update_waiting(app):
+    app.updater = FakeUpdater("ready", "0.9.0")
+    app.window.winfo_viewable = lambda: True
+    app._maybe_update(time.monotonic() + 5000)
+    assert app.updater.installed == []
+
+
+def test_a_ready_update_is_announced_and_offered(app, monkeypatch):
+    said = []
+    monkeypatch.setattr(app.tray, "notify", lambda title, text: said.append(title))
+    app.updater = FakeUpdater("ready", "0.9.0")
+    app._update_changed()
+    assert said == ["Wisp 0.9.0 is ready"] and "0.9.0" in app.message
+    assert "Update to 0.9.0" in entries(app)
+
+
+def test_quitting_installs_a_waiting_update_without_starting_again(app, monkeypatch):
+    for name in ("quit", "_save_now"):
+        monkeypatch.setattr(app.engine, name, lambda *a: None, raising=False)
+    monkeypatch.setattr(app.overlay, "stop", lambda: None)
+    monkeypatch.setattr(app.tray, "stop", lambda: None)
+    app.updater = FakeUpdater("ready", "0.9.0")
+    app.close()
+    assert app.updater.installed == [False]
+
+
+def test_turning_updates_off_is_respected(app):
+    from wisp.updates import Updater
+
+    checked = []
+    made = Updater("0.1.0", ".", fetch=lambda url: checked.append(url), wanted=lambda: app.settings.updates)
+    app.apply(Settings(updates=False))
+    assert not made._wanted()
+    app.apply(Settings(updates=True))
+    assert made._wanted()
 
 
 def entries(app):
@@ -216,3 +293,24 @@ def test_no_camera_is_a_problem(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(doctor, "list_cameras", lambda: [])
     assert doctor.run() == 1
     assert "[PROBLEM] Cameras" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("answer", "verdict", "words"),
+    [
+        ([], doctor.GOOD, "newest"),
+        ([{"tag_name": "v9.0.0", "assets": [{"name": "wisp-setup-9.0.0.exe"}]}], doctor.WARNING, "9.0.0 is available"),
+        (OSError("offline"), doctor.WARNING, "could not be reached"),
+    ],
+)
+def test_the_doctor_looks_for_updates(answer, verdict, words):
+    import json
+
+    def fetch(url):
+        if isinstance(answer, Exception):
+            raise answer
+        return json.dumps(answer).encode()
+
+    check = doctor._updates(Settings(), fetch)
+    assert check.verdict == verdict and words in check.text
+    assert doctor._updates(Settings(updates=False), fetch).text == "turned off in Settings"
