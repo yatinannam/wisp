@@ -11,6 +11,8 @@ Pinch to move the pointer, tap to click, grab the page to scroll. Everything run
 
 </div>
 
+https://github.com/user-attachments/assets/28c10767-f332-47d4-9a42-b24ca52c2606
+
 > [!NOTE]
 > Wisp is in beta. All gestures work, and the controls are still being tuned. Feedback is welcome in the [issues](https://github.com/yatinannam/wisp/issues).
 
