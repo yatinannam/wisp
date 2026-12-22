@@ -2,6 +2,29 @@
 
 Newest first. Add an entry for every working session, in the same commit as the work. Say what changed, what was checked, and what comes next. Record failures too.
 
+## 2026-12-22: Tuning round, part 1
+
+Yatin installed 0.2.0, and it works. Then came the guided setup and the finger lesson with a real hand, and 2.5 minutes of normal use while Wisp recorded hand positions.
+
+Fixed:
+
+- Clicks nobody made, when the tracker saw a small ghost on the real hand (D65).
+- The setup counted held pinches as missed, and set the speed too high after a sweep with an open hand (D66).
+- The setup counted as done when no hand was seen.
+- The finger lesson said "not clear enough" when Wisp already told the fingers apart 99% of the time.
+
+Checked:
+
+- The same recordings through the old and the new code. Setup: 2 of 8 pinches before, 6 of 8 now, and speed 1.55 before, 0.70 now. Seven clicks caused by the ghost before, none now.
+- The recording ran at 30.0 FPS. CPU and delay were not measured.
+- All 732 automated tests pass.
+
+Not tested: the changed setup with a real hand.
+
+Open: in the setup recording the index finger bounced three times in 0.4 seconds while closing once, which gave two clicks. Not yet known whether that was the finger or the tracker. The recording of normal use has no notes on what went wrong, so it cannot say yet which clicks were meant.
+
+Next: Yatin's notes on that recording, a longer one, then the rest of the tuning and 0.3.0.
+
 ## 2026-12-21: Launch film
 
 Asked for by Yatin: a short, cinematic launch film for LinkedIn and GitHub, with and without narration.
