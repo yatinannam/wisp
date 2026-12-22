@@ -86,7 +86,11 @@ def test_a_model_that_is_no_better_than_distance_is_not_used(session, monkeypatc
             return np.where(np.arange(len(points)) % 2, 1.0, -1.0)
 
     monkeypatch.setattr("wisp.teach.train", lambda *a, **k: Guessing())
-    assert session.finish().model is None
+    report = session.finish()
+    assert report.model is None
+    assert report.distance_right > 0.9
+    assert "again" not in report.message  # the person did nothing wrong
+    assert "distance" in report.message
 
 
 def test_hands_without_3d_points_are_skipped(session):

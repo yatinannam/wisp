@@ -142,6 +142,12 @@ class TeachSession:
         answer = is_index[is_test]
         model_right = _share_right(model.which(world[is_test]), answer)
         distance_right = _share_right(by_distance[is_test], answer)
+        if GOOD_ENOUGH <= distance_right > model_right:
+            return Report(
+                None, model_right, distance_right,
+                "Wisp already tells your fingers apart by distance, better than the lesson could teach it. "
+                "It keeps doing that, so nothing was changed.",
+            )  # fmt: skip
         if model_right < GOOD_ENOUGH or model_right < distance_right:
             return Report(
                 None, model_right, distance_right,
