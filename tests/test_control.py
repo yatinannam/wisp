@@ -1,5 +1,6 @@
 import threading
 import time
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -124,6 +125,19 @@ def test_one_hand_found_twice_counts_once():
         x = 0.5 + 0.005 * i
         play.send((hand(0.1, (x, 0.5)), hand(0.1, (x + 0.01, 0.5), side="Left")))
     assert play.mouse.position()[0] > 1000
+
+
+@pytest.mark.parametrize("which", ["either", "right"])
+def test_a_small_ghost_on_the_hand_does_not_click(which):
+    """The tracker sometimes sees a second, half-size open hand on a pinched one, and is surer of it."""
+    play = Play(hand=which)
+    play.hold(0.6, size=0.24)
+    pinched = hand(0.1, (0.5, 0.5), size=0.24)
+    ghost = replace(hand(1.0, (0.5, 0.45), size=0.13, side="Left"), score=0.99)
+    for i in range(40):  # longer than a click may take
+        play.send((ghost, pinched) if i % 5 in (1, 2) else pinched)
+    play.hold(0.5, size=0.24)
+    assert "click" not in play.mouse.events
 
 
 def test_moving_the_hand_right_moves_the_pointer_right():

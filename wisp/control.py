@@ -385,9 +385,13 @@ class Controller:
 
 
 def measure_hands(result, model=None):
-    """The measurements and side of each hand, without hands that were found twice."""
-    hands = sorted(result.hands, key=lambda h: -h.score)
-    return _without_duplicates([(measure(h, result.aspect, model), h.handedness) for h in hands])
+    """The measurements and side of each hand, without hands that were found twice.
+
+    The largest comes first and wins. A ghost on a real hand is about half its size,
+    but the tracker is often just as sure of it.
+    """
+    seen = [(measure(h, result.aspect, model), h.handedness) for h in result.hands]
+    return _without_duplicates(sorted(seen, key=lambda s: -s[0].scale))
 
 
 def _apart(a, b):

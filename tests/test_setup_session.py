@@ -3,26 +3,32 @@ import pytest
 
 from tests.hands import ASPECT, hand
 from wisp.config import Settings
-from wisp.setup_session import PINCHES, SetupSession
+from wisp.setup_session import CUE_S, PINCHES, SetupSession
 from wisp.tracker import TrackResult
 
 
 class Person:
     """Does what the setup asks. Sizes and distances are in hand sizes."""
 
-    def __init__(self, size=0.2, closed=0.1, reach=2.0, obeys=True, light=150):
+    def __init__(
+        self, size=0.2, closed=0.1, reach=2.0, obeys=True, light=150, pinch_at=0.2, pinch_for=0.25, open_sweep=False
+    ):
         self.size, self.closed, self.reach, self.obeys, self.light = size, closed, reach, obeys, light
+        self.pinch_at, self.pinch_for, self.open_sweep = pinch_at, pinch_for, open_sweep
 
     def take_part(self, session, start=0.0):
         now, frame, x, rng = start, 0, 0.5, np.random.default_rng(1)
+        asked_at, finger, cued = -10.0, "index", False
         while not session.done and now < start + 120:
             now, frame = now + 1 / 30, frame + 1
             gap, middle, x = 1.0, None, 0.5
-            if self.obeys and session.step == "pinch" and session.cue_age is not None and 0.2 < session.cue_age < 0.45:
-                finger = PINCHES[session.cue_number]
+            if session.cue_age is not None and not cued:
+                asked_at, finger = now, PINCHES[session.cue_number]
+            cued = session.cue_age is not None
+            if self.obeys and self.pinch_at < now - asked_at < self.pinch_at + self.pinch_for:
                 gap, middle = (self.closed, None) if finger == "index" else (1.0, self.closed)
             if self.obeys and session.step == "reach":
-                gap = self.closed
+                gap = 1.0 if self.open_sweep else self.closed
                 x = 0.5 + 0.5 * self.reach * self.size / ASPECT * np.sin(now * 2.5)
             jitter = rng.normal(0, 0.002, 2)
             found = hand(gap, (x + jitter[0], 0.5 + jitter[1]), size=self.size, middle=middle)
@@ -56,6 +62,38 @@ def test_loose_pinches_get_a_looser_limit():
     assert Settings().pinch_close < report.settings.pinch_close < report.settings.pinch_open
     assert verdicts(report)["Pinches"] == "8 of 8 noticed"
     assert report.settings.pinch_open - report.settings.pinch_close >= 0.08
+
+
+def test_a_pinch_held_too_long_for_a_click_is_still_noticed():
+    report = setup(pinch_for=1.1)
+    assert verdicts(report)["Pinches"] == "8 of 8 noticed"
+    assert "sooner" in verdicts(report)["Clicks"]
+    assert report.settings.pinch_close == Settings().pinch_close
+    assert "Clicks" not in verdicts(setup())
+
+
+def test_a_slow_answer_to_the_cue_still_counts():
+    assert verdicts(setup(pinch_at=1.6, pinch_for=0.4))["Pinches"] == "8 of 8 noticed"
+
+
+def test_the_bar_is_green_for_less_time_than_a_click_may_take():
+    """People hold the pinch for as long as the bar is green."""
+    assert CUE_S * 1000 < Settings().tap_max_ms
+
+
+def test_sweeping_an_open_hand_gives_the_same_speed():
+    assert setup(reach=3.0, open_sweep=True).settings.speed == pytest.approx(0.67, abs=0.06)
+
+
+def test_without_a_hand_the_setup_does_not_count_as_done():
+    session = SetupSession(Settings())
+    now = 0.0
+    while not session.done:
+        now += 1 / 30
+        session.add(TrackResult(0, now, now, (), ASPECT), 150)
+    report = session.finish()
+    assert report.settings == Settings()
+    assert "no hand" in verdicts(report)["Distance"]
 
 
 @pytest.mark.parametrize(("size", "word"), [(0.09, "closer"), (0.45, "back")])

@@ -547,3 +547,34 @@ The dot sat a fixed 16 pixels from the pointer, scaled with the display. Windows
 | Contrast of message text | 13.7 to 17.1 | 17.3 |
 
 Not tested: screens with different scaling side by side.
+
+## D65. Of two hands in one place, the larger is real
+
+Date: 2026-12-22. Decided by: Claude.
+
+The tracker sometimes finds a second hand on top of the real one: about half its size, usually with the other side's label, and with open fingers. Wisp already drops one of two hands that are closer than half a hand size, but it kept the one with the higher score. The ghost sometimes scored 0.01 higher. Its open fingers then looked like letting go, which clicked.
+
+- Keep the higher score. Both often score 0.97 to 0.99, and then it is close to chance.
+- Keep the one most like the hand a moment ago. Also works, but every hand then needs a history, and it fails if the ghost comes first.
+- **Keep the larger (chosen).** In all 32 frames with two hands in the setup recording, the ghost was 0.38 to 0.62 times the size of the real hand.
+
+In that recording the ghost caused 7 clicks. Now it causes none. In the 152 seconds of normal use after it, a ghost showed up in 98 of 4561 frames. The clicks there are the same with both rules, and the pointer and scrolling differ slightly.
+
+The finger lesson also learns from the larger hand now.
+
+## D66. The setup measures what people really do
+
+Date: 2026-12-22. Decided by: Claude. Changes D62.
+
+The first setup with a real hand noticed 2 of 8 pinches and set the speed to 1.55. Both were wrong:
+
+| What happened | What it did | Now |
+|---|---|---|
+| Yatin held each pinch while the bar was green, 1.2 seconds. A click must be shorter than 0.8 | Not counted | The bar is green for 0.6 seconds. Holding still counts as noticed, and the result says to let go sooner |
+| The first answer came 2 seconds after the cue | Too late | Anything until the next cue counts |
+| The sweep was done with an open hand. Only 40 of 346 frames looked pinched | Reach 1.3 hand sizes, so speed 1.55 | The whole hand is measured: reach 2.8, speed 0.70 |
+| Nobody in front of the camera | Setup counted as done | Nothing is saved |
+
+The same recording now gives 6 of 8. One of the other two was made with the wrong finger. In the other the hand moved while it was held, which scrolls.
+
+The finger lesson also blamed the person when judging by distance did better than the lesson, 99% against 94%. It now says that nothing needs to change.

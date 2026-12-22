@@ -3,8 +3,8 @@
 1. Find a good spot: a hand the camera sees well, in enough light.
 2. Pinch and let go when asked, with each finger. Shows whether Wisp notices these
    pinches, and loosens the pinch limit for fingers that do not close tightly.
-3. Sweep the pinched hand left and right as far as is comfortable. Sets the pointer
-   speed, so that one relaxed sweep crosses the screen.
+3. Sweep the hand left and right as far as is comfortable. Sets the pointer speed, so
+   that one relaxed sweep crosses the screen. Fingers that come apart do not matter.
 
 Only hand positions are kept, never pictures.
 """
@@ -20,12 +20,12 @@ from wisp.recorder import Recorder
 GOOD_FOR_S, SPOT_LONGEST_S = 1.5, 15.0
 SMALLEST, LARGEST = 0.12, 0.40  # hand size in frame heights that the camera sees well
 DARK_BELOW = 70  # average brightness of the picture, of 255
-READY_S, CUE_S, REST_S = 2.5, 1.2, 1.3
+READY_S = 2.5
+CUE_S, REST_S = 0.6, 1.9  # people pinch for as long as the bar is green, so it is green for a short time
 PINCHES = ("index",) * 5 + ("middle",) * 3
-LATE_S = 0.6  # a tap that ends a little after the cue still counts
+HELD_MS = 5000  # no pinch lasts this long, so while testing the limits every one is a tap
 LIMITS = (0.25, 0.28, 0.31, 0.34)  # pinch_close to try. Tight pinches measured 0.09 to 0.14.
 REACH_S = 9.0
-PINCHED_BELOW = 0.35
 # One relaxed sweep at about a hand size a second should cross the screen. At that speed
 # the gain is about 0.9 screen heights per hand size, and a screen is 1.78 heights wide.
 SWEEP = 1.78 / 0.9
@@ -56,6 +56,10 @@ class SetupSession:
     @property
     def done(self):
         return self.step == "done"
+
+    @property
+    def saw_a_hand(self):
+        return bool(self._sizes)
 
     @property
     def elapsed(self):
@@ -174,8 +178,8 @@ class SetupSession:
     # Learning
 
     def finish(self):
-        settings = replace(self._settings, set_up=True)
-        found, limit = self._best_limit()
+        settings = replace(self._settings, set_up=self._settings.set_up or self.saw_a_hand)
+        found, clicks, limit = self._best_limit()
         if found:
             settings = replace(settings, pinch_close=limit, pinch_open=max(settings.pinch_open, round(limit + 0.1, 2)))
         reach = self._reach()
@@ -190,6 +194,9 @@ class SetupSession:
             ("Pinches", f"{found} of {len(PINCHES)} noticed"),
             ("Pointer speed", f"{settings.speed:.2f}" + ("" if reach >= SHORTEST_REACH else ", no sweep was seen")),
         ]  # fmt: skip
+        if found - clicks >= 3:
+            shorter_than = f"{settings.tap_max_ms / 1000:.1f} seconds"
+            rows.append(("Clicks", f"let go sooner. A pinch is a click when it is shorter than {shorter_than}"))
         return Report(rows, settings)
 
     def save(self, path):
@@ -203,21 +210,27 @@ class SetupSession:
         return [r.captured_at - self._began for r, _ in self._results]
 
     def _best_limit(self):
-        """The tightest pinch limit that notices the most pinches without inventing others."""
+        """How many pinches were noticed, how many were short enough for a click, and the best limit.
+
+        That is the tightest pinch limit that notices the most pinches without inventing others.
+        """
         pinching = [(r, t) for (r, step), t in zip(self._results, self._times()) if step == "pinch"]
         if not pinching:
-            return 0, self._settings.pinch_close
+            return 0, 0, self._settings.pinch_close
         best = None
         for limit in LIMITS:
-            found, extra = self._try(pinching, limit)
+            found, extra = self._try(pinching, limit, tap_max_ms=HELD_MS, drag_hold_ms=HELD_MS)
             score = found - 2 * extra
             if best is None or score > best[0]:
                 best = score, found, limit
-        return best[1], best[2]
+        _, found, limit = best
+        return found, self._try(pinching, limit)[0], limit
 
-    def _try(self, pinching, limit):
+    def _try(self, pinching, limit, **changes):
         s = self._settings
-        settings = replace(s, pinch_close=limit, pinch_open=max(s.pinch_open, limit + 0.1), waves=False, pause=False)
+        settings = replace(
+            s, pinch_close=limit, pinch_open=max(s.pinch_open, limit + 0.1), waves=False, pause=False, **changes
+        )
         mouse, noticed = DryMouse(), []
         controller = Controller(settings, mouse, [Screen(0, 0, 1920, 1080)])
         for result, t in pinching:
@@ -229,20 +242,17 @@ class SetupSession:
         for number, finger in enumerate(PINCHES):
             start = self._cue_start(number)
             wanted = "click" if finger == "index" else "right-click"
-            hit = next((i for i, (t, e) in enumerate(noticed) if start <= t <= start + CUE_S + LATE_S and e == wanted and i not in used), None)
+            answers = range(len(noticed))  # one until the next cue
+            hit = next((i for i in answers if start <= noticed[i][0] < start + CUE_S + REST_S and noticed[i][1] == wanted), None)
             if hit is not None:
                 used.add(hit)
                 found += 1
         return found, len(noticed) - len(used)
 
     def _reach(self):
-        """How far the pinched hand swept across, in hand sizes."""
-        across = []
-        for result, step in self._results:
-            seen = measure_hands(result) if step == "reach" else None
-            if seen and min(seen[0][0].pinch, seen[0][0].middle_pinch) < PINCHED_BELOW:
-                features = seen[0][0]
-                across.append((features.index_grip[0], features.scale))
+        """How far the hand swept across, in hand sizes."""
+        seen = [measure_hands(result) for result, step in self._results if step == "reach"]
+        across = [(hands[0][0].palm[0], hands[0][0].scale) for hands in seen if hands]
         if len(across) < 10:
             return 0.0
         x, size = np.array(across).T

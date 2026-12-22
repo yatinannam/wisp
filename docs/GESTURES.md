@@ -25,7 +25,7 @@ The wave direction matches a touchpad swipe. Windows needs at least two desktops
 
 After 10 seconds without a hand, Wisp looks for one 5 times a second and not 30. It is back at full speed as soon as one appears.
 
-Either hand works. The first to pinch has control until it lets go.
+Either hand works. The first to pinch has control until it lets go. Two hands closer than half a hand size are one hand found twice, and the larger counts.
 
 ## How gestures are told apart
 

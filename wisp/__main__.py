@@ -15,6 +15,7 @@ from wisp.teach_waves import WaveSession
 from wisp.camera import Camera, CameraError, choose_camera, list_cameras
 from wisp.config import load, save, settings_path
 from wisp.control import Controller, DryMouse
+from wisp.features import measure as measure_hand
 from wisp.hand_model import load_model
 from wisp.input_win import DoubleClickTime, Mouse, screens, use_real_pixels
 from wisp.pipeline import Pipeline
@@ -99,7 +100,8 @@ def run_teach(camera):
     session = teach.TeachSession(earlier=teach.load_samples(samples_path))
 
     def on_result(result):
-        hand = max(result.hands, key=lambda h: h.score, default=None)
+        # The largest, because the tracker sometimes sees a small ghost on the real hand.
+        hand = max(result.hands, key=lambda h: measure_hand(h, result.aspect).scale, default=None)
         session.add(result.captured_at, hand, result.aspect)
 
     if not completed_lesson(camera, session, on_result):
@@ -144,6 +146,9 @@ def run_setup(camera):
     session.save(recording_path("setup"))
     for what, verdict in report.rows:
         print(f"{what}: {verdict}")
+    if not session.saw_a_hand:
+        print("No hand was seen, so nothing was changed. Run the setup again when you are ready.")
+        return
     save(report.settings, settings_path())
     print("Done. Next, teach Wisp your fingers. It takes 90 seconds.")
 
