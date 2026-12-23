@@ -136,3 +136,23 @@ def test_the_dot_never_takes_a_click_or_the_focus():
     finally:
         overlay.stop()
     assert not any(t.name == "wisp-dot" for t in threading.enumerate())
+
+
+@pytest.mark.parametrize(("message", "wparam", "away"), [
+    (0x02B1, 7, True), (0x02B1, 8, False), (0x02B1, 2, True), (0x02B1, 1, False), (0x0218, 4, True), (0x0218, 0x12, False),
+])  # fmt: skip
+def test_locking_sleeping_and_switching_users_are_noticed(message, wparam, away):
+    told = []
+    tray = Tray(lambda: [], None, None, None, None, "Ctrl+Alt+H", on_away=told.append)
+    tray._handle(0, message, wparam, 0)
+    assert told == [away]
+
+
+def test_waking_up_while_still_locked_is_not_being_back():
+    told = []
+    tray = Tray(lambda: [], None, None, None, None, "Ctrl+Alt+H", on_away=told.append)
+    for message, wparam in [(0x02B1, 7), (0x0218, 4), (0x0218, 0x12)]:
+        tray._handle(0, message, wparam, 0)
+    assert told[-1] is True
+    tray._handle(0, 0x02B1, 8, 0)
+    assert told[-1] is False

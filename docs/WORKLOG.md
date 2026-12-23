@@ -2,6 +2,17 @@
 
 Newest first. Add an entry for every working session, in the same commit as the work. Say what changed, what was checked, and what comes next. Record failures too.
 
+## 2026-12-23: Tuning round, part 2
+
+Yatin's verdict on part 1: it felt fine, but there are still wrong clicks, drags and swipes, and another tool that points from the index finger felt far more accurate. Seven reviews ran side by side: security, design, code, clicks and drags, swipes, tracking, and index finger pointing.
+
+Fixed so far:
+
+- MediaPipe's usage statistics are blocked (D67).
+- The updater is stricter, and an update no longer turns the camera on (D68).
+- The setup and lessons wait for a hand, name the next finger and show their results (D69).
+- One error no longer freezes the window, tracking or control, and the mouse button cannot stay down (D70).
+
 ## 2026-12-23: The README was wrong about telemetry
 
 A security review found that MediaPipe 1.5.0 sends usage statistics to Google: 127 to 190 bytes, 60 seconds after tracking starts and every 60 seconds after that. They hold versions, times and speed, but no pictures and no hand positions. MediaPipe's own package description says so, and makes the developer responsible for consent. The README said "no telemetry" and that the update check was the only network access.

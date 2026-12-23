@@ -81,10 +81,12 @@ def load_model(path):
         with np.load(path, allow_pickle=False) as d:
             if int(d["version"]) != VERSION:
                 return None, "Wisp's hand training is from an older version. Run --teach again."
-            return HandModel(d["mean"], d["spread"], [d[k] for k in ("w1", "b1", "w2", "b2")]), None
+            model = HandModel(d["mean"], d["spread"], [d[k] for k in ("w1", "b1", "w2", "b2")])
+            model.which(np.ones((1, 21, 3)) * np.arange(21)[:, None])  # fails if the shapes do not fit
+            return model, None
     except FileNotFoundError:
         return None, None
-    except (OSError, ValueError, KeyError, EOFError, zipfile.BadZipFile):
+    except (OSError, ValueError, KeyError, IndexError, TypeError, EOFError, zipfile.BadZipFile):
         return None, "Wisp's hand training could not be read. Run --teach again."
 
 

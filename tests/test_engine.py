@@ -190,3 +190,29 @@ def test_quitting_stops_everything(engine):
     engine.turn_on()  # too late, and harmless
     time.sleep(0.05)
     assert running() == []
+
+
+def test_changes_made_while_the_camera_opens_are_not_lost(engine):
+    FakePipeline.slow = 0.1
+    engine.turn_on()
+    wait(lambda: FakePipeline.made)
+    engine.apply(Settings(speed=0.5, camera="USB"))
+    wait(lambda: engine.status == "on" and engine.controller is not None and running() and running()[0].camera == "camera USB")
+    assert engine.controller.settings.speed == 0.5
+    assert len(running()) == 1
+
+
+def test_an_error_while_stopping_does_not_break_the_switch(engine, monkeypatch):
+    def explode(self):
+        self.running = False
+        raise RuntimeError("camera driver")
+
+    engine.turn_on()
+    wait(lambda: engine.status == "on")
+    monkeypatch.setattr(FakePipeline, "stop", explode)
+    engine.turn_off()
+    wait(lambda: engine.pipeline is None)
+    monkeypatch.undo()
+    engine.turn_on()
+    wait(lambda: engine.status == "on")
+    assert len(running()) == 1 and FakeClicks.active == 1

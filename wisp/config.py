@@ -1,7 +1,6 @@
 """Every number that shapes how Wisp feels, and the file that stores changes to them."""
 
 import json
-import math
 import os
 import tomllib
 from dataclasses import dataclass, fields, replace
@@ -10,6 +9,8 @@ from pathlib import Path
 CHOICES = {"hand": ("right", "left", "either"), "anchor": ("pinch", "palm"), "wave_left": ("next", "previous")}
 # The first must be smaller than the second.
 ORDERED = (("pinch_close", "pinch_open"), ("slow_below", "fast_above"))
+
+LARGEST = 100  # for a number, or 100 times its default
 
 
 @dataclass(frozen=True)
@@ -108,6 +109,8 @@ def load(path):
         saved = tomllib.loads(path.read_text("utf-8"))
     except FileNotFoundError:
         return defaults, []
+    except OSError as error:  # another program has it open
+        return defaults, [f"The settings file could not be read ({error.strerror or error}). Using the defaults for now."]
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
         backup = path.with_suffix(".broken.toml")
         path.replace(backup)
@@ -149,7 +152,7 @@ def _fits(name, value, default):
         return isinstance(value, str)
     if isinstance(default, bool) or isinstance(value, bool):
         return isinstance(default, bool) and isinstance(value, bool)
-    return isinstance(value, (int, float)) and math.isfinite(value) and value > 0
+    return isinstance(value, (int, float)) and 0 < value <= max(LARGEST, 100 * default)
 
 
 def _toml(value):

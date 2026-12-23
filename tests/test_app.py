@@ -356,3 +356,50 @@ def test_the_doctor_does_not_name_the_person(monkeypatch, tmp_path):
     monkeypatch.setenv("APPDATA", str(tmp_path))
     shown = next(c.text for c in doctor.checks() if c.name == "Settings")
     assert shown == r"%APPDATA%\Wisp\settings.toml"
+
+
+def test_an_error_does_not_stop_the_window(app, monkeypatch):
+    waits, done = [], []
+    app.window.after = lambda ms, command: waits.append(command)
+    app.window.update_camera = app.window.tick = lambda: None
+
+    def explode():
+        raise RuntimeError("broken")
+
+    app._later(explode)
+    app._later(lambda: done.append(True))
+    app._tick()
+    assert len(waits) == 1 and done == [True]
+    app.window.update_camera = explode
+    app._tick()
+    assert len(waits) == 2
+
+
+def test_settings_that_could_not_be_saved_are_saved_later(app, monkeypatch):
+    refused = [True]
+
+    def fragile(settings, path):
+        if refused[0]:
+            raise PermissionError("a virus scanner has it open")
+        save(settings, path)
+
+    monkeypatch.setattr(app_module, "save", fragile)
+    app.apply(Settings(speed=2.0))
+    now = time.monotonic() + 1
+    app._look_around(now)
+    refused[0] = False
+    app._look_around(now + 3)
+    assert load(settings_path())[0].speed == 2.0
+
+
+def test_wisp_lets_go_of_the_camera_while_the_computer_is_locked(app):
+    app.engine.status = "on"
+    app._away(True)
+    app._away(True)  # locking and then sleeping
+    assert app.engine.calls == ["off"]
+    app.engine.status = "off"
+    app._away(False)
+    assert app.engine.calls == ["off", "on"]
+    app._away(True)
+    app._away(False)
+    assert app.engine.calls == ["off", "on"]  # it was off, so it stays off

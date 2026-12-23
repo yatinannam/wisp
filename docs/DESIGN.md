@@ -35,7 +35,7 @@ Any of these makes v1 a failure even if the feature list is complete:
 ## Constraints
 
 - Windows 11, Intel Core Ultra 5 225U (12 cores, 14 threads), 16 GB RAM, CPU only.
-- Free and offline. Permissive licences preferred. No GPL code in this repo.
+- Free. Works offline: the internet is only used to look for updates, which can be turned off. Permissive licences preferred. No GPL code in this repo.
 - Ask before adding any dependency over 20 MB or with a non-permissive licence.
 - No emojis anywhere: code, interface, docs, commits or pull requests.
 

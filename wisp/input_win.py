@@ -2,6 +2,7 @@
 
 import atexit
 import ctypes
+import threading
 import time
 import winreg
 from collections import namedtuple
@@ -118,9 +119,20 @@ class DoubleClickTime:
             self._changed = False
             _set_double_click_ms(configured_double_click_ms())
 
+LEFT_BUTTON, RIGHT_BUTTON = 0x01, 0x02  # to ask whether they are pressed
+RETRY_S = 0.1  # between tries to release a button
+
+_user32.GetAsyncKeyState.restype = ctypes.c_short
+_user32.GetAsyncKeyState.argtypes = [ctypes.c_int]
+
 
 def buttons_are_swapped():
     return bool(_user32.GetSystemMetrics(SWAPPED_BUTTONS))
+
+
+def main_button_is_pressed():
+    """What Windows thinks, whether Wisp or a real mouse pressed it."""
+    return bool(_user32.GetAsyncKeyState(RIGHT_BUTTON if buttons_are_swapped() else LEFT_BUTTON) & 0x8000)
 
 
 def button_flags(swapped):
@@ -137,6 +149,8 @@ def to_absolute(pixel, start, size):
 class Mouse:
     def __init__(self):
         self.left_is_down = False
+        self._lock = threading.RLock()  # the hotkey can release while tracking presses
+        self._retrying = False
         self._clicked_at, self._clicked = -10.0, (0, 0)  # time and place of the last click
 
     def position(self):
@@ -154,16 +168,32 @@ class Mouse:
         )
 
     def left_down(self):
-        self.left_is_down = True
-        self._send(button_flags(buttons_are_swapped()).left_down)
+        with self._lock:
+            self.left_is_down = True
+            self._send(button_flags(buttons_are_swapped()).left_down)
 
     def left_up(self):
-        self._send(button_flags(buttons_are_swapped()).left_up)
-        self.left_is_down = False
+        with self._lock:
+            self._send(button_flags(buttons_are_swapped()).left_up)
+            self.left_is_down = False
+            if main_button_is_pressed() and not self._retrying:
+                self._retrying = True
+                threading.Thread(target=self._insist, name="wisp-release", daemon=True).start()
+
+    def _insist(self):
+        """Windows ignores Wisp during a UAC prompt, on the lock screen and in administrator windows."""
+        while True:
+            time.sleep(RETRY_S)
+            with self._lock:
+                if self.left_is_down or not main_button_is_pressed():
+                    self._retrying = False
+                    return
+                self._send(button_flags(buttons_are_swapped()).left_up)
 
     def click(self):
-        self.left_down()
-        self.left_up()
+        with self._lock:
+            self.left_down()
+            self.left_up()
         self._clicked_at, self._clicked = time.monotonic(), self.position()
 
     def start_drag(self):
@@ -200,8 +230,9 @@ class Mouse:
 
     def release_all(self):
         """Let go of anything Wisp is holding. Safe to call at any time."""
-        if self.left_is_down:
-            self.left_up()
+        with self._lock:
+            if self.left_is_down:
+                self.left_up()
 
     def _send_keys(self, events):
         """Sent in one go, so nothing else can get in between and no key is left down."""

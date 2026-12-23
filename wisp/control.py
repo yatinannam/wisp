@@ -2,11 +2,12 @@
 
 import threading
 import time
-import traceback
+from collections import deque
 from dataclasses import replace
 
 import numpy as np
 
+from wisp import log
 from wisp.config import Settings
 from wisp.cursor import CursorMover
 from wisp.features import measure
@@ -20,6 +21,7 @@ SAME_HAND_WITHIN = 1.5  # hand sizes a hand can move between two results
 FASTEST = 10.0  # hand sizes per second, so a hand that was out of sight can be further away
 DUPLICATE_WITHIN = 0.5  # closer than this, two hands are one hand found twice
 READINESS = (State.NO_HAND, State.ARMING, State.LOST, State.HOVER)
+MOST_ERRORS, ERRORS_WITHIN_S = 5, 10.0  # after more than this, control stops
 STALLED_AFTER_S = 0.5  # no results for this long means tracking has stopped
 
 
@@ -111,6 +113,7 @@ class Controller:
         self._followed = self._last_points = None
         self._clicked_at = -10.0
         self._error = None
+        self._errors_at = deque(maxlen=MOST_ERRORS)
         self._stopped = False
         self.ignored_side = None  # "left" or "right" while only a hand that is switched off can be seen
         self._now = 0.0  # time of the latest result
@@ -192,9 +195,12 @@ class Controller:
             try:
                 self._handle(result.captured_at, measure_hands(result, self.model) if seen is None else seen)
             except Exception as error:
-                traceback.print_exc()
-                self._error = str(error) or type(error).__name__
+                log.error("Controlling the mouse")
                 self._drop_everything()
+                now = result.captured_at
+                if len(self._errors_at) == MOST_ERRORS and now - self._errors_at[0] < ERRORS_WITHIN_S:
+                    self._error = str(error) or type(error).__name__
+                self._errors_at.append(now)
 
     def stop(self):
         with self._lock:
@@ -461,9 +467,13 @@ class Glider:
                     return
                 self._step += 1
                 part = self._step / GLIDE_STEPS
-                self._mouse.move_to(
-                    *(round(a + (b - a) * part) for a, b in zip(self._start, self._end))
-                )
+                try:
+                    self._mouse.move_to(
+                        *(round(a + (b - a) * part) for a, b in zip(self._start, self._end))
+                    )
+                except Exception:  # the next move must still work
+                    log.error("Moving the pointer")
+                    self._step = GLIDE_STEPS
                 if self._step < GLIDE_STEPS:
                     # Wakes early when a newer target arrives.
                     self._changed.wait(self._pause_s)

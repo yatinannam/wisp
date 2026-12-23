@@ -6,8 +6,8 @@ quick key presses end in the right state.
 """
 
 import threading
-import traceback
 
+from wisp import log
 from wisp.camera import Camera, CameraError, choose_camera, list_cameras
 from wisp.control import Controller
 from wisp.input_win import DoubleClickTime, Mouse, screens as find_screens
@@ -126,27 +126,41 @@ class Engine:
 
     def _start(self):
         pipeline = controller = None
+        settings = self.settings  # they can change while the camera opens
+        double_click = self._double_clicks(settings.double_click_ms)
         try:
-            controller = Controller(self.settings, self.mouse, self._screens or find_screens(), self.model)
+            controller = Controller(settings, self.mouse, self._screens or find_screens, self.model)
             pipeline = self._make_pipeline(
-                self._open_camera(self.settings), on_result=controller.handle, idle_after_s=self.settings.idle_after_s
+                self._open_camera(settings), on_result=controller.handle, idle_after_s=settings.idle_after_s
             )
             pipeline.start()
+            double_click.__enter__()
         except Exception as error:
             if not isinstance(error, CameraError):
-                traceback.print_exc()
+                log.error("Wisp could not start")
+            if pipeline is not None:
+                self._quietly(pipeline.stop)
             if controller is not None:
                 controller.stop()
             self.problem = str(error) or type(error).__name__
             self._wanted = False
             return
-        self._double_click = self._double_clicks(self.settings.double_click_ms)
-        self._double_click.__enter__()
+        self._double_click = double_click
         self.controller, self.pipeline = controller, pipeline
+        if self.settings != settings:
+            controller.apply(self.settings)
+            self._restart = self.settings.camera != settings.camera
 
     def _stop(self):
         controller, pipeline = self.controller, self.pipeline
-        controller.stop()
-        pipeline.stop()
-        self._double_click.__exit__(None, None, None)
+        # One of these failing must not leave the switch and the hotkey without effect.
+        for step in (controller.stop, pipeline.stop, lambda: self._double_click.__exit__(None, None, None)):
+            self._quietly(step)
         self.controller = self.pipeline = None
+
+    @staticmethod
+    def _quietly(step):
+        try:
+            step()
+        except Exception:
+            log.error("Turning off")

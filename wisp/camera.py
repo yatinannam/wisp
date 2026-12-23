@@ -12,9 +12,11 @@ import cv2
 import numpy as np
 from cv2_enumerate_cameras import enumerate_cameras
 
+from wisp import log
 from wisp.stats import RateMeter, SteadyClock
 
-FAILED_READS_BEFORE_REOPEN = 10
+FAILING_S = 0.5  # without a picture, before the camera is opened again
+HANGING_S = 2.0  # for one read. OpenCV can wait 10 seconds.
 
 
 class CameraError(Exception):
@@ -84,10 +86,11 @@ def open_capture(info, width, height, fps):
 class Camera:
     """Reads a camera on its own thread and keeps only the newest frame."""
 
-    def __init__(self, info, width=640, height=480, fps=30, opener=open_capture, retry_s=1.0):
+    def __init__(self, info, width=640, height=480, fps=30, opener=open_capture, retry_s=1.0, find=list_cameras):
         self.info = info
+        self._find = find
         self.status = "starting"  # then "running" or "lost"
-        self._open = lambda: opener(info, width, height, fps)
+        self._open = lambda info: opener(info, width, height, fps)
         self._retry_s = retry_s
         self._capture = None
         self._frame = None
@@ -98,7 +101,7 @@ class Camera:
         self._thread = None
 
     def start(self):
-        self._capture = self._open()
+        self._capture = self._open(self.info)
         if self._capture is None:
             raise CameraError(
                 f'Could not open "{self.info.name}". Close any other app that is using it, '
@@ -129,24 +132,25 @@ class Camera:
         return self._frame is not None and self._frame.number > after
 
     def _run(self):
-        number = failures = 0
+        number, last_good = 0, time.perf_counter()
         try:
             while not self._stopping.is_set():
+                asked = time.perf_counter()
                 ok, image = self._read()
                 now = time.perf_counter()
                 if ok:
-                    number, failures = number + 1, 0
+                    number, last_good = number + 1, now
                     self._rate.tick(now)
                     with self._changed:
                         self._frame = Frame(image, self._clock(now), number)
                         self.status = "running"
                         self._changed.notify_all()
                     continue
-                failures += 1
-                if failures >= FAILED_READS_BEFORE_REOPEN:
+                if now - last_good >= FAILING_S or now - asked >= HANGING_S:
                     self.status = "lost"
+                    log.note("The camera stopped giving pictures")
                     self._reopen()
-                    failures = 0
+                    last_good = time.perf_counter()
                 else:
                     self._stopping.wait(0.01)
         finally:
@@ -161,7 +165,11 @@ class Camera:
     def _reopen(self):
         self._release()
         while self._capture is None and not self._stopping.wait(self._retry_s):
-            self._capture = self._open()
+            # By name, because another camera can have its number after a USB camera was unplugged.
+            info = next((c for c in self._find() if c.name == self.info.name), None)
+            self._capture = self._open(info) if info else None
+        if self._capture is not None:
+            log.note("The camera is back")
 
     def _release(self):
         if self._capture is not None:

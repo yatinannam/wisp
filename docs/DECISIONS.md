@@ -610,3 +610,34 @@ Date: 2026-12-23. Decided by: Claude, after the same review. Extends D63.
 | With administrator rights, the installer had them too | Wisp does not update itself then |
 
 Still open: anyone who takes over the GitHub account can publish an update that every Wisp installs. Signing releases with a key that is not on GitHub would close that. It needs a decision from Yatin, because someone has to keep the key.
+
+## D69. The setup and lessons wait for a hand and show results
+
+Date: 2026-12-23. Decided by: Claude, after a design review.
+
+- The setup starts counting when it sees a hand, not when the window opens. Before, someone who was still sitting down missed the first cues.
+- It names the next finger before each cue, and countdowns round up, so they never show 0 while still running.
+- In the wave lesson only the chosen hand counts.
+- During a lesson the settings window says so, and the switch does nothing, because the lesson needs the camera.
+- Resetting the settings keeps what describes the person or the computer: starting with Windows, updates, finger distances, and that the setup was done.
+
+## D70. One error must not end anything for good
+
+Date: 2026-12-23. Decided by: Claude, after a code review.
+
+| Before | Now |
+|---|---|
+| One error in the window's timer froze the window, and Wisp could not be quit | Each step may fail on its own. The timer always goes on |
+| One error in the tracker ended tracking without a word | A new tracker is started. After three failures in a row Wisp says so |
+| One error while moving the mouse stopped control until a restart | Everything is let go, and control goes on. More than five errors in ten seconds still stop it |
+| If Windows refused to release the button, for example during a UAC prompt, it stayed down | Wisp asks Windows whether the button is still down, and tries again every 0.1 seconds until it is up |
+| Screens were read once, at the start | Read at the start of every move |
+| Settings changed while the camera was opening were lost | They are applied once it is open |
+| A hanging camera took up to 100 seconds to recover | It is opened again after 2 seconds without an answer, or 0.5 seconds of failed pictures |
+| A camera was reopened by number, which can belong to another camera after unplugging | It is found by name |
+| The camera stayed on while the computer was locked | Wisp lets go of it when the computer is locked, sleeps or switches to another person, and comes back if it was on |
+| `Wisp.exe` showed errors to nobody | They are written to `%APPDATA%\Wisp\wisp.log` |
+
+The log is at most two files of 200 KB. It holds errors, camera events and starts. It never holds hand positions, pictures or what the person does, and it is never sent anywhere.
+
+A real mouse button that is held at the moment a Wisp drag ends is also released, because Windows cannot tell the two apart. That is rare, and a stuck button is worse.

@@ -11,6 +11,7 @@ from collections import deque
 
 import numpy as np
 
+from wisp import log
 from wisp.cursor import HandMotion
 
 NOTCH = 120  # wheel units in one click of a real wheel
@@ -151,7 +152,11 @@ class Scroller:
                 while self._is_busy() and not self._stopping:
                     self._changed.wait(TICK_S)
                     now = time.perf_counter()
-                    self.advance(min(now - last, 0.05))
+                    try:
+                        self.advance(min(now - last, 0.05))
+                    except Exception:  # the next scroll must still work
+                        log.error("Scrolling")
+                        self._speed, self._waiting = np.zeros(2), np.zeros(2)
                     last = now
                 if self._stopping:
                     return

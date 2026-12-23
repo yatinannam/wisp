@@ -68,3 +68,22 @@ def test_text_where_a_number_belongs_is_refused(tmp_path):
     path.write_text('speed = "fast"\ncamera = 3\n', "utf-8")
     settings, problems = load(path)
     assert settings == Settings() and len(problems) == 2
+
+
+def test_a_locked_settings_file_does_not_stop_the_start(tmp_path, monkeypatch):
+    path = tmp_path / "settings.toml"
+    path.write_text("speed = 2.0", "utf-8")
+
+    def locked(*_, **__):
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(type(path), "read_text", locked)
+    settings, problems = load(path)
+    assert settings == Settings() and "could not be read" in problems[0]
+
+
+def test_absurd_numbers_are_refused(tmp_path):
+    path = tmp_path / "settings.toml"
+    path.write_text("double_click_ms = 1e300\nspeed = 5000\n", "utf-8")
+    settings, problems = load(path)
+    assert settings == Settings() and len(problems) == 2

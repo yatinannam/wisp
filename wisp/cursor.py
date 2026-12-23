@@ -74,10 +74,14 @@ class CursorMover:
     """Follows the hand from begin() to end(). Positions are in screen pixels."""
 
     def __init__(self, settings, screens):
+        """`screens` is a list, or a function that returns the current ones."""
         self.settings = settings
-        self.screens = screens
+        self._find_screens = screens if callable(screens) else lambda: screens
+        self.screens = self._find_screens()
 
     def begin(self, now, anchor, at):
+        # Screens come and go. For a moment there can be none, and then the last ones have to do.
+        self.screens = self._find_screens() or self.screens
         self._motion = HandMotion(self.settings, now, anchor)
         self._target = self._shown = np.array(at, float)
         self._unit = min(self.screens, key=lambda screen: _gap(screen, at)).height

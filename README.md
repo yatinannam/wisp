@@ -104,7 +104,7 @@ The full list, with what each value does, is in [docs/GESTURES.md](docs/GESTURES
 
 ## Privacy
 
-Camera pictures are processed in memory and never written to disk or sent anywhere. The lessons and `--record` store hand positions only: 21 points per hand, as numbers.
+Camera pictures are processed in memory and never written to disk or sent anywhere. The lessons and `--record` store hand positions only: 21 points per hand, as numbers. Errors are written to `%APPDATA%\Wisp\wisp.log`, without hand positions, and stay on your computer.
 
 Wisp goes online for one thing, the update check. Every 6 hours Wisp asks this repository's GitHub releases for a newer installer. Nothing about you or your camera is sent. **Keep Wisp up to date** in Settings turns the check off. Downloads are only taken from this repository, and are checked against the SHA-256 that GitHub publishes for every file.
 

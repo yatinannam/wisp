@@ -43,7 +43,7 @@ def make_camera():
 
     def make(*captures, **options):
         queue = list(captures)
-        camera = Camera(REAL, opener=lambda *_: queue.pop(0) if queue else None, retry_s=0.01, **options)
+        camera = Camera(REAL, opener=lambda *_: queue.pop(0) if queue else None, retry_s=0.01, find=lambda: [REAL], **options)
         cameras.append(camera)
         return camera
 
@@ -155,3 +155,56 @@ def test_stop_releases_the_camera_and_can_be_repeated(make_camera):
 
 def test_stop_works_before_start(make_camera):
     make_camera(FakeCapture()).stop()
+
+
+def test_a_read_that_hangs_reopens_the_camera_at_once(make_camera, monkeypatch):
+    """OpenCV can wait 10 seconds for a picture, and Wisp used to allow ten of those."""
+    monkeypatch.setattr("wisp.camera.HANGING_S", 0.05)
+    hanging, working = FakeCapture(good=2, delay=0.002), FakeCapture()
+    real_read = hanging.read
+
+    def read():
+        if hanging.reads >= 2:
+            time.sleep(0.06)
+        return real_read()
+
+    hanging.read = read
+    camera = make_camera(hanging, working)
+    camera.start()
+    started = time.monotonic()
+    assert wait_for(lambda: working.reads > 3)
+    assert time.monotonic() - started < 1
+
+
+def test_a_camera_that_comes_back_with_another_number_is_found_by_name():
+    opened, captures = [], [FakeCapture(good=2), FakeCapture()]
+
+    def opener(info, *_):
+        opened.append(info.index)
+        return captures.pop(0)
+
+    now = [CameraInfo(0, "Laptop camera", False), CameraInfo(5, REAL.name, False)]
+    camera = Camera(REAL, opener=opener, retry_s=0.01, find=lambda: now)
+    camera.start()
+    try:
+        assert wait_for(lambda: len(opened) == 2)
+        assert opened == [REAL.index, 5]
+    finally:
+        camera.stop()
+
+
+def test_another_camera_is_never_opened_in_its_place():
+    opened = []
+
+    def opener(info, *_):
+        opened.append(info.name)
+        return FakeCapture(good=2)
+
+    camera = Camera(REAL, opener=opener, retry_s=0.005, find=lambda: [CameraInfo(1, "Laptop camera", False)])
+    camera.start()
+    try:
+        assert wait_for(lambda: camera.status == "lost")
+        time.sleep(0.1)
+        assert opened == [REAL.name]
+    finally:
+        camera.stop()

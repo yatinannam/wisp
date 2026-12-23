@@ -13,7 +13,7 @@ import threading
 import time
 from pathlib import Path
 
-from wisp import __version__
+from wisp import __version__, log
 from wisp.camera import list_cameras
 from wisp.config import load, save, settings_path
 from wisp.engine import Engine
@@ -29,7 +29,7 @@ from wisp.updates import Updater, default_folder
 
 FAST_MS, SLOW_MS = 33, 200
 QUIET_BEFORE_UPDATE_S = 600  # with no hand in view and the window closed
-SAVE_AFTER_S = 0.5
+SAVE_AFTER_S, SAVE_AGAIN_S = 0.5, 1.0
 TOAST_S = 1.6
 BLOCKED = "Windows blocks Wisp here (administrator window)"
 NO_WINDOW = 0x08000000
@@ -61,13 +61,14 @@ class App:
         self._warning = None
         self._told = None  # the problem the person already knows about
         self._said_goodbye = False
-        self._teaching = False
+        self._teaching = self._was_on = False
         self._closing = False
         self._icon = None
         self._next_slow = 0.0
         self.tray = Tray(
             self._menu, on_click=lambda: self._later(self.window.show), on_hotkey=self.toggle,
             on_show=lambda: self._later(self.window.show), on_quit=self._quit_for_installer, hotkey=self.settings.hotkey,
+            on_away=self._away,
         )  # fmt: skip
         self.overlay = Overlay(self._look)
         self.window = window(self)
@@ -165,15 +166,34 @@ class App:
         self.quit()
 
     def _tick(self):
-        while not self._todo.empty():
-            self._todo.get()()
-        now = time.monotonic()
-        self.window.update_camera()
-        if now >= self._next_slow:
-            self._next_slow = now + SLOW_MS / 1000
-            self._look_around(now)
-            self.window.tick()
-        self.window.after(FAST_MS, self._tick)
+        # Whatever goes wrong here, there must be a next time: quitting depends on it.
+        try:
+            while not self._todo.empty():
+                self._try(self._todo.get())
+            now = time.monotonic()
+            self._try(self.window.update_camera)
+            if now >= self._next_slow:
+                self._next_slow = now + SLOW_MS / 1000
+                self._try(lambda: self._look_around(now))
+                self._try(self.window.tick)
+        finally:
+            self.window.after(FAST_MS, self._tick)
+
+    @staticmethod
+    def _try(command):
+        try:
+            command()
+        except Exception:
+            log.error("In the window")
+
+    def _away(self, away):
+        """The computer was locked, goes to sleep or changes hands: let go of the camera until it is back."""
+        if away and self.engine.status != "off" and not self._was_on:
+            self._was_on = True
+            self.engine.turn_off()
+        elif not away and self._was_on:
+            self._was_on = False
+            self.engine.turn_on()
 
     def _look_around(self, now):
         if self._save_at is not None and now >= self._save_at:
@@ -209,8 +229,12 @@ class App:
 
     def _save_now(self):
         if self._save_at is not None:
-            self._save_at = None
-            save(self.settings, settings_path())
+            try:
+                save(self.settings, settings_path())
+                self._save_at = None
+            except OSError:  # another program has the file open
+                log.error("Saving the settings")
+                self._save_at = time.monotonic() + SAVE_AGAIN_S
 
     def _later(self, command):
         self._todo.put(command)
@@ -287,6 +311,8 @@ def run(show_window=True, updated=False, stay_off=False):
             only.show_the_other()
             return 0
         use_real_pixels()
+        log.start(settings_path().parent)
+        log.note(f"Wisp {__version__} started")
         App().run(show_window, updated, stay_off)
         return 0
     finally:
