@@ -18,6 +18,7 @@ Fixed so far:
 - New: pointing with the index finger, as a choice in Settings (D74).
 - The dot shows what a pinch would do next, confirms clicks, and names desktop switches (D75).
 - Home shows problems and "Go on", "That was wrong" keeps the last 20 seconds, and more settings (D76).
+- A failed update keeps the old version and starts it again (D77).
 
 ## 2026-12-23: The README was wrong about telemetry
 

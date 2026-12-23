@@ -8,6 +8,14 @@ $app = Join-Path $work 'dist\wisp'
 $version = (Select-String -Path "$root\pyproject.toml" -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
 $installer = Join-Path $work "dist\wisp-setup-$version.exe"
 
+# Ship exactly the packages in uv.lock, which has a hash for each. Fix a difference with: uv sync --locked
+$env:UV_PROJECT_ENVIRONMENT = Join-Path $work 'venv'
+Push-Location $root
+uv sync --locked --check --quiet
+$same = $LASTEXITCODE -eq 0
+Pop-Location
+if (-not $same) { throw 'The environment differs from uv.lock.' }
+
 & $python -m PyInstaller --noconfirm --log-level ERROR --distpath "$work\dist" --workpath "$work\build" "$root\packaging\wisp.spec"
 if ($LASTEXITCODE -ne 0) { throw 'PyInstaller failed.' }
 & $python "$root\packaging\licences.py" "$app\licences"

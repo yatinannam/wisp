@@ -134,7 +134,7 @@ def test_installing_starts_the_installer_quietly(tmp_path, monkeypatch):
 def test_the_installer_understands_how_to_restart():
     script = (Path(__file__).parents[1] / "packaging" / "installer.nsi").read_text("utf-8")
     assert '"/RESTART" $R1' in script and '"=off"' in script
-    assert "--hidden --updated --off" in script
+    assert "--hidden $0 --off" in script and 'StrCpy $0 "--updated"' in script
 
 
 def test_a_blocked_installer_is_reported(tmp_path):

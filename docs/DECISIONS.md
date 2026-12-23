@@ -766,3 +766,20 @@ Date: 2026-12-23. Decided by: Claude, after a design review.
 "That was wrong" keeps the last 20 seconds in memory while Wisp is on, and writes them only when asked. The file has hand positions, what Wisp did, and the settings without the camera's name and the hotkey. It is never sent. A list of recent actions with a button for each was considered and left out: twenty seconds hold them all.
 
 Left for later: lessons drawn in the style of the window, screen reader support (tkinter offers none), and undoing a single setting.
+
+## D77. A failed update keeps the old version
+
+Date: 2026-12-23. Decided by: Claude, after a security review. Corrects D60, which said this was already so.
+
+The installer deleted the old version before it unpacked the new one. A full disk, a virus scanner or a power cut in between would have left no Wisp at all. And when a file was in use, the update stopped but nothing started Wisp again.
+
+Now everything is unpacked next to the old version first. Then the two folders are swapped, and the old one is deleted last. After any failure the old version starts again, and stays off if it was off. `packaging/test_installer.ps1` tries all of this with a stand-in for Wisp.
+
+The build also stops if the installed packages differ from `uv.lock`.
+
+Considered and left as they are:
+
+- `WISP_UPDATES` still works in the released app, only for this computer. A program that can set it can already do anything the user can.
+- After a hard crash during a drag the button can stay down until the next click. Wisp cannot tell at its next start whether the button is really held.
+
+Open, because it needs Yatin: signing updates with a key of our own. Today anyone who gets into the GitHub account can send a program to every Wisp.

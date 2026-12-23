@@ -9,6 +9,7 @@
 | [RESEARCH.md](RESEARCH.md) | Findings about libraries and other projects, with sources | Something new is learned |
 | [TOOLING.md](TOOLING.md) | Development tools and how to set them up | A tool is added or changed |
 | [RELEASING.md](RELEASING.md) | How the installer is built and published | The build or the release steps change |
+| [pictures/](pictures/) | Drawings of the gestures for the README, made by `packaging/make_gesture_pictures.py` | The drawings in `wisp/widgets.py` change |
 | [plans/](plans/) | Step-by-step plan for each milestone | A milestone starts or a step is done |
 | [BRIEF.md](BRIEF.md) | The original request, word for word | Never |
 
