@@ -13,6 +13,7 @@ POSE_S = 0.1  # the pose must be there, or gone, for this long
 HOLD_S = 0.15  # opening the fingers moves the hand, so the pointer waits this long after a pinch
 CATCH_UP = 0.3  # of a fast movement can go into closing the gap that slow movement left
 WIDEST_GAP = 0.2  # screen heights
+FURTHEST_BACK = 0.1  # screen heights
 
 
 class PointingPose:
@@ -73,7 +74,18 @@ class FingerMover(CursorMover):
 
     def go_back(self, now, seconds):
         """Return to where the pointer was before the fingers began to close, and stay there."""
-        self._shown = self._target = self._shown_at(now - seconds)
-        self._gap = np.zeros(2)
+        back = self._shown_at(now - seconds) - self._shown
+        limit = FURTHEST_BACK * self._unit  # a pinch in the middle of a fast movement was not aimed at all
+        self._shown = self._shown + back * min(1, limit / max(float(np.linalg.norm(back)), 1e-9))
+        self._stay()
         self._remember(now)
         return self._pixels()
+
+    def end(self, now, opened_at=None):
+        point = super().end(now, opened_at)
+        self._stay()
+        return point
+
+    def _stay(self):
+        """Forget what the opening or closing fingers added, or the next movement would begin with a jump."""
+        self._target, self._gap = self._shown.copy(), np.zeros(2)

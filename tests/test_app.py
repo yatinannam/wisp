@@ -19,7 +19,8 @@ class FakeEngine:
         self.status, self.state, self.hint, self.problem, self.pipeline, self.model = "off", None, None, None, None, None
         self.mouse = SimpleNamespace(release_all=lambda: None)
         self.error = None
-        self.controller = SimpleNamespace(toggle_pause=lambda: self.calls.append("pause"), paused=True, recent=LastSeconds())
+        self.controller = SimpleNamespace(toggle_pause=lambda: self.calls.append("pause"), paused=True)
+        self.recent = LastSeconds()
         self.applied, self.calls = None, []
 
     @property
@@ -206,7 +207,7 @@ def test_the_last_seconds_are_kept_only_when_asked(app):
 
     app.settings = Settings(camera="Living room", speed=0.7)
     app.engine.status = "on"
-    recent = app.engine.controller.recent
+    recent = app.engine.recent
     assert not app.that_was_wrong() and app.recordings() == (0, 0)
     for i in range(900):  # 30 seconds
         recent.add(TrackResult(i, i / 30, i / 30, (hand(),), ASPECT))
@@ -224,6 +225,35 @@ def test_the_last_seconds_are_kept_only_when_asked(app):
     assert "Living room" not in file.read_text("utf-8")  # names of cameras are nobody's business
     app.delete_recordings()
     assert app.recordings() == (0, 0)
+
+
+def test_no_update_installs_while_the_computer_is_locked(app):
+    """Wisp is off then, and the new one would stay off."""
+    installed = []
+    app.quit = lambda: None
+    app.updater = SimpleNamespace(status="ready", version="9.0", install=lambda **how: installed.append(how) or True)
+    app.engine.status = "on"
+    app._away(True)
+    app.engine.status = "off"
+    now = time.monotonic()
+    app._maybe_update(now)
+    app._maybe_update(now + 5000)
+    assert installed == []
+    app._away(False)
+    app.engine.status = "on"
+    app._maybe_update(now + 5700)
+    assert installed == [{"restart": True, "stay_off": False, "asked": False}]
+
+
+def test_the_finger_lesson_counts_as_saved_positions(app):
+    file = settings_path().with_name("hand_samples.npz")
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_bytes(b"12345")
+    model = settings_path().with_name("hand_model.npz")
+    model.write_bytes(b"what Wisp learned")
+    assert app.recordings() == (1, 5)
+    app.delete_recordings()
+    assert app.recordings() == (0, 0) and model.exists()
 
 
 def test_going_on_from_the_window_never_pauses(app):

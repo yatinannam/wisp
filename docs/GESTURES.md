@@ -120,6 +120,8 @@ The middle finger, waves and the fist work as always. The pointer stands still d
 - Slow movement has less than half of that gain, for precision, and falls behind by up to 0.2 screen heights. Fast movement catches up, by at most 30% of its own size.
 - Every start begins from where the pointer is, so it never jumps. Pushing past an edge of the screen moves the whole area along.
 - The pointer follows the base of the index finger (the middle of landmarks 5 and 6), which a pinch hardly moves. `finger_point = "tip"` follows its upper joints (6, 7 and 8).
+- A pinch takes the pointer back by at most 0.1 screen heights.
+- The thumb may rest on the folded middle finger. While the hand points, its middle finger cannot pinch. In 13 recorded middle finger pinches the ring finger stayed straight, so those never looked like pointing at their start.
 - After a pinch the pointer waits 150 ms, because opening the fingers moves the hand.
 - If a real mouse moves the pointer, pointing goes on from there.
 

@@ -19,6 +19,30 @@ Fixed so far:
 - The dot shows what a pinch would do next, confirms clicks, and names desktop switches (D75).
 - Home shows problems and "Go on", "That was wrong" keeps the last 20 seconds, and more settings (D76).
 - A failed update keeps the old version and starts it again (D77).
+- `tools/targets.py`, a page of targets that measures time and wrong clicks, to compare ways of pointing.
+
+Checked:
+
+- All 881 automated tests pass. New rules were also run against the old code, to see their tests fail there.
+- The normal way of pointing gives the same clicks, drags, scrolls and movements in both recordings, before and after the new mode.
+- `packaging/test_installer.ps1`: 16 checks, among them a file in use, a running lesson and a failure while unpacking.
+- The packaged 0.3.0 tracked for three minutes and opened no network connection. The usage statistics would have gone out after one.
+- Measured on the packaged app with the camera: 30.5 FPS, 4 to 7% CPU, 27 ms from picture to result in the middle and 53 ms at worst (95%). Hardly any hand was in view, so the delay with a hand is still to be measured.
+- The settings window, light and dark, at two sizes, with a stand-in engine.
+
+Not tested:
+
+- Everything new with a real hand: pointing with the finger above all, but also the new rules for clicks and waves.
+- An update from the real GitHub page, and starting with Windows in the installed app.
+- The camera letting go when the computer is locked or sleeps.
+
+Went wrong:
+
+- A review of the new code found twelve mistakes before anyone used it. The worst: after a pointing hand left the picture, Wisp did not react to any hand until it was turned off and on. My tests had only lost the hand for two pictures.
+- One commit went in with a failing test and was corrected right after.
+- `uv.lock` still had the version from before 0.1.0. The packages were right.
+
+Next: Yatin tries both ways of pointing, with the target page, and says which clicks in the old recording were meant. Then 0.3.0 can be published. Waiting for Yatin's decision: signed updates with our own key.
 
 ## 2026-12-23: The README was wrong about telemetry
 

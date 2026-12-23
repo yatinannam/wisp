@@ -106,7 +106,7 @@ class Controller:
     Either hand can be used. The first to pinch has control until it lets go.
     """
 
-    def __init__(self, settings, mouse, screens, model=None, scroller=None):
+    def __init__(self, settings, mouse, screens, model=None, scroller=None, recent=None):
         self._mouse = mouse
         self.model = model  # a trained HandModel, if there is one
         self._mover = CursorMover(settings, screens)
@@ -126,7 +126,7 @@ class Controller:
         self._confirmed = None, -10.0  # the last click, for the dot, and when by the clock
         self._switched_to = None  # what the last wave did
         self._last_wave = None  # time, 1 for right or -1 for left. Outlives the hand that made it.
-        self.recent = LastSeconds()
+        self.recent = recent or LastSeconds()
         self._error = None
         self._errors_at = deque(maxlen=MOST_ERRORS)
         self._stopped = False
@@ -199,6 +199,8 @@ class Controller:
     def apply(self, settings):
         with self._lock:
             changes_pointer = settings.pointer != self.settings.pointer
+            if settings.finger_point != self.settings.finger_point:
+                self._moving = False  # begin again from where the pointer is
             self.settings = self._mover.settings = self._finger.settings = self._scroller.settings = settings
             for follower in self._followers:
                 follower.apply(settings)
@@ -309,8 +311,9 @@ class Controller:
             self._moving = False
         elif not self._moving or self._was_moved_by_someone():
             self._glider.finish()
-            self._finger.begin(now, anchor, self._mouse.position())
-            self._moving, self._sent = True, None
+            self._sent = self._mouse.position()
+            self._finger.begin(now, anchor, self._sent)
+            self._moving = True
         elif pinched and before not in PINCHING:
             self._caught_page = self._scroller.catch()
             self._show(self._finger.go_back(now, self.settings.finger_back_ms / 1000))
@@ -470,7 +473,8 @@ class Controller:
 
     def _choose_active(self, now):
         def wants_control(follower):
-            return follower.machine.state in PINCHING or (self._points and follower.pose.is_on)
+            state = follower.machine.state
+            return state in PINCHING or (self._points and follower.pose.is_on and state is not State.NO_HAND)
 
         if self._active and not wants_control(self._active) and self._active.machine.state is not State.LOST:
             self._active, self._moving = None, False

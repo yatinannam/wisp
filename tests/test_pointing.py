@@ -219,3 +219,82 @@ def test_only_the_index_finger_straight_is_pointing():
     for other in (open_hand(), posed_hand((0, 1)), posed_hand((1,)), fist(), hand()):
         assert not measure(other, ASPECT).is_pointing
     assert not features().is_pointing
+
+
+@pytest.mark.parametrize("pinch", [0.7, 0.1])
+def test_a_hand_that_leaves_the_picture_can_come_back(finger, pinch):
+    """The hand that was gone must not keep control."""
+    finger.go(0.5, by=(0.2, 0), pinch=pinch)
+    for _ in range(30):
+        finger.send(None)
+    assert not finger.mouse.left_is_down and finger.controller.state is State.NO_HAND
+    finger.go(0.6)
+    before, events = finger.mouse.position(), len(finger.mouse.events)
+    assert finger.go(0.4, by=(0.4, 0))[0] > before[0] + 100
+    finger.go(0.2, pinch=0.1)
+    finger.go(0.4)
+    assert "click" in finger.mouse.events[events:]
+
+
+def folded(reach, thumb_on_it=True):
+    """Pointing, with the middle finger folded this far and the thumb resting on it."""
+    def pose(pinch, at, size):
+        found = pointing_hand(pinch, at, size=size)
+        found.points[12] = found.points[0] + reach * (found.points[10] - found.points[0])
+        if thumb_on_it:
+            found.points[4] = found.points[12] + np.array([0.01, 0, 0], np.float32)
+        return found
+    return pose
+
+
+@pytest.mark.parametrize("reach", [0.6, 0.8, 0.88, 0.95])
+def test_a_thumb_on_a_loosely_folded_middle_finger_does_nothing(finger, reach):
+    before = finger.mouse.position()
+    finger.go(1.5, pose=folded(reach))
+    assert finger.buttons == [] and finger.controller.state is State.MOVE
+    assert finger.go(0.4, by=(0.4, 0), pose=folded(reach))[0] > before[0] + 100
+
+
+def test_a_thumb_that_is_early_ends_up_pointing():
+    """The thumb meets the middle finger while the hand still closes to a pointing one."""
+    play = Finger()
+    play.go(0.5, pose=lambda pinch, at, size: hand(1.0, at, size))
+    play.go(0.1, pose=lambda pinch, at, size: hand(0.8, at, size, middle=0.1))
+    play.go(1.2, pose=folded(0.8))
+    before = play.mouse.position()
+    play.go(0.5, by=(0.4, 0), pose=folded(0.8))
+    assert play.buttons == [] and play.mouse.position()[0] > before[0] + 100
+
+
+def test_a_moving_mouse_is_never_pulled_back(finger):
+    finger.go(0.3)
+    for i in range(30):
+        finger.mouse.move_to(960 + 10 * i, 540)
+        finger.go(1 / 30)
+        assert finger.mouse.position() == (960 + 10 * i, 540)
+
+
+@pytest.mark.parametrize("nudge", [0.05, 0.1])
+def test_the_pointer_stays_where_something_was_dropped(finger, nudge):
+    finger.go(0.2, pinch=0.1)
+    finger.go(0.5, by=(0.6, 0), pinch=0.1)
+    finger.go(0.4, pinch=0.1)
+    for gap in (0.19, 0.2, 0.205, 0.21, 0.45, 0.6, 0.7):  # opening slowly pushes the hand
+        finger.go(1 / 30, by=(nudge / 7, 0), pinch=gap)
+    while finger.mouse.left_is_down:
+        finger.go(1 / 30)
+    dropped = finger.mouse.position()
+    assert finger.go(0.6) == pytest.approx(dropped, abs=3)
+
+
+def test_a_pinch_in_a_fast_movement_does_not_throw_the_pointer_far_back(finger):
+    finger.go(0.3, by=(1.2, 0))
+    before = finger.mouse.position()
+    finger.go(0.1, pinch=0.1)
+    assert abs(finger.mouse.position()[0] - before[0]) < 0.12 * SCREENS[0].height
+
+
+def test_changing_the_point_to_follow_does_not_jump(finger):
+    before = finger.go(0.3)
+    finger.controller.apply(Settings(glide=False, pointer="finger", finger_point="tip"))
+    assert finger.go(0.3) == pytest.approx(before, abs=3)

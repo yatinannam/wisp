@@ -19,7 +19,7 @@ from wisp.features import measure as measure_hand
 from wisp.hand_model import load_model
 from wisp.input_win import DoubleClickTime, Mouse, screens, use_real_pixels
 from wisp.pipeline import Pipeline
-from wisp.recorder import Recorder, recording_path
+from wisp.recorder import SAMPLES, Recorder, recording_path
 from wisp.stats import CpuMeter
 
 
@@ -96,7 +96,7 @@ def run_debug(camera, args, record_to):
 
 def run_teach(camera):
     use_real_pixels()
-    samples_path = hand_model_path().with_name("hand_samples.npz")
+    samples_path = hand_model_path().with_name(SAMPLES)
     session = teach.TeachSession(earlier=teach.load_samples(samples_path))
 
     def on_result(result):

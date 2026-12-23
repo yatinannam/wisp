@@ -58,6 +58,7 @@ FALLS_3D = 0.06  # a finger that only passed the thumb fell by 0.02, real taps b
 # The tracker sometimes puts the index fingertip on the middle one for a frame or two, 6 cm from where it is.
 MIXED_UP, JUMPED = 0.22, 0.2  # so close, and by so much closer than in the frame before
 MIXED_UP_MS = 200  # it tends to happen again soon
+POINTS_MS = 150
 
 
 class GestureMachine:
@@ -76,6 +77,7 @@ class GestureMachine:
         self._votes = []  # which finger it looks like, one per frame of this pinch
         self._other_finger_since = None
         self._can_be_tap = False
+        self._points_since = None
         self._index_only = False  # the middle finger was folded, so it cannot be the one that pinches
         self._tap_move_max = settings.tap_move_max
         self._move_ended_at = -1.0
@@ -189,6 +191,8 @@ class GestureMachine:
         elif self.state is State.HOVER:
             if self._pinch.just_closed:
                 self._press(now, f)
+        elif self._points_by_now(now, f):
+            self.let_go(now)
         elif self.state is State.PRESSED:
             if self._fist_since is not None and _ms(now - self._fist_since) >= FIST_MS:
                 self.let_go(now)
@@ -210,7 +214,7 @@ class GestureMachine:
             self._pinch.forget()
             return
         # The thumb may rest on the folded middle finger.
-        index_only = self._index_only if pinching else f.middle_curled
+        index_only = self._index_only if pinching else self._only_index(f)
         gap = f.pinch if index_only else min(f.pinch, f.middle_pinch)
         release_ms = {
             State.MOVE: s.move_release_ms,
@@ -218,6 +222,21 @@ class GestureMachine:
             State.DRAG: s.drag_release_ms,
         }.get(self.state)
         self._pinch.update(now, gap, release_ms, is_sure=self._is_sure(now, f))
+
+    def _only_index(self, f):
+        """The thumb may rest on a folded middle finger. When pointing, a loosely folded one counts too."""
+        return f.middle_curled or (self._points and f.is_pointing)
+
+    def _points_by_now(self, now, f):
+        """The thumb met the middle finger while the hand was still closing to a pointing one: not a pinch at all.
+
+        In 13 recorded middle finger pinches the ring finger stayed straight, so they do not look like pointing.
+        """
+        if not (self._points and f.is_pointing and self._is_middle_finger()):
+            self._points_since = None
+        elif self._points_since is None:
+            self._points_since = now
+        return self._points_since is not None and _ms(now - self._points_since) >= POINTS_MS
 
     def _is_sure(self, now, f):
         """Whether the fingers of a still pinch can really be opening."""
@@ -249,7 +268,7 @@ class GestureMachine:
     def _press(self, now, f):
         s = self._settings
         self._votes = [f.which]
-        self._index_only = f.middle_curled
+        self._index_only, self._points_since = self._only_index(f), None
         self._depth.press(_depths(f))
         self._closed_palm = f.palm
         self._closed_at, self._settled_at, self._moved = _grips(f), None, False

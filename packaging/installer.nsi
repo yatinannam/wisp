@@ -84,10 +84,27 @@ Function StartAgain
   ${EndIf}
 FunctionEnd
 
+; Virus scanners hold on to files for a moment, above all to new ones. The error flag says that it never worked.
+!macro PatientRename FROM TO
+  StrCpy $1 0
+  ${Do}
+    ClearErrors
+    Rename "${FROM}" "${TO}"
+    ${IfNot} ${Errors}
+      ${ExitDo}
+    ${EndIf}
+    Sleep 500
+    IntOp $1 $1 + 1
+    SetErrors
+  ${LoopUntil} $1 > 9
+!macroend
+
 ; The old version is still there, so go on with that one.
 Function GoBack
   SetOutPath "$TEMP"
-  RMDir /r "$INSTDIR.new"
+  ${If} ${FileExists} "$INSTDIR\Wisp.exe"  ; otherwise the new one may be all there is
+    RMDir /r "$INSTDIR.new"
+  ${EndIf}
   StrCpy $0 ""
   Call StartAgain
 FunctionEnd
@@ -97,26 +114,43 @@ Function .onInstFailed  ; for example because the disk is full
   Call GoBack
 FunctionEnd
 
-; Windows refuses to rename a folder while a program in it runs. So either the whole old
-; version is put aside, or nothing is.
+; Nobody can write to a program that runs. $2 becomes 1 if one of ours does, for example a lesson, which
+; has no icon to ask. Windows may still rename its folder, and then its files would go one by one.
+!macro LookAt FILE
+  ${If} ${FileExists} "${FILE}"
+    ClearErrors
+    FileOpen $3 "${FILE}" a
+    ${If} ${Errors}
+      StrCpy $2 1
+    ${Else}
+      FileClose $3
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+; Either the whole old version is put aside, or nothing is.
 !macro PutAside UN
 Function ${UN}PutAside
   Call ${UN}CloseWisp
   ${If} ${FileExists} "$INSTDIR\*.*"
     RMDir /r "$INSTDIR.old"
     StrCpy $1 0
-    ${Do}  ; virus scanners hold on to files for a moment
-      ClearErrors
-      Rename "$INSTDIR" "$INSTDIR.old"
-      ${IfNot} ${Errors}
+    ${Do}
+      StrCpy $2 0
+      !insertmacro LookAt "$INSTDIR\Wisp.exe"
+      !insertmacro LookAt "$INSTDIR\wisp-console.exe"
+      ${If} $2 == 0
         ${ExitDo}
       ${EndIf}
       Sleep 500
       IntOp $1 $1 + 1
     ${LoopUntil} $1 > 6
+    ${If} $2 == 0
+      !insertmacro PatientRename "$INSTDIR" "$INSTDIR.old"
+    ${EndIf}
     ${If} ${FileExists} "$INSTDIR\*.*"
       Call ${UN}GoBack
-      MessageBox MB_ICONSTOP "Wisp is still running. Quit it from its icon beside the clock, then try again." /SD IDOK
+      MessageBox MB_ICONSTOP "Wisp or one of its lessons is still running. Close it, then try again." /SD IDOK
       SetErrorLevel 2
       Quit
     ${EndIf}
@@ -138,10 +172,9 @@ Section "Wisp"
   ${EndIf}
   SetOutPath "$TEMP"  ; a folder cannot be renamed while it is the current one
   Call PutAside
-  ClearErrors
-  Rename "$INSTDIR.new" "$INSTDIR"
+  !insertmacro PatientRename "$INSTDIR.new" "$INSTDIR"
   ${If} ${Errors}
-    Rename "$INSTDIR.old" "$INSTDIR"
+    !insertmacro PatientRename "$INSTDIR.old" "$INSTDIR"
     Abort
   ${EndIf}
   RMDir /r "$INSTDIR.old"

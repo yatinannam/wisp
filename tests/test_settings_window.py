@@ -419,6 +419,13 @@ def test_the_window_never_says_all_is_well_when_it_is_not(opened, warning, headl
     assert window._title.cget("text") == "Wisp is on"
 
 
+def test_a_slow_camera_does_not_hide_the_pause(opened):
+    window, app = opened
+    app.engine.status, app.engine.state, app.warning = "on", State.PAUSED, low_light_warning(15, 60)
+    window.tick()
+    assert window._title.cget("text") == "Wisp is paused" and window._go_on.winfo_manager()
+
+
 def test_saved_positions_are_only_deleted_after_a_second_press(opened):
     window, app = opened
     button(window, "Keep").invoke()

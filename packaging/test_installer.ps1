@@ -34,6 +34,15 @@ Section
 SectionEnd
 "@ -Encoding ascii
     & $nsis /V1 "$work\app.nsi"
+    Set-Content "$work\lesson.nsi" @"
+SilentInstall silent
+RequestExecutionLevel user
+OutFile "$work\$version\wisp-console.exe"
+Section
+  Sleep 30000
+SectionEnd
+"@ -Encoding ascii
+    & $nsis /V1 "$work\lesson.nsi"
     & $nsis /V1 "/DNAME=$name" "/DVERSION=$version" "/DSOURCE=$work\$version" "/DOUTPUT=$work\setup-$version.exe" "$PSScriptRoot\installer.nsi"
     if ($LASTEXITCODE -ne 0) { throw 'NSIS failed.' }
 }
@@ -61,6 +70,13 @@ try {
     Assert-That 'a file in use stops the update' ($code -eq 2)
     Assert-That 'the old version is still complete' ((Get-Installed) -eq '1.0.0' -and (Test-Path "$app\Wisp.exe"))
     Assert-That 'the old version starts again' ((Get-Started) -eq '--hidden')
+
+    $lesson = Start-Process "$app\wisp-console.exe" -PassThru
+    $code = Install-Version '2.0.0' '/RESTART'
+    $wasRunning = -not $lesson.HasExited
+    Stop-Process $lesson
+    Assert-That 'a running lesson stops the update' ($wasRunning -and $code -eq 2 -and (Get-Installed) -eq '1.0.0')
+    Assert-That 'and loses no file' ((Test-Path "$app\Uninstall.exe") -and (Test-Path "$app\wisp-console.exe") -and -not (Test-Path "$app.old"))
 
     Set-Content "$app.new" 'a file where the new version should go'
     $code = Install-Version '2.0.0' '/RESTART=off'

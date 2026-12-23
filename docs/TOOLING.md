@@ -56,6 +56,7 @@ uv sync
 | `uv run python -m wisp` | Starts the app: window, tray icon, hotkey and the dot by the pointer. `--hidden` starts it without the window. |
 | `uv run python -m wisp --doctor` | Checks the camera, the light, the speed and the settings, and says what to do about problems |
 | `uv run python packaging/make_icon.py` | Writes `wisp/wisp.ico` again, after a change to the icon |
+| `uv run python tools/targets.py finger` | A page of targets to click while Wisp is on. Writes the time and the wrong clicks to `%LOCALAPPDATA%\wisp\targets`. The name (`pinch`, `finger`, `mouse`) only labels the round, `--results` compares them. |
 | `uv run python -m wisp --debug` | Opens the camera window with the hand and numbers drawn on it. Esc, Q or the close button ends it. |
 | `uv run python -m wisp --debug --control` | Same window, and your hand works the real mouse |
 | `uv run python -m wisp --setup` | The guided setup of about a minute: spot, pinches and reach. Saves hand positions as `recordings/setup.json`. |

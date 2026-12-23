@@ -11,6 +11,9 @@ from wisp.config import settings_path
 from wisp.tracker import Hand, TrackResult
 
 
+SAMPLES = "hand_samples.npz"  # from the finger lesson, so that the next one can add to them
+
+
 def recording_path(name):
     if not re.fullmatch(r"[\w-]+", name):
         raise ValueError("A recording name can only use letters, numbers, - and _.")
@@ -84,8 +87,9 @@ class LastSeconds:
 
 
 def saved_recordings():
-    """The files with hand positions on this computer."""
-    return sorted((settings_path().parent / "recordings").glob("*.json"))
+    """The files with hand positions on this computer. What Wisp learned from them is not one."""
+    folder = settings_path().parent
+    return [*sorted((folder / "recordings").glob("*.json")), *folder.glob(SAMPLES)]
 
 
 def _rounded(points):

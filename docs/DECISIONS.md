@@ -773,7 +773,7 @@ Date: 2026-12-23. Decided by: Claude, after a security review. Corrects D60, whi
 
 The installer deleted the old version before it unpacked the new one. A full disk, a virus scanner or a power cut in between would have left no Wisp at all. And when a file was in use, the update stopped but nothing started Wisp again.
 
-Now everything is unpacked next to the old version first. Then the two folders are swapped, and the old one is deleted last. After any failure the old version starts again, and stays off if it was off. `packaging/test_installer.ps1` tries all of this with a stand-in for Wisp.
+Now everything is unpacked next to the old version first. Then the two folders are swapped, and the old one is deleted last. After any failure the old version starts again, and stays off if it was off. Nothing is replaced while Wisp or a lesson still runs: Windows does not prevent that by itself, as D60 assumed. No update installs while the computer is locked, because Wisp is only off for that time. `packaging/test_installer.ps1` tries all of this with a stand-in for Wisp.
 
 The build also stops if the installed packages differ from `uv.lock`.
 

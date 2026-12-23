@@ -96,8 +96,8 @@ def status(engine, hand, teaching=False, pointer="pinch", warning=None):
         return "off", "off", "Wisp is off", "Your camera is off too."
     if engine.status == "starting" or state is None:
         return "on", "starting", "Starting", "Opening your camera. This can take a few seconds."
-    if warning:
-        slow = warning.startswith("Camera is slow")
+    slow = bool(warning) and warning.startswith("Camera is slow")
+    if warning and not (slow and state is State.PAUSED):
         picture = slow or "camera" in warning.lower()
         headline = "The camera is slow" if slow else "No picture from the camera" if picture else "Wisp needs a restart"
         return "paused" if slow else "problem", "problem", headline, warning
@@ -486,7 +486,7 @@ class SettingsWindow(ctk.CTk):
         startup = self._app.startup
         if not startup.is_possible():
             return
-        row = self._row(card, "Start with Windows", "Wisp then waits beside the clock.")
+        row = self._row(card, "Start with Windows", "The camera turns on too, unless you turn off the next setting.")
         state = row.add(ctk.CTkLabel(row, text="", font=ui.font(14), text_color=ui.INK, width=28), padx=(0, 10))
         switch = row.add(ui.Switch(row, lambda: change()), column=3)
         row.click_anywhere(switch.toggle)
@@ -519,7 +519,7 @@ class SettingsWindow(ctk.CTk):
             while asked:
                 self.after_cancel(asked.pop())
             count, size = self._app.recordings()
-            files = f"{count} recording{'s' if count > 1 else ''}, {size / 1e6:.1f} MB. " if count else "None. "
+            files = f"{count} file{'s' if count > 1 else ''}, {size / 1e6:.1f} MB. " if count else "None. "
             row.help.configure(text=files + "From the setup, the lessons and \"That was wrong\". Never pictures.")
             button.configure(text="Delete", state="normal" if count else "disabled")
 

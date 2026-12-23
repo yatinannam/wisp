@@ -112,10 +112,9 @@ class App:
 
     def that_was_wrong(self):
         """Keep the last seconds of hand positions and what Wisp did with them, to find out why."""
-        controller = self.engine.controller
         path = recording_path(f"wrong-{time.strftime('%Y-%m-%d-%H%M%S')}")
         used = {name: value for name, value in asdict(self.settings).items() if name not in ("camera", "hotkey")}
-        saved = controller is not None and controller.recent.save(path, settings=used, wisp=__version__)
+        saved = self.engine.recent.save(path, settings=used, wisp=__version__)
         self._say("Saved the last 20 seconds of hand positions" if saved else "Nothing to save, Wisp saw no hand")
         self._later(self.window.refresh)
         return saved
@@ -261,6 +260,7 @@ class App:
     def _maybe_update(self, now):
         """Install a waiting update once nobody has used Wisp for a while."""
         busy = self.engine.state not in (None, State.NO_HAND) or self.window.winfo_viewable() or self._teaching
+        busy = busy or self._was_on  # locked or asleep: Wisp is only off until the person is back
         if busy:
             self._quiet_since = now
         ready = self.updater is not None and self.updater.status == "ready"
@@ -334,9 +334,8 @@ class App:
         if self.updater is not None and self.updater.status == "ready":
             entries += [None, (f"Update to {self.updater.version}", False, lambda: do(lambda: self._install_update(asked=True)))]
         entries.append(None)
-        if engine.status == "on":
-            entries.append(("That was wrong", False, lambda: do(self.that_was_wrong)))
         return entries + [
+            ("That was wrong", False, lambda: do(self.that_was_wrong)),
             ("Camera picture", self.window.camera_is_shown, lambda: do(self.window.toggle_camera)),
             ("Gestures", False, lambda: do(lambda: self.window.show("Gestures"))),
             ("Settings", False, lambda: do(lambda: self.window.show("Settings"))),
