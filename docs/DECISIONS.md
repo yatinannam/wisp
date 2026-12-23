@@ -578,3 +578,35 @@ The first setup with a real hand noticed 2 of 8 pinches and set the speed to 1.5
 The same recording now gives 6 of 8. One of the other two was made with the wrong finger. In the other the hand moved while it was held, which scrolls.
 
 The finger lesson also blamed the person when judging by distance did better than the lesson, 99% against 94%. It now says that nothing needs to change.
+
+## D67. MediaPipe's statistics are blocked
+
+Date: 2026-12-23. Decided by: Claude, after a security review asked for by Yatin.
+
+MediaPipe 1.5.0 sends usage statistics to Google about once a minute while tracking runs. It has no setting for it, and says the developer must get consent. Wisp's README had promised that there was no telemetry.
+
+- Ask people for consent. Little work, but it gives up a promise.
+- An older MediaPipe. Reported to be clean, but years of fixes would be lost.
+- Build MediaPipe without it. Long, and again for every version.
+- **Replace the functions it sends with, inside Wisp's own process (chosen).** MediaPipe reaches the internet through nine functions of Windows' WinINet library and nothing else. Before tracking starts, Wisp points those nine at functions that do nothing. The file on disk is not changed.
+
+Opening a session has to look successful, because MediaPipe ends the whole program otherwise. The sending itself always fails, and MediaPipe carries on.
+
+Checked: 70 seconds of tracking, longer than the time to the first report, made no connection. If the nine functions are not found, Wisp refuses to track. If a new MediaPipe uses other functions, `tests/test_statistics.py` fails.
+
+## D68. A stricter updater
+
+Date: 2026-12-23. Decided by: Claude, after the same review. Extends D63.
+
+| Before | Now |
+|---|---|
+| The installer was checked after the download, and could be exchanged while it waited | Checked again just before it runs, while nobody else can change the file |
+| It waited in TEMP, where other programs on some computers can write | It waits in `%LOCALAPPDATA%\Wisp\updates` |
+| A release that was withdrawn still got installed | Wisp keeps looking, and throws a withdrawn installer away |
+| Turning updates off did not stop a waiting one | It does. Choosing Update in the menu still works |
+| Uninstalling could start the waiting installer | When an installer or uninstaller asks Wisp to quit, it only quits |
+| An update turned the camera on for someone who had turned Wisp off | Wisp comes back turned off |
+| A strange answer from the network could end the checks for good | The next check still comes |
+| With administrator rights, the installer had them too | Wisp does not update itself then |
+
+Still open: anyone who takes over the GitHub account can publish an update that every Wisp installs. Signing releases with a key that is not on GitHub would close that. It needs a decision from Yatin, because someone has to keep the key.

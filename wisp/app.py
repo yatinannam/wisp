@@ -66,8 +66,8 @@ class App:
         self._icon = None
         self._next_slow = 0.0
         self.tray = Tray(
-            self._menu, on_click=lambda: self._later(self.window.show), on_hotkey=self.engine.toggle,
-            on_show=lambda: self._later(self.window.show), on_quit=self.quit, hotkey=self.settings.hotkey,
+            self._menu, on_click=lambda: self._later(self.window.show), on_hotkey=self.toggle,
+            on_show=lambda: self._later(self.window.show), on_quit=self._quit_for_installer, hotkey=self.settings.hotkey,
         )  # fmt: skip
         self.overlay = Overlay(self._look)
         self.window = window(self)
@@ -98,6 +98,14 @@ class App:
         self.engine.apply(settings)
         self._save_at = time.monotonic() + SAVE_AFTER_S
 
+    @property
+    def teaching(self):
+        return self._teaching
+
+    def toggle(self):
+        if not self._teaching:  # the lesson needs the camera for itself
+            self.engine.toggle()
+
     def teach(self, lesson):
         """Run a lesson as a separate program, because it needs the camera for itself."""
         if self._teaching:
@@ -112,10 +120,10 @@ class App:
 
     # Running
 
-    def run(self, show_window, updated=False):
+    def run(self, show_window, updated=False, stay_off=False):
         self.tray.start()
         if updated:
-            self.tray.notify("Wisp is up to date", f"Wisp was updated to {__version__}.")
+            self.tray.notify("Wisp is up to date", f"Wisp was updated to {__version__}." + (" It is still off." if stay_off else ""))
         if self.updater is not None:
             self.updater.clean()
             self.updater.start()
@@ -123,16 +131,16 @@ class App:
         self.window.refresh()
         if not show_window:
             self.window.hide()
-        self._begin()
+        self._begin(stay_off)
         self.window.after(FAST_MS, self._tick)
         try:
             self.window.mainloop()
         finally:
             self.close()
 
-    def _begin(self):
+    def _begin(self, stay_off=False):
         self._changed()
-        if self.settings.start_on:
+        if self.settings.start_on and not stay_off:
             self.engine.turn_on()
 
     def close(self):
@@ -150,6 +158,11 @@ class App:
 
     def quit(self):
         self._later(self.window.quit)
+
+    def _quit_for_installer(self):
+        """The installer or uninstaller asked for this. A second installer would fight with it."""
+        self._installing = True
+        self.quit()
 
     def _tick(self):
         while not self._todo.empty():
@@ -181,8 +194,9 @@ class App:
         if ready and now - self._quiet_since >= QUIET_BEFORE_UPDATE_S:
             self._install_update()
 
-    def _install_update(self):
-        if not self._installing and self.updater.install(restart=True):
+    def _install_update(self, asked=False):
+        # Whoever turned Wisp off must not find the camera on after an update.
+        if not self._installing and self.updater.install(restart=True, stay_off=self.engine.status == "off", asked=asked):
             self._installing = True
             self.quit()
 
@@ -231,7 +245,7 @@ class App:
     def _menu(self):
         engine, do = self.engine, self._later
         paused = engine.state is State.PAUSED
-        entries = [("Turn off" if engine.status != "off" else "Turn on", False, engine.toggle)]
+        entries = [("Turn off" if engine.status != "off" else "Turn on", False, self.toggle)] if not self._teaching else []
         if engine.status == "on":
             entries.append(("Go on" if paused else "Pause", False, engine.controller.toggle_pause))
         return entries + [
@@ -241,7 +255,7 @@ class App:
             ("Gestures", False, lambda: do(lambda: self.window.show("Gestures"))),
             None,
             ("Quit Wisp", False, self.quit),
-        ] + ([None, (f"Update to {self.updater.version}", False, lambda: do(self._install_update))] if self.updater is not None and self.updater.status == "ready" else [])
+        ] + ([None, (f"Update to {self.updater.version}", False, lambda: do(lambda: self._install_update(asked=True)))] if self.updater is not None and self.updater.status == "ready" else [])
 
     # Teaching
 
@@ -254,7 +268,7 @@ class App:
         try:
             done = subprocess.run(own_command(lesson), capture_output=True, text=True, creationflags=NO_WINDOW)
             lines = (done.stdout if done.returncode == 0 else done.stderr).strip().splitlines()
-            self.message = lines[-1] if lines else "The lesson did not finish."
+            self.message = "\n".join(lines) or "The lesson did not finish."
             self.settings, _ = load(settings_path())  # a lesson about waves changes them
             self.engine.apply(self.settings)
             self.engine.model = load_model(hand_model_path())[0] or self.engine.model
@@ -265,7 +279,7 @@ class App:
                 self.engine.turn_on()
 
 
-def run(show_window=True, updated=False):
+def run(show_window=True, updated=False, stay_off=False):
     """Start the app, or bring the one that is already running to the front."""
     only = SingleInstance()
     try:
@@ -273,7 +287,7 @@ def run(show_window=True, updated=False):
             only.show_the_other()
             return 0
         use_real_pixels()
-        App().run(show_window, updated)
+        App().run(show_window, updated, stay_off)
         return 0
     finally:
         only.close()

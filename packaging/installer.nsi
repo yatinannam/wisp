@@ -98,7 +98,11 @@ Section "Wisp"
   ClearErrors
   ${GetOptions} $R0 "/RESTART" $R1
   ${IfNot} ${Errors}
-    Exec '"$INSTDIR\Wisp.exe" --hidden --updated'
+    ${If} $R1 == "=off"  ; Wisp was off, so the camera must stay off
+      Exec '"$INSTDIR\Wisp.exe" --hidden --updated --off'
+    ${Else}
+      Exec '"$INSTDIR\Wisp.exe" --hidden --updated'
+    ${EndIf}
   ${EndIf}
 
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "Wisp"
@@ -119,6 +123,9 @@ Section "Uninstall"
   SetOutPath "$TEMP"  ; a folder cannot be removed while it is the current one
   Call un.RemoveOld
   Delete "$SMPROGRAMS\Wisp.lnk"
+  RMDir /r "$LOCALAPPDATA\Wisp\updates"  ; installers that were waiting
+  RMDir "$LOCALAPPDATA\Wisp"  ; only if it is empty
+  RMDir /r "$TEMP\Wisp updates"  ; where version 0.2.0 kept them
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
   ; Silent uninstalls keep the settings.
   MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Also delete your Wisp settings, what Wisp learned about your hand, and your recordings in $APPDATA\Wisp?" /SD IDNO IDNO keep

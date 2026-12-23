@@ -44,7 +44,7 @@ def checks():
     yield Check("Windows", GOOD, platform.platform())
     sizes = ", ".join(f"{s.width}x{s.height}" for s in screens())
     yield Check("Screens", GOOD if sizes else BAD, sizes or "none found")
-    yield Check("Settings", WARNING if problems else GOOD, " ".join(problems) or str(settings_path()))
+    yield Check("Settings", WARNING if problems else GOOD, " ".join(problems) or r"%APPDATA%\Wisp\settings.toml")
     yield _hotkey(settings)
     yield _training()
     yield _rights()
@@ -75,7 +75,7 @@ def _updates(settings, fetch=updates.fetch):
         return Check("Updates", GOOD, "turned off in Settings")
     try:
         found = updates.newest(json.loads(fetch(updates.API)), updates.version_of(__version__))
-    except (OSError, ValueError) as problem:
+    except Exception as problem:
         return Check("Updates", WARNING, f"GitHub could not be reached ({problem}). Wisp works without it.")
     if found is None:
         return Check("Updates", GOOD, "this is the newest version")

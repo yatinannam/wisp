@@ -10,7 +10,7 @@ The folder has two programs. `Wisp.exe` is the app. `wisp-console.exe` is the sa
 
 ## Updates
 
-`wisp/updates.py` looks at the newest releases on GitHub a minute after Wisp starts and then every 6 hours, pre-releases included. It downloads an installer named `wisp-setup-<version>.exe` that is newer than the running version, and checks its size and the SHA-256 that GitHub publishes for every file. It installs with `/S /RESTART` once nobody has used Wisp for 10 minutes, on quitting, or from the tray menu. The installer asks the running Wisp to quit and starts the new one with `--hidden --updated`.
+`wisp/updates.py` looks at the newest releases on GitHub a minute after Wisp starts and then every 6 hours, pre-releases included. It downloads an installer named `wisp-setup-<version>.exe` that is newer than the running version, and checks its size and the SHA-256 that GitHub publishes for every file. The installer waits in `%LOCALAPPDATA%\Wisp\updates` and is checked again before it runs. It installs with `/S /RESTART`, or `/S /RESTART=off` if Wisp was turned off, once nobody has used Wisp for 10 minutes, on quitting, or from the tray menu. The installer asks the running Wisp to quit and starts the new one with `--hidden --updated`.
 
 So a release only needs an installer with exactly that name. Version 0.1.0 has no updater, so its users have to install a newer version once by hand.
 

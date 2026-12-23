@@ -87,8 +87,9 @@ class FakeUpdater:
     def __init__(self, status="idle", version=None):
         self.status, self.version, self.installed, self.on_change = status, version, [], None
 
-    def install(self, restart=True):
-        self.installed.append(restart)
+    def install(self, restart=True, stay_off=False, asked=False):
+        self.installed.append("stay off" if stay_off else restart)
+        self.asked = asked
         return True
 
     def clean(self):
@@ -118,6 +119,17 @@ def test_a_waiting_update_installs_once_wisp_has_been_quiet_for_a_while(app):
     assert app.updater.installed == [True]
     app._maybe_update(now + 2001 + 700)
     assert app.updater.installed == [True]  # only once
+
+
+def test_an_update_never_turns_the_camera_on(app, monkeypatch):
+    """Someone who turned Wisp off may be in a call when the update comes."""
+    app.updater = FakeUpdater("ready", "0.9.0")
+    app.quit = lambda: None
+    app.engine.status, app.engine.state = "off", None
+    app._maybe_update(app._quiet_since + 700)
+    assert app.updater.installed == ["stay off"]
+    app._begin(stay_off=True)
+    assert app.settings.start_on and "on" not in app.engine.calls
 
 
 def test_an_open_window_keeps_an_update_waiting(app):
@@ -231,11 +243,21 @@ def test_a_lesson_turns_wisp_off_and_on_again_and_passes_on_the_result(app, monk
     app.engine.status = "on"
     app._teaching = True
     app._teach("--teach-waves")
-    assert app.message == message
+    assert app.message == ("a\n" + message if code == 0 else message)  # every result, not only the last
     assert app.settings.flick_distance == 0.8
     assert app.engine.calls == ["off", "on"]
     do_waiting(app)
     assert "refresh" in app.window.calls
+
+
+def test_nothing_else_takes_the_camera_during_a_lesson(app):
+    app.toggle()
+    assert app.engine.calls == ["toggle"]
+    app._teaching = True
+    app.toggle()
+    assert app.engine.calls == ["toggle"]
+    assert app.teaching
+    assert "Turn on" not in [entry[0] for entry in app._menu() if entry]
 
 
 def test_wisp_knows_how_to_start_itself(monkeypatch):
@@ -314,3 +336,23 @@ def test_the_doctor_looks_for_updates(answer, verdict, words):
     check = doctor._updates(Settings(), fetch)
     assert check.verdict == verdict and words in check.text
     assert doctor._updates(Settings(updates=False), fetch).text == "turned off in Settings"
+
+
+def test_uninstalling_does_not_install_the_waiting_update(app, monkeypatch):
+    """The installer and the uninstaller ask Wisp to quit. Two installers at once would fight."""
+    app.updater = FakeUpdater("ready", "0.9.0")
+    for part in (app.tray, app.overlay):
+        monkeypatch.setattr(part, "stop", lambda: None)
+    app.engine.quit = lambda: None
+    app.window.quit = lambda: None
+    app.tray._on_quit()
+    do_waiting(app)
+    app.close()
+    assert app.updater.installed == []
+
+
+def test_the_doctor_does_not_name_the_person(monkeypatch, tmp_path):
+    """People paste its answer into public issues."""
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    shown = next(c.text for c in doctor.checks() if c.name == "Settings")
+    assert shown == r"%APPDATA%\Wisp\settings.toml"
