@@ -112,6 +112,7 @@ class Controller:
         self._moving = False
         self._followed = self._last_points = None
         self._clicked_at = -10.0
+        self._last_wave = None  # time, 1 for right or -1 for left. Outlives the hand that made it.
         self._error = None
         self._errors_at = deque(maxlen=MOST_ERRORS)
         self._stopped = False
@@ -244,6 +245,7 @@ class Controller:
         if self._active not in (None, follower):
             return  # the other hand is busy
         direction = follower.waved
+        self._last_wave = now, 1 if direction == "right" else -1
         follower.machine.let_go(now)  # blur can look like a pinch, so drop it
         self._run_actions(follower.machine.take_actions(), now)
         self._nobody_has_control()
@@ -369,6 +371,7 @@ class Controller:
         for j, (features, side) in enumerate(seen):
             if j not in matches.values():
                 self._followers.append(_Follower(self.settings))
+                self._followers[-1].wave.remember(self._last_wave)
                 self._followers[-1].update(now, features, side)
 
     def _choose_active(self, now):

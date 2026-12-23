@@ -43,10 +43,11 @@ Either hand works. The first to pinch has control until it lets go. Two hands cl
 
 What keeps other movements from counting:
 
-- The other direction only counts 1.5 seconds after a wave. Bringing the hand back looks the same as a wave, and took up to 1.2 seconds in the recordings.
+- The other direction only counts 1.5 seconds after a wave, in either style, because bringing the hand back looks the same as a wave. A movement back that started too soon is used up. It does not count once the 1.5 seconds are over. This also holds when the hand left the picture in between.
+- The same direction never counts twice within 0.4 seconds, so one long stroke is one wave.
 - The same direction counts again once the hand has been upright, or has come back by 0.6 hand sizes. Several waves in a row move several desktops.
 - A flick needs a hand that was already in view and open. Its fingertips may not have dropped by 0.9 hand sizes, because a hand going down to rest falls over sideways.
-- A waving hand blurs, and the camera loses it for up to a third of a second. Wisp looks past that gap if the hand was already moving at 3.5 hand sizes per second. It ignores the left or right label, which often changes there.
+- A waving hand blurs, and the camera loses it for up to a third of a second. Wisp looks past that gap if the hand was already moving at 3.5 hand sizes per second. How far it jumped is measured with its usual size, because a blurred hand looks up to half as small. It ignores the left or right label, which often changes there.
 
 `--teach-waves` asks for five waves with each hand in each direction, then picks the highest limits that still notice them.
 

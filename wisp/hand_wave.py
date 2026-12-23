@@ -26,12 +26,12 @@ MOSTLY_FINGERS = 0.6  # the palm moves at most this share of the fingertips' way
 LEVEL = 0.42  # up or down at most this share of sideways. Turning a hand also lowers its fingertips.
 SEEN_BEFORE_S = 0.35  # in view before the flick began. A hand just raised is still swinging upright.
 UPRIGHT = 8  # leaning less than this again makes the next flick count
-RETURN_S = 1.5  # a flick the other way sooner than this is the hand coming back. Those took up to 1.2.
+RETURN_S = 1.5  # a wave the other way sooner than this is the hand coming back
+AGAIN_S = 0.4  # the rest of the same stroke, or of the way back
 BEFORE_S = 0.6  # the hand was already open, and not on its way down, this long before the flick
 LOWERED = 0.9  # hand sizes
 # Moving the whole hand
 CAME_BACK = 0.6  # hand sizes towards the start before the same wave counts again
-OTHER_WAY_S = 1.2  # bringing the hand back looks like a wave the other way
 
 
 class WaveDetector:
@@ -40,10 +40,15 @@ class WaveDetector:
         self._path = deque()  # time, features, pinched
         self._seen_since = None
         self._last_wave = None  # time, 1 for right or -1 for left
+        self._came_back_at = -10.0  # when a movement last was the hand coming back after a wave
         self._farthest = 0.0  # how far the last wave went
         self._came_back = 0.0  # and how far the hand has returned since, in hand sizes
         self._was_upright = True  # at some moment since the last wave
         self._before = deque()  # time, features. Reaches further back than the path.
+
+    def remember(self, last_wave):
+        """A hand that waved itself out of the picture comes back with a movement the other way."""
+        self._last_wave, self._came_back = last_wave, CAME_BACK
 
     def update(self, now, f, pinched=False):
         """"left", "right" or None, from the person's point of view. `f` is None without a hand."""
@@ -70,16 +75,18 @@ class WaveDetector:
         size = np.median([s.scale for s in seen])
         tips = (f.fingertips - seen[0].fingertips) / size
         palm = (f.palm - seen[0].palm) / size
-        direction = self._flick(now, f, seen[0], tips, palm) or self._sweep(now, palm)
+        direction = self._flick(f, seen[0], tips, palm) or self._sweep(palm)
         if not direction:
+            return None
+        self._path.clear()  # used up, or a movement that does not count now would count a moment later
+        if not self._counts(now, direction):
             return None
         self._last_wave = now, direction
         self._came_back, self._farthest = 0.0, direction * f.palm[0]
         self._was_upright = False
-        self._path.clear()
         return "right" if direction > 0 else "left"
 
-    def _flick(self, now, f, first, tips, palm):
+    def _flick(self, f, first, tips, palm):
         direction = 1 if tips[0] > 0 else -1
         reach = abs(tips[0])
         if (
@@ -93,14 +100,7 @@ class WaveDetector:
             or self._was_lowered(f)
         ):
             return 0
-        if self._last_wave is not None:
-            last_time, last_direction = self._last_wave
-            if direction == last_direction and not self._was_upright:
-                return 0
-            # Bringing the hand back starts while it still leans over, and does not stop upright.
-            if direction != last_direction and now - last_time < RETURN_S:
-                return 0
-        return direction
+        return 0 if self._is_last_direction(direction) and not self._was_upright else direction
 
     def _was_open(self):
         before = [g.straight_fingers for time, g in self._before if time < self._path[0][0]]
@@ -111,12 +111,27 @@ class WaveDetector:
         highest = min(g.fingertips[1] for _, g in self._before)
         return f.fingertips[1] - highest > LOWERED * f.scale
 
-    def _sweep(self, now, palm):
+    def _sweep(self, palm):
         across, down = palm
         if abs(across) < self.settings.wave_distance or abs(across) < 2 * abs(down):
             return 0
         direction = 1 if across > 0 else -1
-        return direction if self._may_sweep(now, direction) else 0
+        return 0 if self._is_last_direction(direction) and self._came_back < CAME_BACK else direction
+
+    def _is_last_direction(self, direction):
+        return self._last_wave is not None and direction == self._last_wave[1]
+
+    def _counts(self, now, direction):
+        """Not if it is the rest of the last wave, or the hand coming back after it."""
+        if self._last_wave is None:
+            return True
+        since = now - self._last_wave[0]
+        if self._is_last_direction(direction):
+            return since >= AGAIN_S
+        if since < RETURN_S or now - self._came_back_at < AGAIN_S:
+            self._came_back_at = now
+            return False
+        return True
 
     def _watch_return(self, f):
         if self._last_wave is None:
@@ -137,9 +152,11 @@ class WaveDetector:
         gap = now - last_time
         if gap <= 0 or gap > BRIDGE_S:
             return False
-        step = (f.palm - last_palm) / f.scale
-        if np.linalg.norm(step) / gap > TOP_SPEED:
+        # A blurred hand can look half as large as it is, which makes its jump look twice as fast.
+        usual = max(f.scale, np.median([p[1].scale for p in self._path]))
+        if np.linalg.norm(f.palm - last_palm) / usual / gap > TOP_SPEED:
             return False
+        step = (f.palm - last_palm) / f.scale
         if gap < OUT_OF_SIGHT_S or np.linalg.norm(step) < 0.5:
             return True
         # It jumped while out of sight. Only believe that if it was already heading there.
@@ -148,11 +165,3 @@ class WaveDetector:
         earlier_time, earlier_palm = self._path[-3][0], self._path[-3][1].palm
         speed = (last_palm[0] - earlier_palm[0]) / f.scale / max(last_time - earlier_time, 1e-3)
         return speed * np.sign(step[0]) > ON_ITS_WAY
-
-    def _may_sweep(self, now, direction):
-        if self._last_wave is None:
-            return True
-        last_time, last_direction = self._last_wave
-        if direction != last_direction:
-            return now - last_time >= OTHER_WAY_S
-        return self._came_back >= CAME_BACK

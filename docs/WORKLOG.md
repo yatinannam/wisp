@@ -12,6 +12,7 @@ Fixed so far:
 - The updater is stricter, and an update no longer turns the camera on (D68).
 - The setup and lessons wait for a hand, name the next finger and show their results (D69).
 - One error no longer freezes the window, tracking or control, and the mouse button cannot stay down (D70).
+- Swipes: the hand coming back no longer switches desktops, and two missed kinds of wave count (D71).
 
 ## 2026-12-23: The README was wrong about telemetry
 

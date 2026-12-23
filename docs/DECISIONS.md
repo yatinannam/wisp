@@ -641,3 +641,28 @@ Date: 2026-12-23. Decided by: Claude, after a code review.
 The log is at most two files of 200 KB. It holds errors, camera events and starts. It never holds hand positions, pictures or what the person does, and it is never sent anywhere.
 
 A real mouse button that is held at the moment a Wisp drag ends is also released, because Windows cannot tell the two apart. That is rare, and a stuck button is worse.
+
+## D71. The way back after a wave never counts
+
+Date: 2026-12-23. Decided by: Claude, after Yatin reported wrong swipes. Changes D47.
+
+In 152 seconds of normal use Wisp noticed six waves. Three went the opposite way 1.20 to 1.47 seconds after the one before. Two more strokes, just as clear, were missed. Four faults in the rules caused this:
+
+| Fault | Fix |
+|---|---|
+| Moving the whole hand had none of the protection that flicking had, and only waited 1.2 seconds before the other way counted | One rule for both: 1.5 seconds |
+| A movement back that was refused stayed in memory, and counted as soon as the time was over | It is used up |
+| After a blurred gap the hand looked small, so its jump looked impossibly fast and the wave was dropped | Measured with the usual hand size |
+| A hand that left the picture after a wave came back without a memory of it | The last wave is remembered for all hands |
+
+Replaying the recording now gives six waves, both missed ones among them, and none that go the opposite way within 1.5 seconds. A sweeping movement in the setup recording, which nobody meant as waves, gives four instead of seven.
+
+Considered:
+
+- 1.0 seconds. Keeps a quick there and back on purpose, but also the hand coming back.
+- 2.0 seconds. Fails two older tests that are based on real waves.
+- Asking for a still hand first. Would lose nearly every wave Yatin makes.
+- No waves for a second after a pinch. Would lose real ones too: they came 0.3 to 0.6 seconds after letting go.
+- Turning waves off by default. Kept on for now. All evidence is from one person.
+
+Not certain: whether Yatin meant the three opposite waves. If a quick there and back is wanted, 1.0 seconds is the number to try.
