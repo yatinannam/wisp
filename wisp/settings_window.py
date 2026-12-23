@@ -66,8 +66,10 @@ MODIFIERS = {"Control": "Ctrl", "Alt": "Alt", "Shift": "Shift", "Win": "Win", "S
 KEY_ORDER = ("Ctrl", "Alt", "Shift", "Win")
 
 
-def status(engine, hand):
+def status(engine, hand, teaching=False):
     """(mood, look, headline, words) for what is going on right now."""
+    if teaching:
+        return "on", "searching", "Lesson in progress", "Your camera is on for it. Press Esc in the lesson to stop."
     state, problem, ignored = engine.state, engine.problem, engine.ignored_side  # other threads change these
     if problem:
         return "problem", "problem", "Wisp could not start", problem
@@ -218,14 +220,14 @@ class SettingsWindow(ctk.CTk):
         bottom = ctk.CTkFrame(hero, fg_color="transparent")
         bottom.grid(row=2, column=1, sticky="ew", padx=20, pady=(12, 20))
         big = {"width": 124, "height": 46, "font": ui.font(15, bold=True)}
-        self._switch = ui.Button(bottom, "", self._app.engine.toggle, "main", **big)
+        self._switch = ui.Button(bottom, "", self._app.toggle, "main", **big)
         self._switch.pack(side="left")
         self._hotkey_hint = ui.Text(bottom, colour=ui.INK)
         self._hotkey_hint.pack(side="left", fill="x", expand=True, padx=(14, 0))
         self._hotkey_problem = ui.Text(hero, colour=ui.RED)
 
         self._message = ui.Row(page, "", None)
-        self._message.title.configure(font=ui.font(14))
+        self._message.title.configure(font=ui.font(14), justify="left")
         self._message.add(ui.Button(self._message, "OK", self._dismiss, width=64))
 
         self._new_here = ctk.CTkFrame(page, fg_color="transparent")
@@ -245,7 +247,7 @@ class SettingsWindow(ctk.CTk):
         self._camera_button = row.add(ui.Button(row, "Show", self.toggle_camera))
         fingers = "90 seconds. It learns to tell your index and middle finger apart."
         self._lesson(page, "Teach Wisp your fingers", fingers, "--teach")
-        self._lesson(page, "Teach Wisp your waves", "70 seconds. It learns how you wave to switch desktops.", "--teach-waves")
+        self._lesson(page, "Teach Wisp your waves", "About a minute. It learns how you wave to switch desktops.", "--teach-waves")
 
     def _show_new_here(self):
         if self._app.settings.set_up:
@@ -273,7 +275,7 @@ class SettingsWindow(ctk.CTk):
     def _show_status(self):
         engine = self._app.engine
         self._turn = (self._turn + 45) % 360 if engine.status == "starting" else 0
-        shown = *status(engine, self._app.settings.hand), self._turn
+        shown = *status(engine, self._app.settings.hand, self._app.teaching), self._turn
         if shown == self._shown:
             return
         mood, _, headline, words, _ = shown
@@ -282,6 +284,7 @@ class SettingsWindow(ctk.CTk):
         self._title.configure(text=headline)
         self._detail.configure(text=words)
         self._sign.redraw()
+        self._switch.configure(state="disabled" if self._app.teaching else "normal")
         if new_mood:
             self._hero.configure(fg_color=ui.TINTS[mood])
             self._switch.configure(text={"off": "Turn on", "problem": "Try again"}.get(mood, "Turn off"))
@@ -393,7 +396,7 @@ class SettingsWindow(ctk.CTk):
         self._hotkey_choice(card)
         self._toggle(card, "Turn on when Wisp starts", "start_on")
         self._toggle(card, "Keep Wisp up to date", "updates", "Checks GitHub for new versions. Nothing about you is sent.")
-        row = self._row(card, "Back to the defaults", "Keeps your hand, camera, hotkey and what you taught Wisp.")
+        row = self._row(card, "Back to the defaults", "Keeps your hand, camera, hotkey, updates and what you taught Wisp.")
         self._reset_button = row.add(ui.Button(row, "Reset", self._reset_or_undo))
 
     def _slider(self, card, title, name, stops, words="{:.0%}".format, show=lambda v: v, store=lambda v: v, help=None):
@@ -466,7 +469,10 @@ class SettingsWindow(ctk.CTk):
 
     def _reset(self):
         """Back to the defaults, except for what was learned about this person and this computer."""
-        kept = ("camera", "hand", "hotkey", "flick_distance", "wave_distance")
+        kept = (
+            "camera", "hand", "hotkey", "start_on", "updates", "set_up",
+            "pinch_close", "pinch_open", "flick_distance", "wave_distance",
+        )  # fmt: skip
         self._before_reset = self._app.settings
         self._app.apply(replace(type(self._app.settings)(), **{n: getattr(self._app.settings, n) for n in kept}))
         self.refresh()

@@ -20,10 +20,11 @@ class FakeApp:
         self.message = self.hotkey_problem = None
         self.lessons, self.toggled, self.closed = [], 0, 0
         self.engine = SimpleNamespace(
-            status="off", state=None, problem=None, ignored_side=None, pipeline=None, toggle=self._toggle
+            status="off", state=None, problem=None, ignored_side=None, pipeline=None
         )
+        self.teaching = False
 
-    def _toggle(self):
+    def toggle(self):
         self.toggled += 1
 
     def cameras(self):
@@ -52,7 +53,7 @@ def shared():
 def opened(shared):
     window, app = shared
     app.settings, app.message, app.hotkey_problem = Settings(), None, None
-    app.toggled, app.closed, app.lessons = 0, 0, []
+    app.toggled, app.closed, app.lessons, app.teaching = 0, 0, [], False
     app.engine.status, app.engine.state, app.engine.problem, app.engine.ignored_side = "off", None, None, None
     window._held = window._before_reset = None
     window.refresh()
@@ -152,6 +153,13 @@ def test_defaults_keep_what_was_learned(opened):
     assert app.settings == Settings(camera="1080p FHD Camera", flick_distance=0.8)
 
 
+def test_defaults_keep_the_setup_and_never_turn_updates_back_on(opened):
+    window, app = opened
+    app.settings = before = Settings(set_up=True, pinch_close=0.31, pinch_open=0.41, updates=False, start_on=False)
+    window._reset()
+    assert app.settings == before
+
+
 def test_going_back_to_the_defaults_can_be_undone(opened):
     window, app = opened
     app.settings = before = Settings(speed=2.5, waves=False)
@@ -235,6 +243,18 @@ def test_every_state_has_words(opened):
             mood, look, headline, words = status(app.engine, "either")
             assert mood in ui.TINTS and look and headline and words
             assert ui.ring(look, 40, "#ffffff", "#000000").min() == 0
+
+
+def test_the_window_admits_that_a_lesson_uses_the_camera(opened):
+    window, app = opened
+    app.teaching = True
+    window.tick()
+    assert "lesson" in window._title.cget("text").lower()
+    assert "camera is on" in window._detail.cget("text")
+    assert window._switch.cget("state") == "disabled"
+    app.teaching = False
+    window.tick()
+    assert window._title.cget("text") == "Wisp is off" and window._switch.cget("state") == "normal"
 
 
 def test_an_ignored_hand_is_explained(opened):

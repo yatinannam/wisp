@@ -35,6 +35,16 @@ def test_every_hand_waves_every_way():
     assert {(w.hand, w.direction) for w in WAVES} == {(h, d) for h in ("right", "left") for d in ("left", "right")}
 
 
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_only_the_chosen_hand_has_to_wave(side):
+    """Wisp ignores the other one, so its waves could never be found."""
+    session = WaveSession(Settings(hand=side))
+    assert take_part(session) < 45
+    report = session.finish()
+    assert [found for _, found, _ in report.rows] == [5, 5]
+    assert all(row[0].startswith(side.title()) for row in report.rows)
+
+
 def test_clear_waves_are_all_found():
     session = WaveSession(Settings())
     assert take_part(session) < 90

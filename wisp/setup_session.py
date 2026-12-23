@@ -10,6 +10,7 @@ Only hand positions are kept, never pictures.
 """
 
 from dataclasses import dataclass, replace
+from math import ceil
 
 import numpy as np
 
@@ -47,7 +48,7 @@ class SetupSession:
         self._began = self._now = None
         self._step_began = 0.0
         self.step = "spot"
-        self._good_since = None
+        self._good_since = self._hand_since = None
         self._results, self._sizes, self._light = [], [], []
         self._recorder = Recorder()
 
@@ -119,15 +120,16 @@ class SetupSession:
             return self._spot_advice() or "Good. Hold still."
         if self.step == "pinch":
             if self._in_step < READY_S:
-                return f"Step 2 of 3. Starting in {int(READY_S - self._in_step) + 1}"
-            finger = PINCHES[self.cue_number]
+                return f"Step 2 of 3. {PINCHES[0].upper()} finger first, in {ceil(READY_S - self._in_step)}"
             if self.cue_age is not None:
-                return f"{self.cue_number + 1} of {len(PINCHES)}: thumb and {finger.upper()} finger NOW"
+                return f"{self.cue_number + 1} of {len(PINCHES)}: thumb and {PINCHES[self.cue_number].upper()} finger NOW"
+            if self.cue_number + 1 < len(PINCHES):
+                return f"Let go. Next: {PINCHES[self.cue_number + 1].upper()} finger"
             return "Let go"
         if self.step == "reach":
             if self._in_step < READY_S:
-                return f"Step 3 of 3. Starting in {int(READY_S - self._in_step) + 1}"
-            return f"Keep sweeping, {int(READY_S + REACH_S - self._in_step) + 1} seconds"
+                return f"Step 3 of 3. Starting in {ceil(READY_S - self._in_step)}"
+            return f"Keep sweeping: {ceil(READY_S + REACH_S - self._in_step)}"
         return ""
 
     # Collecting
@@ -152,7 +154,10 @@ class SetupSession:
         if self.step == "spot":
             good = hand_seen and self._spot_advice() is None
             self._good_since = (self._good_since or self._now) if good else None
-            if (self._good_since and self._now - self._good_since >= GOOD_FOR_S) or self._in_step >= SPOT_LONGEST_S:
+            if hand_seen and self._hand_since is None:
+                self._hand_since = self._now  # nobody is asked for anything before they are there
+            too_long = hand_seen and self._now - self._hand_since >= SPOT_LONGEST_S
+            if (self._good_since and self._now - self._good_since >= GOOD_FOR_S) or too_long:
                 self._next("pinch")
         elif self.step == "pinch" and self._in_step >= _pinch_s():
             self._next("reach")

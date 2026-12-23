@@ -47,6 +47,16 @@ def test_a_full_session_gives_a_working_model(session):
     assert report.model.which(np.array([seen("middle", rng).world for _ in range(50)])).mean() < -0.7
 
 
+def test_the_countdown_starts_at_the_right_number():
+    session = TeachSession(pause_s=3.0)
+    session.add(0.0, None, ASPECT)
+    assert session.status.endswith("Starting in 3")
+
+
+def test_the_lesson_window_says_how_to_stop():
+    assert "Esc" in teach.TITLE and "debug" not in teach.TITLE
+
+
 def test_nothing_is_recorded_during_the_pause_before_each_lesson(session):
     rng = np.random.default_rng(1)
     for i in range(14):  # 0.47 seconds
