@@ -28,6 +28,15 @@ class State(Enum):
     PAUSED = "paused"  # used by the controller, for all hands at once
 
 
+class Look(Enum):
+    """What the dot by the pointer can show besides the states."""
+
+    MIDDLE = "middle finger"
+    WILL_DRAG = "moving now would drag"
+    CLICKED = "clicked"
+    RIGHT_CLICKED = "right-clicked"
+
+
 class Action(Enum):
     CLICK = "click"
     RIGHT_CLICK = "right-click"
@@ -104,6 +113,18 @@ class GestureMachine:
         if self._points and not self._is_middle_finger():
             return False  # it always would, so there is nothing to tell
         return self.held_long_enough(now) or (self._after_click and not self._is_middle_finger())
+
+    def look(self, now):
+        """What letting go or moving would do now, for the dot by the pointer."""
+        if self.state is not State.PRESSED:
+            return self.state
+        if self.will_drag(now):
+            return Look.WILL_DRAG
+        if self._is_middle_finger():
+            return Look.MIDDLE if len(self._votes) >= ENOUGH_VOTES else State.PRESSED
+        if _ms(now - max(self._since, self._pinch.tight_since())) <= self._settings.tap_max_ms:
+            return State.PRESSED
+        return Look.WILL_DRAG if self._points else State.MOVE  # too late for a click
 
     def held_long_enough(self, now):
         """The middle finger has been pinched and still for long enough to drag."""

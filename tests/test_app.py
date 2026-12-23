@@ -18,6 +18,10 @@ class FakeEngine:
         self.controller = SimpleNamespace(toggle_pause=lambda: self.calls.append("pause"))
         self.applied, self.calls = None, []
 
+    @property
+    def look(self):
+        return self.state
+
     def turn_on(self):
         self.calls.append("on")
 

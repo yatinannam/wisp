@@ -55,6 +55,12 @@ class Engine:
         return controller.state if controller is not None and self._wanted else None
 
     @property
+    def look(self):
+        """What the dot by the pointer shows, or None while off."""
+        controller = self.controller
+        return controller.look if controller is not None and self._wanted else None
+
+    @property
     def hint(self):
         controller = self.controller
         return controller.hint if controller is not None and self._wanted else None

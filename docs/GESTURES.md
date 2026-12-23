@@ -221,6 +221,23 @@ The numbers were tuned on these same recordings, and neither contains a middle f
 | `SCROLL` | frozen | up | Release: `HOVER` |
 | `PAUSED` | frozen | up | Fist held and opened again, or the `p` key. Applies to both hands. |
 
+## The dot by the pointer
+
+White means that nothing is decided yet. Colour means that it is happening. The shape is that of what would come next.
+
+| Dot | Meaning |
+|---|---|
+| White ring | Ready |
+| Small white dot | Thumb and index pinched. Letting go clicks |
+| White bar | Thumb and middle pinched. Letting go right-clicks, moving scrolls |
+| White square | Moving now would select or drag |
+| Teal dot | Moving the pointer, or a pinch held too long to click |
+| Blue bar, orange square | Scrolling, dragging |
+| Two orange bars | Paused |
+| Teal or blue ring around a dot, for 0.15 seconds | Clicked, or right-clicked |
+
+After a wave, a label says "Next desktop" or "Previous desktop" for as long as a wave back does not count.
+
 ## Safety rules
 
 1. Losing the hand freezes the pointer at once. If it is not back within `lost_grace_ms`, the button is released. A pinch interrupted this way never counts as a tap.

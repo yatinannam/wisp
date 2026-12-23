@@ -737,3 +737,13 @@ The other tool is not known by name. The closest matches found are NonMouse, Air
 Both recordings give the same clicks, drags, scrolls and pointer movements as before in the normal way.
 
 Not known yet: whether it is more accurate for Yatin, whether the pose tires the hand, and whether the pose is seen reliably from every side. A side by side comparison with a real hand comes next, and the numbers above are starting values until then.
+
+## D75. The dot says what comes next
+
+Date: 2026-12-23. Decided by: Claude, after a design review.
+
+All five drags in Yatin's recording began as a pinch just after a click, and the dot gave no sign before any of them. A pinch held too long to click looked like one that would click. Nothing confirmed a click, and a desktop switched by mistake gave no reason.
+
+The dot now has a white shape for what would happen next, and a ring for 0.15 seconds after a click. A label names the desktop switch. The shapes are in [GESTURES.md](GESTURES.md).
+
+This explains mistakes, and does not prevent them: some of those drags began 0.07 seconds after the click, which is too soon to react to. A sound was considered and rejected, because it would be heard hundreds of times a day.

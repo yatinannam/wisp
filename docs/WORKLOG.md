@@ -16,6 +16,7 @@ Fixed so far:
 - Clicks and drags: the wrong clicks and two of the three wrong drags in the recording are gone, and three missed taps count (D72).
 - About 20 ms less delay between hand and pointer (D73).
 - New: pointing with the index finger, as a choice in Settings (D74).
+- The dot shows what a pinch would do next, confirms clicks, and names desktop switches (D75).
 
 ## 2026-12-23: The README was wrong about telemetry
 

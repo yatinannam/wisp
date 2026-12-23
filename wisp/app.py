@@ -264,7 +264,7 @@ class App:
         text = self.engine.hint or (BLOCKED if self._blocked else None)
         if text is None and time.monotonic() < self._toast[1]:
             text = self._toast[0]
-        return (self.engine.state if self.settings.show_dot else None), text
+        return (self.engine.look if self.settings.show_dot else None), text
 
     def _menu(self):
         engine, do = self.engine, self._later

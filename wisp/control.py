@@ -11,8 +11,8 @@ from wisp import log
 from wisp.config import Settings
 from wisp.cursor import CursorMover
 from wisp.features import measure
-from wisp.gestures import FOLLOWING, PINCHING, Action, GestureMachine, State
-from wisp.hand_wave import WaveDetector
+from wisp.gestures import Action, FOLLOWING, GestureMachine, Look, PINCHING, State
+from wisp.hand_wave import RETURN_S, WaveDetector
 from wisp.pause import FistHold
 from wisp.pointing import HOLD_S, FingerMover, PointingPose
 from wisp.scroll import Scroller, Stroke
@@ -24,6 +24,7 @@ DUPLICATE_WITHIN = 0.5  # closer than this, two hands are one hand found twice
 READINESS = (State.NO_HAND, State.ARMING, State.LOST, State.HOVER)
 MOST_ERRORS, ERRORS_WITHIN_S = 5, 10.0  # after more than this, control stops
 OWN_PIXELS = 2  # a pointer further from where Wisp put it was moved by the real mouse
+CLICK_SHOWN_S = 0.15  # by the dot
 STALLED_AFTER_S = 0.5  # no results for this long means tracking has stopped
 
 
@@ -121,6 +122,8 @@ class Controller:
         self._sent = None  # where the pointing finger last put the pointer
         self._followed = self._last_points = None
         self._clicked_at = -10.0
+        self._confirmed = None, -10.0  # the last click, for the dot, and when by the clock
+        self._switched_to = None  # what the last wave did
         self._last_wave = None  # time, 1 for right or -1 for left. Outlives the hand that made it.
         self._error = None
         self._errors_at = deque(maxlen=MOST_ERRORS)
@@ -145,6 +148,16 @@ class Controller:
                 return State.MOVE if state is State.HOVER and self._moving else state  # only pointing does this
             states = [f.machine.state for f in self._followers]
             return max(states, key=READINESS.index, default=State.NO_HAND)
+
+    @property
+    def look(self):
+        """What the dot by the pointer shows: a State or a Look."""
+        with self._lock:
+            state, active = self.state, self._active
+            click, at = self._confirmed
+            if state in (State.HOVER, State.MOVE) and time.monotonic() - at < CLICK_SHOWN_S:
+                return click
+            return active.machine.look(self._now) if state is State.PRESSED and active else state
 
     @property
     def notice(self):
@@ -172,6 +185,8 @@ class Controller:
         active = self._active
         if active and active.machine.held_long_enough(self._now):
             return "Move to drag"
+        if self._last_wave and self._now - self._last_wave[0] < RETURN_S:
+            return self._switched_to  # for as long as the way back does not count
         return None
 
     def apply(self, settings):
@@ -268,6 +283,7 @@ class Controller:
         forward = (direction == "left") == (self.settings.wave_left == "next")
         self._mouse.switch_desktop(forward)
         self.last_action = "next desktop" if forward else "previous desktop"
+        self._switched_to = self.last_action.capitalize()
 
     @property
     def _points(self):
@@ -392,6 +408,7 @@ class Controller:
                 self._mouse.right_click()
             if action not in (Action.LEFT_DOWN, Action.LEFT_UP):
                 self.last_action = action.value
+                self._confirmed = Look.CLICKED if action is Action.CLICK else Look.RIGHT_CLICKED, time.monotonic()
             if action is Action.CLICK:
                 if now - self._clicked_at < self.settings.double_click_ms / 1000:
                     self.last_action = "double-click"
