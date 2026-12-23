@@ -335,11 +335,14 @@ _PINCHES = {
 
 def hand(pose, mark, width, height, paper, skin, active, ink):
     """A hand with the fingers that matter in colour, and a mark for what it does."""
-    pen = _Pen(width, height, paper, left=32 if pose in _PINCHES else 8)
+    pen = _Pen(width, height, paper, left=32 if pose in _PINCHES or pose == "point" else 8)
     if pose in _PINCHES:
         _pinch(pen, *_PINCHES[pose], paper, skin, active)
     elif pose == "fist":
         _fist(pen, paper, active)
+    elif pose == "point":
+        _finger(pen, [(56, 50), (50, 8)], 11.5, 1.5, paper, active)
+        _fist(pen, paper, skin)
     else:
         _open(pen, paper, active)
     for draw in _MARKS.get(mark, ()):
@@ -418,6 +421,7 @@ _MARKS = {
     "scroll": (_arrows(-4, 54, 24, _UP),),
     "tap": (_rays,),
     "tap and move": (_rays, _arrows(2, 89, 20, _ACROSS)),
+    "press and move": (_arrows(2, 89, 20, _ACROSS),),
     "hold and move": (_clock(-9, 52), _arrows(2, 89, 20, _ACROSS)),
     "hold": (_clock(22, 48),),
     "wave": (_swings,),

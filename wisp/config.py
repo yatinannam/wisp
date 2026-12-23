@@ -6,9 +6,12 @@ import tomllib
 from dataclasses import dataclass, fields, replace
 from pathlib import Path
 
-CHOICES = {"hand": ("right", "left", "either"), "anchor": ("pinch", "palm"), "wave_left": ("next", "previous")}
+CHOICES = {
+    "hand": ("right", "left", "either"), "pointer": ("pinch", "finger"), "anchor": ("pinch", "palm"),
+    "finger_point": ("knuckle", "tip"), "wave_left": ("next", "previous"),
+}  # fmt: skip
 # The first must be smaller than the second.
-ORDERED = (("pinch_close", "pinch_open"), ("slow_below", "fast_above"))
+ORDERED = (("pinch_close", "pinch_open"), ("slow_below", "fast_above"), ("finger_slow_below", "finger_fast_above"))
 
 LARGEST = 100  # for a number, or 100 times its default
 
@@ -25,6 +28,7 @@ class Settings:
 
     # Hand
     hand: str = "either"  # "right", "left" or "either"
+    pointer: str = "pinch"  # pinch and move it like on a trackpad, or point with the index "finger"
     anchor: str = "pinch"  # the point the pointer follows: "pinch" or "palm"
 
     # Gestures. Distances are in hand sizes (wrist to middle knuckle).
@@ -82,6 +86,16 @@ class Settings:
     fast_gain: float = 2.65
     slow_below: float = 0.5  # hand sizes per second
     fast_above: float = 2.5
+
+    # The same when pointing with the index finger
+    finger_speed: float = 1.0  # multiplies both gains
+    finger_slow: float = 0.33
+    finger_fast: float = 0.71  # 1.4 hand sizes for the height of the screen
+    finger_slow_below: float = 0.5
+    finger_fast_above: float = 1.5
+    finger_point: str = "knuckle"  # follow its base, which a pinch hardly moves, or its "tip"
+    finger_back_ms: float = 150  # a pinch acts where the pointer was before the fingers began to close
+    finger_drag: float = 0.1  # hand sizes a pinch must move to drag
 
     # Steadiness
     min_cutoff: float = 0.5  # Hz. Lower is steadier, higher follows faster.

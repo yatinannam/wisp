@@ -106,10 +106,28 @@ def test_every_number_changes_one_setting_within_sense(opened):
 
 def test_every_choice_can_be_made(opened):
     window, app = opened
-    for choice, name in zip(every(window, ui.Choice), ("hand", "wave_left"), strict=True):
+    for choice, name in zip(every(window, ui.Choice), ("hand", "pointer", "wave_left"), strict=True):
         for value, button in choice.buttons.items():
             button.invoke()
             assert getattr(app.settings, name) == value == choice.get()
+
+
+def test_pointing_with_the_finger_has_its_own_words_and_speed(opened):
+    window, app = opened
+    texts = lambda: " ".join(t.cget("text") for t in every(window._pages["Gestures"], ui.Text))  # noqa: E731
+    assert "only your index finger" not in texts() and "again right away" in texts()
+    before = window._hands[0]._photo
+    window._change("pointer", "finger")
+    assert "only your index finger" in texts() and "again right away" not in texts()
+    assert window._hands[0]._photo is not before
+    speed = next(every(window._pages["Settings"], ui.Stepper))
+    speed.more.invoke()
+    assert app.settings.finger_speed > 1 and app.settings.speed == 1
+    window._change("pointer", "pinch")
+    assert speed.get() == 1
+    app.engine.status, app.engine.state = "on", State.HOVER
+    assert "Pinch thumb" in status(app.engine, "either")[3]
+    assert "Point with" in status(app.engine, "either", pointer="finger")[3]
 
 
 def test_choosing_a_camera(opened):
@@ -138,7 +156,7 @@ def test_the_window_shows_saved_settings(opened):
 def test_a_setting_without_effect_cannot_be_changed(opened):
     window, app = opened
     window._change("waves", False)
-    direction = list(every(window, ui.Choice))[1]
+    direction = list(every(window, ui.Choice))[-1]
     direction.buttons["previous"].invoke()
     assert app.settings == Settings(waves=False)
     window._change("waves", True)

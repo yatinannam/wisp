@@ -44,7 +44,8 @@ def hand(pinch=1.0, at=(0.5, 0.5), size=0.3, curled=False, side="Right", aspect=
 
 
 def features(pinch=1.0, at=(0.5, 0.5), scale=0.3, curled=False, middle=1.0, middle_curled=False, in_view=True,
-             grip=None, straight=2, lean=0.0, fist=False, depth=None, tips_apart=0.5):
+             grip=None, straight=2, lean=0.0, fist=False, depth=None, tips_apart=0.5,
+             pointing=False):
     return Features(
         pinch=pinch,
         middle_pinch=middle,
@@ -61,6 +62,9 @@ def features(pinch=1.0, at=(0.5, 0.5), scale=0.3, curled=False, middle=1.0, midd
         middle_curled=middle_curled or fist,
         fingers_in_view=in_view,
         tips_apart=tips_apart,
+        is_pointing=pointing,
+        knuckle=np.array(at if grip is None else grip, float),
+        finger=np.array(at if grip is None else grip, float),
         pinch_3d=depth,
         middle_pinch_3d=None if depth is None else middle,
     )
@@ -89,6 +93,13 @@ def posed_hand(straight, at=(0.5, 0.5), size=0.2, side="Right", aspect=ASPECT):
         if finger not in straight:
             joint, tip = 6 + 4 * finger, 8 + 4 * finger
             found.points[tip] = wrist + 0.6 * (found.points[joint] - wrist)
+    return found
+
+
+def pointing_hand(pinch=0.7, at=(0.5, 0.5), size=0.2, side="Right", aspect=ASPECT):
+    """Only the index finger is straight. `pinch` is the gap between its tip and the thumb."""
+    found = posed_hand((0,), at, size, side, aspect)
+    found.points[4] = found.points[8] + np.array([0, pinch * size, 0], np.float32)
     return found
 
 

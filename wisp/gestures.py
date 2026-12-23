@@ -3,6 +3,8 @@
     thumb and index   tap: click         move: move the pointer   just after a tap, move: select
     thumb and middle  tap: right-click   move: scroll   hold, then move: drag
 
+When the index finger points, it already moves the pointer. A pinch of it that moves then drags.
+
 docs/GESTURES.md describes the states and where the numbers come from.
 """
 
@@ -65,6 +67,7 @@ class GestureMachine:
         self._votes = []  # which finger it looks like, one per frame of this pinch
         self._other_finger_since = None
         self._can_be_tap = False
+        self._index_only = False  # the middle finger was folded, so it cannot be the one that pinches
         self._tap_move_max = settings.tap_move_max
         self._move_ended_at = -1.0
         self._clicked_at = -10.0
@@ -98,6 +101,8 @@ class GestureMachine:
         """Moving now would drag: after a tap, or because the middle finger was held long enough."""
         if self.state is not State.PRESSED:
             return False
+        if self._points and not self._is_middle_finger():
+            return False  # it always would, so there is nothing to tell
         return self.held_long_enough(now) or (self._after_click and not self._is_middle_finger())
 
     def held_long_enough(self, now):
@@ -183,8 +188,9 @@ class GestureMachine:
             # A fist puts the thumb on the index finger. That is not a pinch, and neither is opening it.
             self._pinch.forget()
             return
-        pointing = f.middle_curled and not pinching  # the thumb may rest on the folded middle finger
-        gap = f.pinch if pointing else min(f.pinch, f.middle_pinch)
+        # The thumb may rest on the folded middle finger.
+        index_only = self._index_only if pinching else f.middle_curled
+        gap = f.pinch if index_only else min(f.pinch, f.middle_pinch)
         release_ms = {
             State.MOVE: s.move_release_ms,
             State.SCROLL: s.move_release_ms,
@@ -222,6 +228,7 @@ class GestureMachine:
     def _press(self, now, f):
         s = self._settings
         self._votes = [f.which]
+        self._index_only = f.middle_curled
         self._depth.press(_depths(f))
         self._closed_palm = f.palm
         self._closed_at, self._settled_at, self._moved = _grips(f), None, False
@@ -267,7 +274,7 @@ class GestureMachine:
         if self._moved and decided:
             self.uses_middle_finger = self._is_middle_finger()
             if not self.uses_middle_finger:
-                self._enter(State.DRAG if self._after_click else State.MOVE, now)
+                self._enter(State.DRAG if self._after_click or self._points else State.MOVE, now)
             else:
                 held_first = _ms(self._moved_at - self._since) >= s.drag_hold_ms
                 self._enter(State.DRAG if held_first else State.SCROLL, now)
@@ -279,7 +286,11 @@ class GestureMachine:
 
     def _is_middle_finger(self):
         """Judge the whole pinch. Seen from the side, single frames often show the wrong finger closer."""
-        return np.median(self._votes) < INDEX_ABOVE
+        return not self._index_only and np.median(self._votes) < INDEX_ABOVE
+
+    @property
+    def _points(self):
+        return self._settings.pointer == "finger"
 
     def _has_changed_fingers(self, now, f):
         """The thumb slid to the other finger without opening. The first finger is then well away from it."""
@@ -293,10 +304,14 @@ class GestureMachine:
 
     def _has_moved(self, f):
         finger = 1 if self._is_middle_finger() else 0
+        if finger == 0 and self._points:
+            finger = 2
 
         def travelled(start):
             return np.linalg.norm(_grips(f)[finger] - start[finger]) / f.scale
 
+        if finger == 2:
+            return travelled(self._settled_at or self._closed_at) > self._settings.finger_drag
         if self._settled_at is not None and travelled(self._settled_at) > self._tap_move_max:
             return True
         return travelled(self._closed_at) > self._settings.tap_drift_max
@@ -325,7 +340,7 @@ class GestureMachine:
 
 
 def _grips(f):
-    return f.index_grip, f.middle_grip
+    return f.index_grip, f.middle_grip, f.knuckle
 
 
 def _depths(f):

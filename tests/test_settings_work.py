@@ -7,12 +7,13 @@ from pathlib import Path
 import pytest
 
 import wisp.settings_window
-from tests.hands import ASPECT, fist, hand, open_hand
+from tests.hands import ASPECT, fist, hand, open_hand, pointing_hand
 from tests.test_scroll import Play
 from wisp.gestures import State
 
 TESTED_HERE = {
     "hand", "speed", "min_cutoff", "scroll_speed", "scroll_natural", "waves", "wave_left", "pause", "drag_hold_ms",
+    "pointer", "finger_speed",
 }  # fmt: skip
 TESTED_IN_TEST_APP_AND_ENGINE = {"camera", "start_on", "show_dot", "hotkey", "updates"}
 
@@ -26,6 +27,7 @@ def test_no_setting_in_the_window_is_forgotten_here():
     source = Path(wisp.settings_window.__file__).read_text("utf-8")
     shown = set(re.findall(r'self\._(?:slider|toggle|choice)\(\s*card,\s*"[^"]*",\s*"(\w+)"', source))
     shown |= set(re.findall(r'_change\("(\w+)"', source))
+    shown |= set(re.findall(r'"(\w+)" if self\._by_finger else', source))
     assert len(shown) >= 11
     assert shown <= TESTED_HERE | TESTED_IN_TEST_APP_AND_ENGINE
 
@@ -112,6 +114,27 @@ def test_pointer_speed():
     normal = distance(play)
     change(play, speed=2.0)
     assert distance(play) == pytest.approx(2 * normal, rel=0.1)
+
+
+def point(play):
+    """Point with the index finger and move it to the right. Returns how far the pointer went."""
+    start = play.mouse.position()[0]
+    for _ in range(10):  # an open hand does not point, so it can come back
+        play.send(hand(1.0, (0.4, 0.5), size=play.SIZE))
+    for x in [0.4] * 12 + [0.4 + i * 0.004 for i in range(12)] + [0.444] * 6:
+        play.send(pointing_hand(at=(x, 0.5), size=play.SIZE))
+    return play.mouse.position()[0] - start
+
+
+def test_pointing_with_the_finger_and_its_speed():
+    play = Play()
+    assert point(play) == 0
+    change(play, pointer="finger")
+    normal = point(play)
+    change(play, finger_speed=2.0)
+    assert normal > 50 and point(play) == pytest.approx(2 * normal, rel=0.1)
+    change(play, pointer="pinch")
+    assert point(play) == 0
 
 
 def test_steadiness():

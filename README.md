@@ -53,6 +53,8 @@ Version 0.1.0 cannot update itself. Install a newer version once by hand, and Wi
 
 **Ctrl+Alt+H** turns Wisp and the camera on and off from anywhere. The dot next to the pointer changes shape with what your hand is doing: ready, moving, scrolling, dragging or paused.
 
+You can also **point with your index finger**: choose "Your finger" under Settings, "Move the pointer with". The pointer then follows the finger, a pinch clicks, and a pinch that moves drags. This is new and still being tuned.
+
 The [gesture specification](docs/GESTURES.md) has every threshold and the recordings behind them.
 
 ## How it works

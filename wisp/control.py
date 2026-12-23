@@ -14,6 +14,7 @@ from wisp.features import measure
 from wisp.gestures import FOLLOWING, PINCHING, Action, GestureMachine, State
 from wisp.hand_wave import WaveDetector
 from wisp.pause import FistHold
+from wisp.pointing import HOLD_S, FingerMover, PointingPose
 from wisp.scroll import Scroller, Stroke
 
 GLIDE_STEPS = 3
@@ -22,6 +23,7 @@ FASTEST = 10.0  # hand sizes per second, so a hand that was out of sight can be 
 DUPLICATE_WITHIN = 0.5  # closer than this, two hands are one hand found twice
 READINESS = (State.NO_HAND, State.ARMING, State.LOST, State.HOVER)
 MOST_ERRORS, ERRORS_WITHIN_S = 5, 10.0  # after more than this, control stops
+OWN_PIXELS = 2  # a pointer further from where Wisp put it was moved by the real mouse
 STALLED_AFTER_S = 0.5  # no results for this long means tracking has stopped
 
 
@@ -75,6 +77,7 @@ class _Follower:
         self.machine = GestureMachine(settings)
         self.wave = WaveDetector(settings)
         self.fist = FistHold(settings)
+        self.pose = PointingPose()
         self.opened_fist = False  # for one result only
         self.features = None
         self.waved = None  # "left" or "right", for one result only
@@ -85,6 +88,8 @@ class _Follower:
         state = self.machine.update(now, features, side)
         if features is not None:
             self.seen_at = now
+            if state not in PINCHING:  # a pinch changes the pose
+                self.pose.update(now, features.is_pointing)
         self.waved = self.wave.update(now, features, pinched=state in PINCHING)
         usable = features if state is not State.NO_HAND and state not in FOLLOWING else None
         self.opened_fist = self.fist.update(now, usable)
@@ -110,6 +115,10 @@ class Controller:
         self._followers = []
         self._active = None  # the follower that has control
         self._moving = False
+        self._finger = FingerMover(settings, screens)
+        self._pointed = State.HOVER  # what the pointing hand did in the last result
+        self._hold_until = 0.0
+        self._sent = None  # where the pointing finger last put the pointer
         self._followed = self._last_points = None
         self._clicked_at = -10.0
         self._last_wave = None  # time, 1 for right or -1 for left. Outlives the hand that made it.
@@ -132,7 +141,8 @@ class Controller:
             if self.paused:
                 return State.PAUSED
             if self._active:
-                return self._active.machine.state
+                state = self._active.machine.state
+                return State.MOVE if state is State.HOVER and self._moving else state  # only pointing does this
             states = [f.machine.state for f in self._followers]
             return max(states, key=READINESS.index, default=State.NO_HAND)
 
@@ -166,9 +176,15 @@ class Controller:
 
     def apply(self, settings):
         with self._lock:
-            self.settings = self._mover.settings = self._scroller.settings = settings
+            changes_pointer = settings.pointer != self.settings.pointer
+            self.settings = self._mover.settings = self._finger.settings = self._scroller.settings = settings
             for follower in self._followers:
                 follower.apply(settings)
+                if changes_pointer and follower.machine.state in (*PINCHING, State.LOST):
+                    follower.machine.let_go(self._now)
+                    self._run_actions(follower.machine.take_actions(), self._now)
+            if changes_pointer:
+                self._nobody_has_control()
             if self.paused and not settings.pause:
                 self.toggle_pause()  # nobody should be stuck in a pause they can no longer end by hand
 
@@ -253,8 +269,58 @@ class Controller:
         self._mouse.switch_desktop(forward)
         self.last_action = "next desktop" if forward else "previous desktop"
 
+    @property
+    def _points(self):
+        return self.settings.pointer == "finger"
+
+    def _point(self, now, active):
+        """The index finger moves the pointer whenever it points. A pinch is only the button."""
+        before, state = self._pointed, active.machine.state
+        self._pointed = state
+        features, pinched = active.features, state in PINCHING
+        anchor = features.knuckle if self.settings.finger_point == "knuckle" else features.finger
+        if state is State.LOST or not (pinched or active.pose.is_on):
+            self._moving = False
+        elif not self._moving or self._was_moved_by_someone():
+            self._glider.finish()
+            self._finger.begin(now, anchor, self._mouse.position())
+            self._moving, self._sent = True, None
+        elif pinched and before not in PINCHING:
+            self._caught_page = self._scroller.catch()
+            self._show(self._finger.go_back(now, self.settings.finger_back_ms / 1000))
+        elif state is State.DRAG and before is State.DRAG:
+            if active.machine.is_opening and self._finger.has_settled(now):
+                self._finger.wait(now, anchor, features.scale)
+            else:
+                self._show(self._finger.move(now, anchor, features.scale, onwards=active.machine.is_opening))
+            self.last_action = "drag"
+        elif before is State.DRAG:
+            self._show(self._finger.end(now, active.machine.opened_at))
+        elif pinched or active.pose.is_ending or now < self._hold_until:
+            self._finger.wait(now, anchor, features.scale)
+        else:
+            self._show(self._finger.move(now, anchor, features.scale))
+        if before in PINCHING and not pinched:
+            self._hold_until = now + HOLD_S
+
+    def _show(self, point):
+        if point != self._sent:  # a still finger leaves the pointer to the real mouse
+            self._sent = point
+            self._go(point)
+
+    def _was_moved_by_someone(self):
+        if self._sent is None or self._glider.is_busy:
+            return False
+        x, y = self._mouse.position()
+        return max(abs(x - self._sent[0]), abs(y - self._sent[1])) > OWN_PIXELS
+
     def _carry_out(self, now, active):
         state = active.machine.state
+        if self._points:
+            self._point(now, active)
+            self._scroll(now, active)
+            self._run_actions(active.machine.take_actions(), now)
+            return
         if state in FOLLOWING:
             features = active.features
             anchor = self._anchor(features, active.machine, starting=not self._moving)
@@ -375,16 +441,20 @@ class Controller:
                 self._followers[-1].update(now, features, side)
 
     def _choose_active(self, now):
-        if self._active and self._active.machine.state not in (*PINCHING, State.LOST):
-            self._active = None
+        def wants_control(follower):
+            return follower.machine.state in PINCHING or (self._points and follower.pose.is_on)
+
+        if self._active and not wants_control(self._active) and self._active.machine.state is not State.LOST:
+            self._active, self._moving = None, False
         for follower in self._followers:
-            if follower.machine.state not in PINCHING or follower is self._active:
+            if not wants_control(follower) or follower is self._active:
                 continue
-            if self._active:
+            if self._active is None:
+                self._active, self._pointed = follower, State.HOVER
+                if follower.machine.state in PINCHING:
+                    self._caught_page = self._scroller.catch()
+            elif follower.machine.state in PINCHING:
                 follower.machine.let_go(now)
-            else:
-                self._active = follower
-                self._caught_page = self._scroller.catch()
 
     def _go(self, point):
         if self.settings.glide:
@@ -432,6 +502,10 @@ class Glider:
         self._step = GLIDE_STEPS
         self._stopping = False
         self._thread = None
+
+    @property
+    def is_busy(self):
+        return self._step < GLIDE_STEPS
 
     def go(self, point):
         with self._changed:
@@ -485,10 +559,11 @@ class Glider:
 def adjust(settings, key):
     """Settings after a live tuning key, or the same ones if the key does nothing."""
     s = settings
+    speed = "finger_speed" if s.pointer == "finger" else "speed"
     if key in ("+", "="):
-        return replace(s, speed=min(s.speed * 1.1, 10))
+        return replace(s, **{speed: min(getattr(s, speed) * 1.1, 10)})
     if key == "-":
-        return replace(s, speed=max(s.speed / 1.1, 0.2))
+        return replace(s, **{speed: max(getattr(s, speed) / 1.1, 0.2)})
     if key == "]":
         return replace(s, min_cutoff=max(s.min_cutoff / 1.2, 0.1))
     if key == "[":
@@ -505,6 +580,10 @@ def adjust(settings, key):
         return replace(s, scroll_speed=max(s.scroll_speed / 1.15, 0.1))
     if key == "g":
         return replace(s, glide=not s.glide)
+    if key == "i":
+        return replace(s, pointer="finger" if s.pointer == "pinch" else "pinch")
+    if key == "u":
+        return replace(s, finger_point="tip" if s.finger_point == "knuckle" else "knuckle")
     if key == "k":
         return replace(s, anchor="palm" if s.anchor == "pinch" else "pinch")
     return settings

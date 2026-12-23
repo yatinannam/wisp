@@ -717,3 +717,23 @@ Considered:
 - Predicting where the hand will be. More than 20 ms overshoots at 30 FPS.
 - Starting to move at once, and jumping back if it was a tap. The pointer would twitch at every click.
 - A lower overlap limit in MediaPipe, so it finds fewer ghosts. It has only been tried on photos, and the larger hand already wins (D65).
+
+## D74. Pointing with the index finger, as a choice
+
+Date: 2026-12-23. Asked for by Yatin, who used another tool that points from the index finger and found it very accurate. Design by Claude.
+
+The other tool is not known by name. The closest matches found are NonMouse, AirPoint and Cenno. No code was taken from any of them. The sources are in [RESEARCH.md](RESEARCH.md).
+
+| Question | Choice | Why |
+|---|---|---|
+| Replace the pinch? | No, a setting. The pinch stays the normal way | Published tests disagree, and nobody has tried this one on Yatin's hand |
+| Fixed place on the screen, or relative? | Fixed for as long as the finger points, then free to reposition | Fixed feels like pointing. Published tests found fewer errors when the hand can be moved back |
+| One gain? | Less when slow, and the gap closes when fast | This way of pointing made 5.4% errors against 14.8% in a published test, and was faster |
+| Which point? | The base of the finger, not the tip | A pinch moves the tip, and the click would miss. The tip can be chosen, to compare |
+| What is the button? | Thumb and index pinch, and moving it drags at once | The pointer no longer needs the pinch, so no tap has to come first |
+| Where does a click land? | Where the pointer was 150 ms before | In published tests most errors of bare-hand pinches came from the pinch itself |
+| When does it follow? | Only when the other fingers are folded | Otherwise every hand in view would push the pointer around |
+
+Both recordings give the same clicks, drags, scrolls and pointer movements as before in the normal way.
+
+Not known yet: whether it is more accurate for Yatin, whether the pose tires the hand, and whether the pose is seen reliably from every side. A side by side comparison with a real hand comes next, and the numbers above are starting values until then.

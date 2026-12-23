@@ -102,6 +102,29 @@ This is what allows tapping on and on without ever opening the hand wide.
 
 **Every tap is exactly one click.** Windows turns two clicks into a double-click by itself if they are close enough in time. Its usual limit is 0.5 seconds, which some real double taps missed. While Wisp has control it raises the limit to 0.8 seconds, and then restores the person's own setting.
 
+## Pointing with the index finger
+
+Off by default. Turn it on in Settings, "Move the pointer with", or with `pointer = "finger"`. Not yet tried with a real hand (D74).
+
+| Hand | What happens |
+|---|---|
+| Only the index finger straight | The pointer follows it. The little finger does not matter. |
+| Any other pose | The pointer stays, so the hand can come back, like lifting a mouse |
+| Thumb and index tap | Click, where the pointer was 150 ms before the fingers met |
+| Thumb and index pinched and moved by 0.1 hand sizes | Drag, without a tap first |
+
+The middle finger, waves and the fist work as always. The pointer stands still during them.
+
+- The pose must be there, or gone, for 100 ms. The index fingertip must be 1.05 times as far from the wrist as its middle joint, and those of the middle and ring finger less than 1.0 times. A public photo of a pointing hand gives 1.33 and about 0.6. In 4113 frames of normal use, a stricter form of this test saw one pointing hand, so it should rarely start by accident.
+- While the finger points, the same place of the finger is the same place on the screen. Moving it by 1.4 hand sizes crosses the height of the screen.
+- Slow movement has less than half of that gain, for precision, and falls behind by up to 0.2 screen heights. Fast movement catches up, by at most 30% of its own size.
+- Every start begins from where the pointer is, so it never jumps. Pushing past an edge of the screen moves the whole area along.
+- The pointer follows the base of the index finger (the middle of landmarks 5 and 6), which a pinch hardly moves. `finger_point = "tip"` follows its upper joints (6, 7 and 8).
+- After a pinch the pointer waits 150 ms, because opening the fingers moves the hand.
+- If a real mouse moves the pointer, pointing goes on from there.
+
+In the debug window with `--control`, `i` switches between the two ways, `u` between the two points, and `+` and `-` change the speed of the current one.
+
 ## Where the numbers come from
 
 | Measured in the recording | Value |
@@ -164,6 +187,13 @@ The numbers were tuned on these same recordings, and neither contains a middle f
 | `still_radius` | 0.0025 | Wobble smaller than this share of the screen height is hidden |
 | `rewind_ms`, `rewind_max` | 90, 0.08 | On release, go back to where the pointer was when the fingers began to open, if it had settled there |
 | `glide`, `glide_ms` | on, 24 | Small steps between camera frames |
+| `pointer` | pinch | "finger" points with the index finger |
+| `finger_speed` | 1.0 | Its speed |
+| `finger_slow`, `finger_fast` | 0.33, 0.71 | Screen heights per hand size when it points, slow and fast |
+| `finger_slow_below`, `finger_fast_above` | 0.5, 1.5 | Hand sizes per second that count as slow and fast then |
+| `finger_point` | knuckle | "tip" follows its upper joints |
+| `finger_back_ms` | 150 | How far back in time a pinch looks for its place |
+| `finger_drag` | 0.1 | Hand sizes a pinch must move to drag |
 | `anchor` | pinch | Point the pointer follows, "pinch" or "palm" |
 | `waves` | on | Waving switches desktops |
 | `wave_left` | next | Set to "previous" to swap the directions |

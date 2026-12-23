@@ -234,7 +234,8 @@ class SetupSession:
     def _try(self, pinching, limit, **changes):
         s = self._settings
         settings = replace(
-            s, pinch_close=limit, pinch_open=max(s.pinch_open, limit + 0.1), waves=False, pause=False, **changes
+            s, pinch_close=limit, pinch_open=max(s.pinch_open, limit + 0.1), waves=False, pause=False,
+            pointer="pinch", **changes,
         )
         mouse, noticed = DryMouse(), []
         controller = Controller(settings, mouse, [Screen(0, 0, 1920, 1080)])

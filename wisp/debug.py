@@ -71,8 +71,11 @@ def describe_control(controller):
 
 def settings_lines(s):
     glide = "on" if s.glide else "off"
+    points = s.pointer == "finger"
+    speed, how = (s.finger_speed, f"with the index finger (i), its {s.finger_point} (u)") if points else (s.speed, "with a pinch (i)")
     return [
-        f"Speed {s.speed:.2f} (+ -), steadiness {Settings.min_cutoff / s.min_cutoff:.2f} (] [), tap {s.tap_max_ms:.0f} ms (. ,)",
+        f"Pointer {how}",
+        f"Speed {speed:.2f} (+ -), steadiness {Settings.min_cutoff / s.min_cutoff:.2f} (] [), tap {s.tap_max_ms:.0f} ms (. ,)",
         f"Scroll speed {s.scroll_speed:.2f} (9 0)",
         f"Glide {glide} (g), follows {s.anchor} (k), reset (r), pause (p)",
     ]

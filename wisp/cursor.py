@@ -72,9 +72,11 @@ class HandMotion:
 
     def gain(self, slow, fast):
         """Somewhere between the two, depending on how fast the hand moves."""
-        s = self.settings
-        part = min(max((self._speed - s.slow_below) / (s.fast_above - s.slow_below), 0), 1)
-        return slow + (fast - slow) * part
+        return slow + (fast - slow) * self.share_of_fast(self.settings.slow_below, self.settings.fast_above)
+
+    def share_of_fast(self, slow_below, fast_above):
+        """0 for a slow hand, 1 for a fast one."""
+        return min(max((self._speed - slow_below) / (fast_above - slow_below), 0), 1)
 
 
 class CursorMover:

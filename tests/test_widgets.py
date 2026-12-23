@@ -4,9 +4,10 @@ import numpy as np
 import pytest
 
 from wisp import widgets as ui
-from wisp.settings_window import FIRST_GESTURES, GESTURES
+from wisp.settings_window import FIRST_GESTURES, GESTURES, WITH_FINGER
 
 DRAWINGS = [drawing for _, gestures in GESTURES for _, _, drawing, _ in gestures]
+DRAWINGS += sorted({drawing for _, drawing in WITH_FINGER.values()} - set(DRAWINGS))
 PAPER, SKIN, ACTIVE, INK = "#ffffff", "#bbbbbb", "#00ff00", "#000000"
 
 
