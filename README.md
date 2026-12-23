@@ -24,7 +24,7 @@ https://github.com/user-attachments/assets/28c10767-f332-47d4-9a42-b24ca52c2606
 - **Pause** with a fist, so you can talk with your hands without clicking anything.
 - **Learns your hand.** A one-minute setup fits Wisp to where you sit and how you pinch. A 90-second lesson teaches it to tell your index and middle finger apart.
 - **Stays out of the way:** a tray icon, a global hotkey, and a small dot by the pointer that shows what Wisp sees.
-- **Private.** Camera pictures never leave memory. No accounts and no telemetry.
+- **Private.** Camera pictures never leave memory, and there are no accounts. A library Wisp uses sends usage statistics to Google, see [Privacy](#privacy).
 - **Light.** About 6% of a laptop processor while tracking, and 1% when no hand is in view.
 - **Updates itself** from this repository's releases.
 
@@ -106,7 +106,10 @@ The full list, with what each value does, is in [docs/GESTURES.md](docs/GESTURES
 
 Camera pictures are processed in memory and never written to disk or sent anywhere. The lessons and `--record` store hand positions only: 21 points per hand, as numbers.
 
-The only network access is the update check: every 6 hours Wisp asks this repository's GitHub releases for a newer installer. Nothing about you or your camera is sent. **Keep Wisp up to date** in Settings turns it off. Downloads are only taken from this repository, and are checked against the SHA-256 that GitHub publishes for every file.
+Wisp goes online for two things:
+
+- **MediaPipe's statistics.** [MediaPipe](https://github.com/google-ai-edge/mediapipe), the Google library that finds the hand, sends usage statistics to Google about once a minute while tracking runs. They hold version numbers, the kind of system, times and speed, but no pictures and no hand positions. Google also sees the IP address, and handles the data under its [privacy policy](https://policies.google.com/privacy). MediaPipe has no setting to turn this off. This was found on 2026-12-23 and affects every version up to 0.2.0. Earlier versions of this page wrongly said that there was no telemetry. The next version is meant to block it.
+- **The update check.** Every 6 hours Wisp asks this repository's GitHub releases for a newer installer. Nothing about you or your camera is sent. **Keep Wisp up to date** in Settings turns the check off. Downloads are only taken from this repository, and are checked against the SHA-256 that GitHub publishes for every file.
 
 ## Troubleshooting
 
