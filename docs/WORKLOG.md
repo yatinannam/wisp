@@ -2,6 +2,16 @@
 
 Newest first. Add an entry for every working session, in the same commit as the work. Say what changed, what was checked, and what comes next. Record failures too.
 
+## 2026-12-23: The README was wrong about telemetry
+
+A security review found that MediaPipe 1.5.0 sends usage statistics to Google: 127 to 190 bytes, 60 seconds after tracking starts and every 60 seconds after that. They hold versions, times and speed, but no pictures and no hand positions. MediaPipe's own package description says so, and makes the developer responsible for consent. The README said "no telemetry" and that the update check was the only network access.
+
+Checked: the logging client and Windows' HTTP library are in the MediaPipe file that Wisp ships. The review saw the attempts with sending blocked.
+
+Went wrong earlier: the check that the app makes no network connection only ran for 8 seconds, and the first message goes out after 60.
+
+Changed: the README tells the truth. Next: block the sending inside Wisp.
+
 ## 2026-12-22: Tuning round, part 1
 
 Yatin installed 0.2.0, and it works. Then came the guided setup and the finger lesson with a real hand, and 2.5 minutes of normal use while Wisp recorded hand positions.
