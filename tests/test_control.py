@@ -164,7 +164,9 @@ def test_an_error_stops_control_and_is_reported():
         raise OSError("blocked")
 
     play.mouse.move_to = explode
-    play.hold(0.5, pinch=0.1, x=0.5, to=0.6)
+    for _ in range(8):
+        play.hold(0.4, pinch=0.1, x=0.5, to=0.6)
+        play.hold(0.3)
     assert "blocked" in play.controller.notice
     play.hold(0.5)
 
@@ -218,3 +220,62 @@ def test_live_keys_change_one_setting_each():
     assert s.tap_max_ms <= 1500
     assert s.speed > 0.1 and s.min_cutoff > 0.05
     assert np.isfinite(s.speed)
+
+
+def test_a_screen_connected_later_can_be_used():
+    screens = [Screen(0, 0, 1920, 1080)]
+    play = Play()
+    play.controller = Controller(Settings(glide=False), play.mouse, lambda: list(screens))
+    play.hold(0.5)
+    play.hold(0.3, pinch=0.1)
+    play.hold(0.3)
+    screens.append(Screen(1920, 0, 2560, 1440))
+    play.mouse.move_to(2600, 500)
+    assert play.hold(0.4, pinch=0.1, to=0.6)[0] > 2700
+    play.hold(0.3, x=0.6)
+    play.mouse.move_to(2600, 500)
+    screens.clear()  # as Windows says for a moment while screens change
+    assert play.hold(0.4, pinch=0.1, x=0.5, to=0.6)[0] > 2700
+    assert play.controller.notice is None
+
+
+def test_one_error_is_forgiven_but_not_a_series():
+    play = Play()
+    play.hold(0.5)
+    working, failures = play.controller._handle, [1]
+
+    def fragile(*args):
+        if failures[0]:
+            failures[0] -= 1
+            raise OSError("blocked")
+        return working(*args)
+
+    play.controller._handle = fragile
+    play.hold(0.5)
+    assert play.controller.notice is None
+    assert play.hold(0.5, pinch=0.1, to=0.6)[0] > 1000
+    failures[0] = 100
+    play.hold(0.5)
+    assert "blocked" in play.controller.notice
+
+
+def test_gliding_survives_an_error():
+    class Fragile(DryMouse):
+        failures = 1
+
+        def move_to(self, x, y):
+            if self.failures:
+                self.failures -= 1
+                raise OSError("blocked")
+            super().move_to(x, y)
+
+    mouse = Fragile()
+    glider = Glider(mouse, 9)
+    glider.go((30, 0))
+    time.sleep(0.05)
+    glider.go((60, 0))
+    end = time.monotonic() + 2
+    while mouse.position() != (60, 0) and time.monotonic() < end:
+        time.sleep(0.005)
+    assert mouse.position() == (60, 0)
+    glider.stop()

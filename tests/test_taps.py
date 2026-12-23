@@ -36,6 +36,13 @@ class Script:
             self._send(features(v / 100, (x, 0.5), **pose))
         return self
 
+    def recorded(self, *frames, side=0.0):
+        """One frame per (gap, gap in 3D, how far the index and middle fingertips are apart, how far the pinch moved)."""
+        for gap, depth, tips, moved in frames:
+            grip = (0.5 + side + 0.3 * moved / 100, 0.5)
+            self._send(features(gap / 100, depth=depth / 100, tips_apart=tips / 100, grip=grip))
+        return self
+
     def gone(self, seconds):
         for _ in range(max(1, round(seconds / self.step))):
             self._send(None)
@@ -149,6 +156,83 @@ def test_fingers_that_settle_while_closing_are_still_a_tap(real):
     assert real.actions == [CLICK]
 
 
+# Recorded on 2026-12-22: gap, gap in 3D, distance between index and middle fingertip, travel. All in hundredths.
+BOUNCES = [
+    ((54, 47, 41, 0), (54, 46, 41, 1), (53, 46, 41, 3), (42, 39, 43, 4), (21, 31, 52, 8), (20, 25, 49, 8), (29, 28, 46, 8),
+     (30, 30, 45, 8), (18, 27, 51, 7), (17, 28, 53, 9), (13, 30, 54, 11), (12, 29, 55, 15), (14, 31, 56, 21), (12, 32, 56, 26)),
+    ((64, 53, 36, 0), (65, 54, 36, 1), (60, 50, 36, 2), (38, 36, 45, 4), (20, 34, 55, 11), (22, 35, 54, 11), (22, 35, 51, 11),
+     (31, 34, 42, 9), (37, 35, 39, 6), (29, 33, 43, 7), (22, 34, 51, 11), (19, 32, 51, 10), (21, 32, 51, 10), (21, 33, 51, 10)),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("frames", BOUNCES)
+def test_fingers_that_bounce_while_closing_do_not_click_and_drag(real, frames):
+    real.recorded(*frames)
+    last = frames[-1]
+    real.recorded(*[(last[0], last[1], last[2], last[3] + 3 * i) for i in range(1, 15)])
+    assert real.state is State.MOVE
+    assert real.actions == []
+
+
+def test_a_pinch_that_only_exists_in_the_picture_does_not_click(real):
+    """Recorded while reaching for the keyboard: the fingers passed in front of each other."""
+    real.recorded((37, 36, 29, 0), (37, 34, 29, 0), (35, 33, 28, 0), (28, 37, 30, 3), (22, 34, 32, 5), (24, 38, 28, 3),
+                  (35, 48, 21, 2), (45, 52, 22, 2)).hold(0.3)  # fmt: skip
+    assert real.actions == []
+
+
+def test_a_blur_in_a_fast_movement_does_not_click(real):
+    """Recorded in a sweep of the whole hand: one blurred frame looked pinched."""
+    for gap, x in ((98, 0.2), (89, 0.25), (55, 0.33), (15, 0.4), (55, 0.47), (95, 0.55), (90, 0.6)):
+        real._send(features(gap / 100, (x, 0.5), depth=gap / 100))
+    real.hold(0.3)
+    assert real.actions == []
+
+
+def test_a_tracker_that_mixes_up_two_fingers_does_not_click(real):
+    """Recorded: for single frames the index fingertip was placed on the middle one, during one held pinch."""
+    real.recorded((65, 50, 56, 0), (63, 49, 57, 0), (39, 30, 75, 3), (22, 20, 71, 8), (13, 15, 77, 6), (74, 62, 14, 22),
+                  (16, 16, 73, 7), (20, 19, 65, 8), (28, 23, 57, 10), (45, 37, 42, 14), (70, 59, 18, 21), (17, 17, 71, 8),
+                  (68, 56, 20, 21), (32, 26, 54, 10), (17, 17, 69, 7), (15, 17, 72, 7))  # fmt: skip
+    real.recorded(*[(8, 15, 83, 8)] * 6)
+    assert real.actions == [] and real.state is State.PRESSED
+
+
+def test_fingers_held_side_by_side_still_click(real):
+    """Some people keep the index and middle finger together. That must not look like a tracking mistake for long."""
+    frames = [(60, 55, 18, 0)] * 3 + [(14, 15, 45, 0)] * 6 + [(60, 55, 18, 0)]
+    real.recorded(*frames)
+    released = real.now
+    real.recorded(*[(60, 55, 18, 0)] * 6)
+    assert real.actions == [CLICK]
+    assert real.log[0][0] - released < 0.11
+
+
+def test_a_tap_with_one_frame_at_the_bottom_counts(real):
+    real.recorded((57, 51, 37, 0), (50, 45, 40, 1), (28, 30, 47, 4), (18, 24, 46, 7), (29, 33, 44, 7), (28, 33, 45, 7),
+                  (43, 43, 39, 4), (55, 49, 36, 1)).hold(0.3)  # fmt: skip
+    assert real.actions == [CLICK]
+
+
+def test_a_tap_from_fingers_that_rest_nearly_closed_counts(real):
+    """Recorded: half a second at 0.25, which already looks pinched, and then a clear tap."""
+    rest = [(30, 34, 45, 0), (28, 32, 46, 1), (27, 29, 47, 2), (26, 28, 48, 3), (24, 26, 50, 3), (24, 27, 50, 3)] + [(24, 29, 48, 3)] * 16
+    tap = [(16, 22, 49, 5), (16, 22, 49, 5), (17, 22, 47, 5), (21, 25, 43, 5), (18, 23, 46, 4), (14, 23, 47, 6), (14, 21, 46, 7),
+           (15, 22, 47, 7), (20, 24, 44, 6), (25, 28, 43, 5), (33, 35, 37, 6), (34, 35, 38, 6), (35, 35, 36, 6)]  # fmt: skip
+    real.recorded(*rest, *tap).hold(0.3)
+    assert real.actions == [CLICK]
+
+
+def test_a_tap_right_after_a_move_is_not_another_move(real):
+    """Recorded: closing the fingers alone moves the pinch further than a regrip may."""
+    real.recorded((60, 55, 40, 0)).recorded(*[(12, 14, 55, 3 * i) for i in range(12)])
+    assert real.state is State.MOVE
+    real.recorded((30, 35, 52, 0), (35, 39, 49, 1), (36, 39, 48, 2), (39, 42, 45, 2), (38, 44, 46, 3), (24, 26, 52, 6),
+                  (12, 14, 55, 11), (11, 15, 57, 13), (14, 22, 53, 12), (26, 32, 46, 9), (38, 43, 42, 10), (44, 47, 42, 10))  # fmt: skip
+    real.hold(0.3)
+    assert real.actions == [CLICK]
+
+
 # Moves
 
 
@@ -191,7 +275,7 @@ def test_fingers_that_drift_open_during_a_move_can_tap_again(real):
 def test_gripping_again_right_after_a_move_carries_on_quickly(real):
     real.hold(0.5, CLOSED, to=0.6).gaps(40, 42, 41, 40)
     assert real.state is State.HOVER
-    for i in range(1, 4):
+    for i in range(1, 6):  # it waits for the fingers to settle, or a tap would count as a move
         real._send(features(CLOSED, (0.6 + 0.007 * i, 0.5)))
     assert real.state is State.MOVE
 

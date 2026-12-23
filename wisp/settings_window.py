@@ -7,11 +7,13 @@ from functools import partial
 
 import customtkinter as ctk
 import cv2
+import numpy as np
 
 from wisp import widgets as ui
+from wisp.config import Settings
 from wisp.debug import draw
-from wisp.gestures import State
-from wisp.pictures import ICON_FILE
+from wisp.gestures import Look, State
+from wisp.pictures import ICON_FILE, LINE, pointer_mark
 from wisp.tray import parse_hotkey
 
 WIDTH, HEIGHT = 680, 680
@@ -28,20 +30,33 @@ PAGES = (("Wisp", "Home", "\ue80f"), ("Gestures", "Gestures", "\ued5f"), ("Setti
 GESTURES = (
     ("Thumb and index finger", (
         ("Move the pointer", "Pinch and move. Let go to bring your hand back, like lifting a mouse.", ("index", "move"), None),
-        ("Click", "Pinch and let go. Do it twice to double-click.", ("index", "tap"), None),
+        ("Click", "Pinch and let go quickly. Do it twice to double-click.", ("index", "tap"), None),
         ("Select text, or drag", "Click, then pinch again right away and move.", ("index", "tap and move"), None),
     )),
     ("Thumb and middle finger", (
         ("Scroll", "Pinch and move. Let go while moving to throw the page.", ("middle", "scroll"), None),
-        ("Right-click", "Pinch and let go.", ("middle", "tap"), None),
-        ("Drag", "Pinch, hold still for a moment, then move.", ("middle", "hold and move"), None),
+        ("Right-click", "Pinch and let go quickly.", ("middle", "tap"), None),
+        ("Drag", "Pinch, hold still until the dot turns square, then move.", ("middle", "hold and move"), None),
     )),
     ("Whole hand", (
         ("Switch desktops", "Wave an open hand to the left or right.", ("open", "wave"), "waves"),
-        ("Pause, or go on", "Make a fist for a second, then open it.", ("fist", "hold"), "pause"),
+        ("Pause, or go on", "Make a fist for one to two seconds, then open it.", ("fist", "hold"), "pause"),
     )),
 )  # fmt: skip
+# The same for people who point with the index finger
+WITH_FINGER = {
+    "Move the pointer": ("Point with only your index finger. Open your hand to bring it back, like lifting a mouse.", ("point", "move")),
+    "Click": ("Pinch and let go quickly. The click lands where you pointed before you pinched.", ("index", "tap")),
+    "Select text, or drag": ("Pinch and move.", ("index", "press and move")),
+    "Move": ("", ("point", "move")),
+}  # fmt: skip
 FIRST_GESTURES = (("Move", ("index", "move")), ("Click", ("index", "tap")), ("Scroll", ("middle", "scroll")))
+FINGERS = {"index": "Thumb and index finger", "middle": "Thumb and middle finger", "point": "Index finger only"}
+DOTS = (
+    (State.HOVER, "Ready"), (State.MOVE, "Moving the pointer"), (State.PRESSED, "Letting go clicks"),
+    (Look.CLICKED, "Clicked"), (Look.MIDDLE, "Letting go right-clicks"), (State.SCROLL, "Scrolling"),
+    (Look.WILL_DRAG, "Moving now would drag"), (State.DRAG, "Dragging"),
+)  # fmt: skip
 TURNED_OFF = "Turned off in Settings."
 
 # How Wisp's sign looks while the hand does something, and what that is in words
@@ -49,7 +64,9 @@ DOING = {
     State.NO_HAND: ("searching", "Hold up a hand where the camera can see it."),
     State.ARMING: ("searching", "I see a hand. Keep it open for a moment."),
     State.HOVER: ("ready", "Ready. Pinch thumb and index finger to move."),
-    State.PRESSED: ("pinched", "Pinched."),
+    State.PRESSED: ("pinched", "Index finger. Let go to click, or move."),
+    Look.MIDDLE: ("pinched", "Middle finger. Let go to right-click, or move to scroll."),
+    Look.WILL_DRAG: ("pinched", "Move now to drag."),
     State.MOVE: ("moving", "Moving the pointer."),
     State.DRAG: ("dragging", "Dragging."),
     State.SCROLL: ("scrolling", "Scrolling."),
@@ -59,6 +76,8 @@ COLOURS = {"on": ui.TEAL, "off": ui.QUIET, "paused": ui.ORANGE, "problem": ui.RE
 
 NORMAL = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.35, 1.5, 1.75, 2.0, 2.5, 3.0)
 HOLD_MS = tuple(range(200, 1001, 50))
+TAP_MS = (500, 600, 700, 800, 900, 1000, 1150, 1300)
+POINTERS = {"A pinch": "pinch", "Your finger": "finger"}
 HANDS = {"Left": "left", "Either": "either", "Right": "right"}
 DESKTOPS = {"Previous": "previous", "Next": "next"}
 ANY_CAMERA = "Let Wisp choose"
@@ -66,8 +85,10 @@ MODIFIERS = {"Control": "Ctrl", "Alt": "Alt", "Shift": "Shift", "Win": "Win", "S
 KEY_ORDER = ("Ctrl", "Alt", "Shift", "Win")
 
 
-def status(engine, hand):
+def status(engine, hand, teaching=False, pointer="pinch", warning=None):
     """(mood, look, headline, words) for what is going on right now."""
+    if teaching:
+        return "on", "searching", "Lesson in progress", "Your camera is on for it. Press Esc in the lesson to stop."
     state, problem, ignored = engine.state, engine.problem, engine.ignored_side  # other threads change these
     if problem:
         return "problem", "problem", "Wisp could not start", problem
@@ -75,12 +96,19 @@ def status(engine, hand):
         return "off", "off", "Wisp is off", "Your camera is off too."
     if engine.status == "starting" or state is None:
         return "on", "starting", "Starting", "Opening your camera. This can take a few seconds."
+    slow = bool(warning) and warning.startswith("Camera is slow")
+    if warning and not (slow and state is State.PAUSED):
+        picture = slow or "camera" in warning.lower()
+        headline = "The camera is slow" if slow else "No picture from the camera" if picture else "Wisp needs a restart"
+        return "paused" if slow else "problem", "problem", headline, warning
     if state is State.PAUSED:
         return "paused", "paused", "Wisp is paused", "Make a fist for a second, then open it to go on."
     if ignored and hand != "either":
         words = f"I see your {ignored} hand, but Wisp is set to your {hand} hand."
         return "on", "searching", f"Waiting for your {hand} hand", words
-    look, words = DOING[state]
+    look, words = DOING.get(engine.look, DOING[state])
+    if state is State.HOVER and pointer == "finger":
+        words = "Ready. Point with your index finger to move."
     return "on", look, "Wisp is on", words
 
 
@@ -91,8 +119,8 @@ class SettingsWindow(ctk.CTk):
         super().__init__(fg_color=ui.BASE)
         self._app = app
         self._camera_window = None
-        self._refreshers = [self._turn_hands]  # put the controls in line with the settings
-        self._hands, self._left_handed = [], False
+        self._refreshers = [self._redraw_hands]  # put the controls in line with the settings
+        self._hands, self._drawn_for = [], None
         self._shown = self._hotkey_shown = None  # what the home page says right now
         self._told = self._read = None  # the last message from the app, and the last one put away
         self._turn = 0
@@ -218,14 +246,15 @@ class SettingsWindow(ctk.CTk):
         bottom = ctk.CTkFrame(hero, fg_color="transparent")
         bottom.grid(row=2, column=1, sticky="ew", padx=20, pady=(12, 20))
         big = {"width": 124, "height": 46, "font": ui.font(15, bold=True)}
-        self._switch = ui.Button(bottom, "", self._app.engine.toggle, "main", **big)
+        self._go_on = ui.Button(bottom, "Go on", self._app.go_on, "main", **big)
+        self._switch = ui.Button(bottom, "", self._app.toggle, "main", **big)
         self._switch.pack(side="left")
         self._hotkey_hint = ui.Text(bottom, colour=ui.INK)
         self._hotkey_hint.pack(side="left", fill="x", expand=True, padx=(14, 0))
         self._hotkey_problem = ui.Text(hero, colour=ui.RED)
 
         self._message = ui.Row(page, "", None)
-        self._message.title.configure(font=ui.font(14))
+        self._message.title.configure(font=ui.font(14), justify="left")
         self._message.add(ui.Button(self._message, "OK", self._dismiss, width=64))
 
         self._new_here = ctk.CTkFrame(page, fg_color="transparent")
@@ -241,11 +270,13 @@ class SettingsWindow(ctk.CTk):
             self._tile(tiles, label, drawing).grid(row=0, column=i, sticky="ew", padx=(2 * i, 4 - 2 * i))
 
         self._group(page, "If Wisp misreads your hand")
-        row = self._row(page, "Camera picture", "See what Wisp sees. Nothing is ever saved.")
+        row = self._row(page, "Camera picture", "See what Wisp sees. No picture is ever saved.")
         self._camera_button = row.add(ui.Button(row, "Show", self.toggle_camera))
         fingers = "90 seconds. It learns to tell your index and middle finger apart."
         self._lesson(page, "Teach Wisp your fingers", fingers, "--teach")
-        self._lesson(page, "Teach Wisp your waves", "70 seconds. It learns how you wave to switch desktops.", "--teach-waves")
+        self._lesson(page, "Teach Wisp your waves", "About a minute. It learns how you wave to switch desktops.", "--teach-waves")
+        row = self._row(page, "That was wrong", "Did Wisp do something you did not mean? This keeps your last 20 seconds of hand positions on this computer. No pictures.")
+        row.add(ui.Button(row, "Keep", self._app.that_was_wrong))
 
     def _show_new_here(self):
         if self._app.settings.set_up:
@@ -256,8 +287,12 @@ class SettingsWindow(ctk.CTk):
     def _tile(self, parent, label, drawing):
         """A gesture to begin with. The page with all of them says more."""
         tile = ctk.CTkFrame(parent, fg_color=ui.CARD, corner_radius=8, border_width=1, border_color=ui.EDGE)
-        self._hand(tile, drawing).pack(pady=(10, 0))
-        ctk.CTkLabel(tile, text=label, font=ui.font(14, bold=True), text_color=ui.INK, height=20).pack(pady=(6, 10))
+        self._hand(tile, label, drawing).pack(pady=(10, 0))
+        ctk.CTkLabel(tile, text=label, font=ui.font(14, bold=True), text_color=ui.INK, height=20).pack(pady=(6, 0))
+        with_what = ui.Text(tile, "", 12)
+        with_what.configure(justify="center", anchor="center")
+        with_what.pack(fill="x", padx=8, pady=(0, 10))
+        self._refreshers.append(lambda: with_what.configure(text=FINGERS[self._drawing(label, drawing)[0]]))
         ui.clickable(tile, lambda: self._open("Gestures"), partial(ui.lighten, tile))
         return tile
 
@@ -273,18 +308,25 @@ class SettingsWindow(ctk.CTk):
     def _show_status(self):
         engine = self._app.engine
         self._turn = (self._turn + 45) % 360 if engine.status == "starting" else 0
-        shown = *status(engine, self._app.settings.hand), self._turn
+        settings, teaching = self._app.settings, self._app.teaching
+        button = "Try again" if engine.problem else "Turn on" if engine.status == "off" else "Turn off"
+        shown = *status(engine, settings.hand, teaching, settings.pointer, self._app.warning), button, self._turn
         if shown == self._shown:
             return
-        mood, _, headline, words, _ = shown
-        new_mood = self._shown is None or mood != self._shown[0]
+        mood, look, headline, words, button, _ = shown
+        new_mood = self._shown is None or (mood, button) != (self._shown[0], self._shown[4])
         self._shown = shown
         self._title.configure(text=headline)
         self._detail.configure(text=words)
         self._sign.redraw()
+        self._switch.configure(state="disabled" if self._app.teaching else "normal")
+        if look != "paused":
+            self._go_on.pack_forget()
+        elif not self._go_on.winfo_manager():
+            self._go_on.pack(side="left", padx=(0, 8), before=self._switch)
         if new_mood:
             self._hero.configure(fg_color=ui.TINTS[mood])
-            self._switch.configure(text={"off": "Turn on", "problem": "Try again"}.get(mood, "Turn off"))
+            self._switch.configure(text=button)
             self._switch.use("plain" if mood in ui.ON_TINTS else "main")
             if mood in ui.ON_TINTS:
                 self._switch.configure(fg_color=ui.ON_TINTS[mood])
@@ -333,35 +375,51 @@ class SettingsWindow(ctk.CTk):
             self._group(page, title)
             for what, how, drawing, setting in gestures:
                 self._gesture(page, what, how, drawing, setting)
+        self._group(page, "The dot by the pointer")
+        ui.Text(page, "White shows what would happen next. Colour shows what is happening.", 14).pack(fill="x", padx=4, pady=(0, 6))
+        card = ctk.CTkFrame(page, fg_color=ui.CARD, corner_radius=8, border_width=1, border_color=ui.EDGE)
+        card.pack(fill="x", pady=(0, 4))
+        card.grid_columnconfigure((1, 3), weight=1)
+        for i, (look, words) in enumerate(DOTS):
+            Picture(card, LINE, LINE, partial(_dot, look)).grid(row=i // 2, column=i % 2 * 2, padx=(16, 8), pady=9)
+            ui.Text(card, words, 14, colour=ui.INK).grid(row=i // 2, column=i % 2 * 2 + 1, sticky="ew", padx=(0, 8))
 
     def _gesture(self, page, what, how, drawing, setting):
-        row = ui.Row(page, what, how, lambda row: self._hand(row, drawing))
+        row = ui.Row(page, what, how, lambda row: self._hand(row, what, drawing))
         row.title.configure(font=ui.font(16, bold=True))
         row.help.configure(font=ui.font(14))
         row.pack(fill="x", pady=(0, 4))
 
         def refresh():
             off = setting is not None and not getattr(self._app.settings, setting)
-            row.help.configure(text=TURNED_OFF if off else how)
+            now = WITH_FINGER[what][0] if self._by_finger and what in WITH_FINGER else how
+            row.help.configure(text=TURNED_OFF if off else now)
             row.title.configure(text_color=ui.QUIET if off else ui.INK)
 
         self._refreshers.append(refresh)
 
-    def _hand(self, parent, drawing):
+    @property
+    def _by_finger(self):
+        return self._app.settings.pointer == "finger"
+
+    def _drawing(self, what, usual):
+        return WITH_FINGER[what][1] if self._by_finger and what in WITH_FINGER else usual
+
+    def _hand(self, parent, what, drawing):
         def paint(width, height, colour):
             paper = parent.cget("fg_color")
-            picture = ui.hand(*drawing, width, height, *map(colour, (paper, ui.SKIN, ui.TEAL, ui.INK)))
-            return picture[:, ::-1] if self._left_handed else picture
+            picture = ui.hand(*self._drawing(what, drawing), width, height, *map(colour, (paper, ui.SKIN, ui.TEAL, ui.INK)))
+            return picture[:, ::-1] if self._app.settings.hand == "left" else picture
 
         picture = Picture(parent, 108, 80, paint)
         self._hands.append(picture)
         return picture
 
-    def _turn_hands(self):
-        """Show a left hand to people who only use that one."""
-        left = self._app.settings.hand == "left"
-        if left != self._left_handed:
-            self._left_handed = left
+    def _redraw_hands(self):
+        """Show a left hand to people who only use that one, and the way of pointing they chose."""
+        wanted = self._app.settings.hand == "left", self._by_finger
+        if wanted != self._drawn_for:
+            self._drawn_for = wanted
             for picture in self._hands:
                 picture.redraw()
 
@@ -372,9 +430,10 @@ class SettingsWindow(ctk.CTk):
         self._choice(card, "Hand", "hand", HANDS, "The one Wisp listens to.")
         self._camera_choice(card)
         card = self._group(page, "Pointer")
-        self._slider(card, "Pointer speed", "speed", NORMAL)
+        self._choice(card, "Move the pointer with", "pointer", POINTERS, "New: point with your index finger, and pinch only to click.")
+        self._slider(card, "Pointer speed", lambda: "finger_speed" if self._by_finger else "speed", NORMAL)
         self._slider(
-            card, "Steadiness", "min_cutoff", NORMAL, show=lambda v: 1 / v, store=lambda v: 1 / v,
+            card, "Steadiness", "min_cutoff", NORMAL, show=lambda v: Settings.min_cutoff / v, store=lambda v: Settings.min_cutoff / v,
             help="Higher is calmer. Lower follows your hand faster.",
         )  # fmt: skip
         self._toggle(card, "Show a dot by the pointer", "show_dot", "Its shape shows what your hand is doing.")
@@ -382,6 +441,10 @@ class SettingsWindow(ctk.CTk):
         self._slider(card, "Scrolling speed", "scroll_speed", NORMAL)
         self._toggle(card, "The page follows your hand", "scroll_natural", "Off scrolls the other way, like a mouse wheel.")
         card = self._group(page, "Gestures")
+        self._slider(
+            card, "Time for a click", "tap_max_ms", TAP_MS, words=lambda v: f"{v / 1000:.2g} s",
+            help="A pinch held longer than this does not click.",
+        )  # fmt: skip
         self._slider(
             card, "Hold before dragging", "drag_hold_ms", HOLD_MS, words=lambda v: f"{v / 1000:.2g} s",
             help="How long to hold your thumb and middle finger still.",
@@ -391,15 +454,19 @@ class SettingsWindow(ctk.CTk):
         self._toggle(card, "Pause with a fist", "pause", "Hold it for a second, then open your hand.")
         card = self._group(page, "Starting and stopping")
         self._hotkey_choice(card)
+        self._start_with_windows(card)
         self._toggle(card, "Turn on when Wisp starts", "start_on")
-        self._toggle(card, "Keep Wisp up to date", "updates", "Checks GitHub for new versions. Nothing about you is sent.")
-        row = self._row(card, "Back to the defaults", "Keeps your hand, camera, hotkey and what you taught Wisp.")
+        self._toggle(card, "Keep Wisp up to date", "updates", f"This is Wisp {self._app.version}. Checks GitHub for new versions. Nothing about you is sent.")
+        self._kept_positions(card)
+        row = self._row(card, "Back to the defaults", "Keeps your hand, camera, hotkey, updates and what you taught Wisp.")
         self._reset_button = row.add(ui.Button(row, "Reset", self._reset_or_undo))
 
     def _slider(self, card, title, name, stops, words="{:.0%}".format, show=lambda v: v, store=lambda v: v, help=None):
+        """`name` is a setting, or a function that says which one it is now."""
+        which = name if callable(name) else lambda: name
         row = self._row(card, title, help)
-        control = row.add(ui.Stepper(row, stops, words, lambda value: self._change(name, round(store(value), 4))))
-        self._refreshers.append(lambda: control.set(show(getattr(self._app.settings, name))))
+        control = row.add(ui.Stepper(row, stops, words, lambda value: self._change(which(), round(store(value), 4))))
+        self._refreshers.append(lambda: control.set(show(getattr(self._app.settings, which()))))
 
     def _toggle(self, card, title, name, help=None):
         row = self._row(card, title, help)
@@ -411,6 +478,50 @@ class SettingsWindow(ctk.CTk):
             on = getattr(self._app.settings, name)
             switch.set(on)
             state.configure(text="On" if on else "Off")
+
+        self._refreshers.append(refresh)
+
+    def _start_with_windows(self, card):
+        """Windows keeps this one, not Wisp's settings."""
+        startup = self._app.startup
+        if not startup.is_possible():
+            return
+        row = self._row(card, "Start with Windows", "The camera turns on too, unless you turn off the next setting.")
+        state = row.add(ctk.CTkLabel(row, text="", font=ui.font(14), text_color=ui.INK, width=28), padx=(0, 10))
+        switch = row.add(ui.Switch(row, lambda: change()), column=3)
+        row.click_anywhere(switch.toggle)
+
+        def change():
+            startup.turn(bool(switch.get()))
+            refresh()
+
+        def refresh():
+            on = startup.is_on()
+            switch.set(on)
+            state.configure(text="On" if on else "Off")
+
+        self._refreshers.append(refresh)
+
+    def _kept_positions(self, card):
+        row = self._row(card, "Saved hand positions", "")
+        button = row.add(ui.Button(row, "Delete", lambda: delete()))
+        asked = []
+
+        def delete():
+            if asked:
+                self._app.delete_recordings()
+                refresh()
+            else:  # these cannot be brought back
+                asked.append(self.after(4000, refresh))
+                button.configure(text="Delete all")
+
+        def refresh():
+            while asked:
+                self.after_cancel(asked.pop())
+            count, size = self._app.recordings()
+            files = f"{count} file{'s' if count > 1 else ''}, {size / 1e6:.1f} MB. " if count else "None. "
+            row.help.configure(text=files + "From the setup, the lessons and \"That was wrong\". Never pictures.")
+            button.configure(text="Delete", state="normal" if count else "disabled")
 
         self._refreshers.append(refresh)
 
@@ -466,7 +577,10 @@ class SettingsWindow(ctk.CTk):
 
     def _reset(self):
         """Back to the defaults, except for what was learned about this person and this computer."""
-        kept = ("camera", "hand", "hotkey", "flick_distance", "wave_distance")
+        kept = (
+            "camera", "hand", "hotkey", "start_on", "updates", "set_up",
+            "pinch_close", "pinch_open", "flick_distance", "wave_distance",
+        )  # fmt: skip
         self._before_reset = self._app.settings
         self._app.apply(replace(type(self._app.settings)(), **{n: getattr(self._app.settings, n) for n in kept}))
         self.refresh()
@@ -548,6 +662,17 @@ class SettingsWindow(ctk.CTk):
         row = ui.Row(card, title, help)
         row.pack(fill="x", pady=(0, 4))
         return row
+
+
+def _dot(look, width, height, colour):
+    """The dot by the pointer, on a card."""
+    paper = colour(ui.CARD)
+    picture = np.full((height, width, 3), [int(paper[i : i + 2], 16) for i in (5, 3, 1)], np.uint8)
+    dot = pointer_mark(look, None, height / LINE)[:height, :width]
+    share = dot[:, :, 3:] / 255
+    tall, wide = dot.shape[:2]
+    picture[:tall, :wide] = dot[:, :, :3] * share + picture[:tall, :wide] * (1 - share)
+    return picture
 
 
 class Page(ctk.CTkScrollableFrame):

@@ -17,7 +17,10 @@ skip_unused_modules()
 import mediapipe as mp
 from mediapipe.tasks.python import BaseOptions, vision
 
+from wisp import statistics_block
+
 MODEL = Path(__file__).parent / "models" / "hand_landmarker.task"
+THREADS = 2  # 13 ms a frame instead of 20, for 1% more CPU. Three are slower again.
 
 
 @dataclass(frozen=True)
@@ -55,10 +58,11 @@ class Tracker:
         self._waiting = {}  # MediaPipe timestamp -> frame details
         self._last_ms = -1
         self._lock = threading.Lock()
+        statistics_block.block()  # before MediaPipe does anything
         self._landmarker = vision.HandLandmarker.create_from_options(
             vision.HandLandmarkerOptions(
                 # Read here because MediaPipe cannot open some non-English paths.
-                base_options=BaseOptions(model_asset_buffer=MODEL.read_bytes()),
+                base_options=BaseOptions(model_asset_buffer=MODEL.read_bytes(), cpu_num_threads=THREADS),
                 running_mode=vision.RunningMode.LIVE_STREAM,
                 num_hands=2,
                 result_callback=self._finished,

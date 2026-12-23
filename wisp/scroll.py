@@ -11,6 +11,7 @@ from collections import deque
 
 import numpy as np
 
+from wisp import log
 from wisp.cursor import HandMotion
 
 NOTCH = 120  # wheel units in one click of a real wheel
@@ -36,9 +37,9 @@ class Stroke:
         self._gone = np.zeros(2)
         self._path = deque([(now, self._gone)])
 
-    def move(self, now, anchor, scale):
+    def move(self, now, anchor, scale, onwards=False):
         """Units to scroll for a hand that is now at `anchor`."""
-        moved = self._motion.moved(now, anchor, scale)
+        moved = self._motion.moved(now, anchor, scale, onwards)
         if moved is None:
             return np.zeros(2)
         if self._axis is None:
@@ -151,7 +152,11 @@ class Scroller:
                 while self._is_busy() and not self._stopping:
                     self._changed.wait(TICK_S)
                     now = time.perf_counter()
-                    self.advance(min(now - last, 0.05))
+                    try:
+                        self.advance(min(now - last, 0.05))
+                    except Exception:  # the next scroll must still work
+                        log.error("Scrolling")
+                        self._speed, self._waiting = np.zeros(2), np.zeros(2)
                     last = now
                 if self._stopping:
                     return

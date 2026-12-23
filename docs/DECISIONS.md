@@ -578,3 +578,208 @@ The first setup with a real hand noticed 2 of 8 pinches and set the speed to 1.5
 The same recording now gives 6 of 8. One of the other two was made with the wrong finger. In the other the hand moved while it was held, which scrolls.
 
 The finger lesson also blamed the person when judging by distance did better than the lesson, 99% against 94%. It now says that nothing needs to change.
+
+## D67. MediaPipe's statistics are blocked
+
+Date: 2026-12-23. Decided by: Claude, after a security review asked for by Yatin.
+
+MediaPipe 1.5.0 sends usage statistics to Google about once a minute while tracking runs. It has no setting for it, and says the developer must get consent. Wisp's README had promised that there was no telemetry.
+
+- Ask people for consent. Little work, but it gives up a promise.
+- An older MediaPipe. Reported to be clean, but years of fixes would be lost.
+- Build MediaPipe without it. Long, and again for every version.
+- **Replace the functions it sends with, inside Wisp's own process (chosen).** MediaPipe reaches the internet through nine functions of Windows' WinINet library and nothing else. Before tracking starts, Wisp points those nine at functions that do nothing. The file on disk is not changed.
+
+Opening a session has to look successful, because MediaPipe ends the whole program otherwise. The sending itself always fails, and MediaPipe carries on.
+
+Checked: 70 seconds of tracking, longer than the time to the first report, made no connection. If the nine functions are not found, Wisp refuses to track. If a new MediaPipe uses other functions, `tests/test_statistics.py` fails.
+
+## D68. A stricter updater
+
+Date: 2026-12-23. Decided by: Claude, after the same review. Extends D63.
+
+| Before | Now |
+|---|---|
+| The installer was checked after the download, and could be exchanged while it waited | Checked again just before it runs, while nobody else can change the file |
+| It waited in TEMP, where other programs on some computers can write | It waits in `%LOCALAPPDATA%\Wisp\updates` |
+| A release that was withdrawn still got installed | Wisp keeps looking, and throws a withdrawn installer away |
+| Turning updates off did not stop a waiting one | It does. Choosing Update in the menu still works |
+| Uninstalling could start the waiting installer | When an installer or uninstaller asks Wisp to quit, it only quits |
+| An update turned the camera on for someone who had turned Wisp off | Wisp comes back turned off |
+| A strange answer from the network could end the checks for good | The next check still comes |
+| With administrator rights, the installer had them too | Wisp does not update itself then |
+
+Still open: anyone who takes over the GitHub account can publish an update that every Wisp installs. Signing releases with a key that is not on GitHub would close that. It needs a decision from Yatin, because someone has to keep the key.
+
+## D69. The setup and lessons wait for a hand and show results
+
+Date: 2026-12-23. Decided by: Claude, after a design review.
+
+- The setup starts counting when it sees a hand, not when the window opens. Before, someone who was still sitting down missed the first cues.
+- It names the next finger before each cue, and countdowns round up, so they never show 0 while still running.
+- In the wave lesson only the chosen hand counts.
+- During a lesson the settings window says so, and the switch does nothing, because the lesson needs the camera.
+- Resetting the settings keeps what describes the person or the computer: starting with Windows, updates, finger distances, and that the setup was done.
+
+## D70. One error must not end anything for good
+
+Date: 2026-12-23. Decided by: Claude, after a code review.
+
+| Before | Now |
+|---|---|
+| One error in the window's timer froze the window, and Wisp could not be quit | Each step may fail on its own. The timer always goes on |
+| One error in the tracker ended tracking without a word | A new tracker is started. After three failures in a row Wisp says so |
+| One error while moving the mouse stopped control until a restart | Everything is let go, and control goes on. More than five errors in ten seconds still stop it |
+| If Windows refused to release the button, for example during a UAC prompt, it stayed down | Wisp asks Windows whether the button is still down, and tries again every 0.1 seconds until it is up |
+| Screens were read once, at the start | Read at the start of every move |
+| Settings changed while the camera was opening were lost | They are applied once it is open |
+| A hanging camera took up to 100 seconds to recover | It is opened again after 2 seconds without an answer, or 0.5 seconds of failed pictures |
+| A camera was reopened by number, which can belong to another camera after unplugging | It is found by name |
+| The camera stayed on while the computer was locked | Wisp lets go of it when the computer is locked, sleeps or switches to another person, and comes back if it was on |
+| `Wisp.exe` showed errors to nobody | They are written to `%APPDATA%\Wisp\wisp.log` |
+
+The log is at most two files of 200 KB. It holds errors, camera events and starts. It never holds hand positions, pictures or what the person does, and it is never sent anywhere.
+
+A real mouse button that is held at the moment a Wisp drag ends is also released, because Windows cannot tell the two apart. That is rare, and a stuck button is worse.
+
+## D71. The way back after a wave never counts
+
+Date: 2026-12-23. Decided by: Claude, after Yatin reported wrong swipes. Changes D47.
+
+In 152 seconds of normal use Wisp noticed six waves. Three went the opposite way 1.20 to 1.47 seconds after the one before. Two more strokes, just as clear, were missed. Four faults in the rules caused this:
+
+| Fault | Fix |
+|---|---|
+| Moving the whole hand had none of the protection that flicking had, and only waited 1.2 seconds before the other way counted | One rule for both: 1.5 seconds |
+| A movement back that was refused stayed in memory, and counted as soon as the time was over | It is used up |
+| After a blurred gap the hand looked small, so its jump looked impossibly fast and the wave was dropped | Measured with the usual hand size |
+| A hand that left the picture after a wave came back without a memory of it | The last wave is remembered for all hands |
+
+Replaying the recording now gives six waves, both missed ones among them, and none that go the opposite way within 1.5 seconds. A sweeping movement in the setup recording, which nobody meant as waves, gives four instead of seven.
+
+Considered:
+
+- 1.0 seconds. Keeps a quick there and back on purpose, but also the hand coming back.
+- 2.0 seconds. Fails two older tests that are based on real waves.
+- Asking for a still hand first. Would lose nearly every wave Yatin makes.
+- No waves for a second after a pinch. Would lose real ones too: they came 0.3 to 0.6 seconds after letting go.
+- Turning waves off by default. Kept on for now. All evidence is from one person.
+
+Not certain: whether Yatin meant the three opposite waves. If a quick there and back is wanted, 1.0 seconds is the number to try.
+
+## D72. Clicks are checked in 3D
+
+Date: 2026-12-23. Decided by: Claude, after Yatin reported wrong clicks and drags.
+
+A review of all 60 pinches in 152 seconds of normal use found three wrong clicks, three wrong drags and three missed taps. Yatin has not confirmed these. They are judgements from the hand positions, for example a tap that was repeated half a second later because nothing had happened.
+
+| Cause | Times | Fix |
+|---|---|---|
+| The gap bounced while the fingers closed. Wisp saw a tap, and then took the rest of the pinch for a drag | 2 clicks, 2 drags | The 3D gap must confirm an opening, or it must last 100 ms |
+| A finger passed in front of the thumb without touching | 1 click | The 3D gap must have fallen |
+| The tracker put the index fingertip on the middle one for single frames | 2 clicks, 1 drag, in the setup recording | Openings must last longer after such a jump |
+| A tap lasted one frame, came right after a move, or started from fingers that rested nearly closed | 3 missed taps | Timed and measured more fairly |
+| Moving away quickly after a click counts as selecting | 1 drag | None yet |
+
+| | Before | Now |
+|---|---|---|
+| Clicks judged meant | 14 of 14 | 14 of 14, none later |
+| Clicks judged wrong | 3 of 3 | 0 |
+| Taps judged missed, now noticed | 0 of 3 | 3 of 3 |
+| The same with noise, or at 15 and 20 FPS: wrong clicks | 0 to 3 | 0 |
+
+Considered:
+
+- Longer release times for everyone. 60 ms still let one of the bounces through, and 100 ms lost a real click and made most others later.
+- Ignoring frames in which the index and middle fingertips are close together. Someone who holds them together could then never let go.
+- For the last wrong drag: a shorter time for selecting, or asking for a still pinch first. Both break selections that Yatin made on purpose. It needs a recording with notes.
+
+The limits come from one person. The one for bounces gives the same result from 0.06 to 0.14, and the one for passing fingers from 0.02 to 0.10.
+
+## D73. Less delay between hand and pointer
+
+Date: 2026-12-23. Decided by: Claude, after two reviews came to the same numbers.
+
+| Change | Before | Now | Measured on |
+|---|---|---|---|
+| MediaPipe uses two processor threads | 19.6 ms a frame | 13.0 ms, for about 1% more CPU | A public photo at 1280x720 and 30 FPS, two runs each. Three threads: 17.6 ms |
+| The filter notices faster that the hand has started (its speed limit 3 Hz, was 1), and trusts fast movement more (`beta` 40, was 20) | 25 ms behind | 11.7 ms | 31 recorded pointer moves |
+| The same, distance between hand and pointer while moving | 0.031 hand sizes | 0.017 | The same |
+| The same, shaking of a resting hand | 3.8 | 3.3 | The same, in thousandths of a hand size per frame |
+
+`min_cutoff` went from 1.0 to 0.5, because with the old value a still hand moved the pointer by one more pixel. Steadiness in the settings still shows 100% for the normal value.
+
+The old filter was so slow that it hid something else: hands often start back while the fingers still open. Now the pointer and the page ignore movement backwards during that moment.
+
+Considered:
+
+- Watching for only one hand while one has control. Would save about as much as the second thread, but switching costs a second copy of the model and a moment without tracking. Not needed now.
+- Predicting where the hand will be. More than 20 ms overshoots at 30 FPS.
+- Starting to move at once, and jumping back if it was a tap. The pointer would twitch at every click.
+- A lower overlap limit in MediaPipe, so it finds fewer ghosts. It has only been tried on photos, and the larger hand already wins (D65).
+
+## D74. Pointing with the index finger, as a choice
+
+Date: 2026-12-23. Asked for by Yatin, who used another tool that points from the index finger and found it very accurate. Design by Claude.
+
+The other tool is not known by name. The closest matches found are NonMouse, AirPoint and Cenno. No code was taken from any of them. The sources are in [RESEARCH.md](RESEARCH.md).
+
+| Question | Choice | Why |
+|---|---|---|
+| Replace the pinch? | No, a setting. The pinch stays the normal way | Published tests disagree, and nobody has tried this one on Yatin's hand |
+| Fixed place on the screen, or relative? | Fixed for as long as the finger points, then free to reposition | Fixed feels like pointing. Published tests found fewer errors when the hand can be moved back |
+| One gain? | Less when slow, and the gap closes when fast | This way of pointing made 5.4% errors against 14.8% in a published test, and was faster |
+| Which point? | The base of the finger, not the tip | A pinch moves the tip, and the click would miss. The tip can be chosen, to compare |
+| What is the button? | Thumb and index pinch, and moving it drags at once | The pointer no longer needs the pinch, so no tap has to come first |
+| Where does a click land? | Where the pointer was 150 ms before | In published tests most errors of bare-hand pinches came from the pinch itself |
+| When does it follow? | Only when the other fingers are folded | Otherwise every hand in view would push the pointer around |
+
+Both recordings give the same clicks, drags, scrolls and pointer movements as before in the normal way.
+
+Not known yet: whether it is more accurate for Yatin, whether the pose tires the hand, and whether the pose is seen reliably from every side. A side by side comparison with a real hand comes next, and the numbers above are starting values until then.
+
+## D75. The dot says what comes next
+
+Date: 2026-12-23. Decided by: Claude, after a design review.
+
+All five drags in Yatin's recording began as a pinch just after a click, and the dot gave no sign before any of them. A pinch held too long to click looked like one that would click. Nothing confirmed a click, and a desktop switched by mistake gave no reason.
+
+The dot now has a white shape for what would happen next, and a ring for 0.15 seconds after a click. A label names the desktop switch. The shapes are in [GESTURES.md](GESTURES.md).
+
+This explains mistakes, and does not prevent them: some of those drags began 0.07 seconds after the click, which is too soon to react to. A sound was considered and rejected, because it would be heard hundreds of times a day.
+
+## D76. The window tells the truth, and people can say "that was wrong"
+
+Date: 2026-12-23. Decided by: Claude, after a design review.
+
+| Before | Now |
+|---|---|
+| With an unplugged camera, a dark room or stopped control, Home said "Wisp is on. Hold up a hand" | Home and the tray icon show the problem |
+| A paused Wisp could only be turned off from the window | "Go on" is the main button |
+| Nobody could say which clicks were wrong, so tuning depended on guesses | "That was wrong", in the tray menu and on Home, saves the last 20 seconds of hand positions with what Wisp did |
+| Recordings stayed forever, with no way to delete them | Settings shows how many there are, and deletes them after a second press |
+| The time for a click was fixed at 0.8 seconds | "Time for a click", 0.5 to 1.3 seconds |
+| The label about administrator windows stayed on top of the work | It goes after 3 seconds |
+| The tray icon was faint on a light taskbar, 2.2 to 1 | Darker colours there |
+| No starting with Windows, no version, no F-key alone as the hotkey | Added. Starting with Windows is off until someone turns it on |
+
+"That was wrong" keeps the last 20 seconds in memory while Wisp is on, and writes them only when asked. The file has hand positions, what Wisp did, and the settings without the camera's name and the hotkey. It is never sent. A list of recent actions with a button for each was considered and left out: twenty seconds hold them all.
+
+Left for later: lessons drawn in the style of the window, screen reader support (tkinter offers none), and undoing a single setting.
+
+## D77. A failed update keeps the old version
+
+Date: 2026-12-23. Decided by: Claude, after a security review. Corrects D60, which said this was already so.
+
+The installer deleted the old version before it unpacked the new one. A full disk, a virus scanner or a power cut in between would have left no Wisp at all. And when a file was in use, the update stopped but nothing started Wisp again.
+
+Now everything is unpacked next to the old version first. Then the two folders are swapped, and the old one is deleted last. After any failure the old version starts again, and stays off if it was off. Nothing is replaced while Wisp or a lesson still runs: Windows does not prevent that by itself, as D60 assumed. No update installs while the computer is locked, because Wisp is only off for that time. `packaging/test_installer.ps1` tries all of this with a stand-in for Wisp.
+
+The build also stops if the installed packages differ from `uv.lock`.
+
+Considered and left as they are:
+
+- `WISP_UPDATES` still works in the released app, only for this computer. A program that can set it can already do anything the user can.
+- After a hard crash during a drag the button can stay down until the next click. Wisp cannot tell at its next start whether the button is really held.
+
+Open, because it needs Yatin: signing updates with a key of our own. Today anyone who gets into the GitHub account can send a program to every Wisp.

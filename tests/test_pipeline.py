@@ -181,3 +181,46 @@ def test_without_a_hand_it_looks_less_often_until_one_appears():
         assert len(numbers) - looks >= 7
     finally:
         pipeline.stop()
+
+
+def test_an_error_in_the_tracker_does_not_end_tracking():
+    made = []
+
+    class Fragile(FastTracker):
+        def __init__(self, on_result):
+            super().__init__(on_result)
+            made.append(self)
+
+        def submit(self, frame):
+            if len(made) == 1:
+                raise RuntimeError("graph has errors")
+            super().submit(frame)
+
+    pipeline = Pipeline(FakeCamera(), Fragile)
+    pipeline.start()
+    try:
+        end = time.monotonic() + 3
+        while pipeline.snapshot().result is None and time.monotonic() < end:
+            time.sleep(0.01)
+        assert pipeline.snapshot().result is not None
+        assert len(made) == 2 and made[0].closed and pipeline.snapshot().warning is None
+    finally:
+        pipeline.stop()
+
+
+def test_a_tracker_that_keeps_failing_is_reported(monkeypatch):
+    monkeypatch.setattr("wisp.pipeline.AFTER_ERROR_S", 0.001)
+
+    class Broken(SlowTracker):
+        def submit(self, frame):
+            raise RuntimeError("graph has errors")
+
+    pipeline = Pipeline(FakeCamera(), Broken)
+    pipeline.start()
+    try:
+        end = time.monotonic() + 3
+        while not pipeline.snapshot().warning and time.monotonic() < end:
+            time.sleep(0.01)
+        assert "tracking" in pipeline.snapshot().warning
+    finally:
+        pipeline.stop()

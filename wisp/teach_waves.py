@@ -1,10 +1,11 @@
 """A short guided session that fits wave detection to the person.
 
-It asks for waves with each hand in each direction, then replays them to find the
+It asks for waves in each direction, with each hand Wisp listens to, then replays them to find the
 highest limit that still notices them. A higher limit means fewer accidents.
 """
 
 from dataclasses import dataclass, replace
+from math import ceil
 
 import numpy as np
 
@@ -39,6 +40,7 @@ class Report:
 class WaveSession:
     def __init__(self, settings, reps=5, ready_s=3.0):
         self._settings = settings
+        self._waves = [w for w in WAVES if settings.hand in ("either", w.hand)]  # Wisp ignores the other hand
         self._reps = reps
         self._ready_s = ready_s
         self._lesson_s = ready_s + reps * (CUE_S + BACK_S)
@@ -52,15 +54,15 @@ class WaveSession:
 
     @property
     def done(self):
-        return self._elapsed >= self._lesson_s * len(WAVES)
+        return self._elapsed >= self._lesson_s * len(self._waves)
 
     @property
     def number(self):
-        return min(int(self._elapsed / self._lesson_s), len(WAVES) - 1)
+        return min(int(self._elapsed / self._lesson_s), len(self._waves) - 1)
 
     @property
     def lesson(self):
-        return WAVES[self.number]
+        return self._waves[self.number]
 
     @property
     def cue(self):
@@ -76,7 +78,7 @@ class WaveSession:
 
     @property
     def progress(self):
-        return min(1.0, self._elapsed / (self._lesson_s * len(WAVES)))
+        return min(1.0, self._elapsed / (self._lesson_s * len(self._waves)))
 
     @property
     def heading(self):
@@ -90,7 +92,7 @@ class WaveSession:
     def status(self):
         into = self._elapsed - self.number * self._lesson_s
         if into < self._ready_s:
-            return f"Part {self.number + 1} of {len(WAVES)}. Starting in {int(self._ready_s - into) + 1}"
+            return f"Part {self.number + 1} of {len(self._waves)}. Starting in {ceil(self._ready_s - into)}"
         return f"Wave {self.lesson.direction.upper()} NOW" if self.cue else "Bring your hand back"
 
     # Collecting and learning
@@ -122,7 +124,7 @@ class WaveSession:
     def save(self, path):
         cues = [
             {"hand": w.hand, "direction": w.direction, "start": round(self._cue_start(i, r), 3), "seconds": CUE_S}
-            for i, w in enumerate(WAVES)
+            for i, w in enumerate(self._waves)
             for r in range(self._reps)
         ]
         self._recorder.save(path, cues=cues)
@@ -133,7 +135,7 @@ class WaveSession:
     def _try(self, settings):
         """Replay the session with these settings and compare with what was asked."""
         mouse = DryMouse()
-        controller = Controller(replace(settings, waves=True, wave_left="next", pause=False), mouse, [Screen(0, 0, 1920, 1080)])
+        controller = Controller(replace(settings, waves=True, wave_left="next", pause=False, pointer="pinch"), mouse, [Screen(0, 0, 1920, 1080)])
         noticed = []
         for result, seen in zip(self._results, self._seen):
             before = len(mouse.events)
@@ -145,7 +147,7 @@ class WaveSession:
         controller.stop()
 
         rows, matched = [], set()
-        for i, wave in enumerate(WAVES):
+        for i, wave in enumerate(self._waves):
             found = 0
             for rep in range(self._reps):
                 start = self._cue_start(i, rep)

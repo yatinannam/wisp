@@ -34,7 +34,7 @@ Either hand works. The first to pinch has control until it lets go. Two hands cl
 **The pointer follows the pinch itself**, the middle of the outer joints of the thumb and the pinching finger. With the wrist resting on the desk, only the fingers move, and a point in the palm would hardly notice. Two details keep it steady:
 
 - Closing the fingers moves that point a little, so travel is measured from 60 ms after closing.
-- Opening them moves it a lot. As soon as they begin to open, Wisp follows the palm until the pinch ends.
+- Opening them moves it a lot. As soon as they begin to open, Wisp follows the palm until the pinch ends, and only onwards. Hands often start back before the fingers are open.
 
 **A wave is fast, sideways and open.** Either hand can wave either way, in one of two styles. At least three fingers must be straight, and the hand must move mostly sideways, all within 0.35 seconds.
 
@@ -43,10 +43,11 @@ Either hand works. The first to pinch has control until it lets go. Two hands cl
 
 What keeps other movements from counting:
 
-- The other direction only counts 1.5 seconds after a wave. Bringing the hand back looks the same as a wave, and took up to 1.2 seconds in the recordings.
+- The other direction only counts 1.5 seconds after a wave, in either style, because bringing the hand back looks the same as a wave. A movement back that started too soon is used up. It does not count once the 1.5 seconds are over. This also holds when the hand left the picture in between.
+- The same direction never counts twice within 0.4 seconds, so one long stroke is one wave.
 - The same direction counts again once the hand has been upright, or has come back by 0.6 hand sizes. Several waves in a row move several desktops.
 - A flick needs a hand that was already in view and open. Its fingertips may not have dropped by 0.9 hand sizes, because a hand going down to rest falls over sideways.
-- A waving hand blurs, and the camera loses it for up to a third of a second. Wisp looks past that gap if the hand was already moving at 3.5 hand sizes per second. It ignores the left or right label, which often changes there.
+- A waving hand blurs, and the camera loses it for up to a third of a second. Wisp looks past that gap if the hand was already moving at 3.5 hand sizes per second. How far it jumped is measured with its usual size, because a blurred hand looks up to half as small. It ignores the left or right label, which often changes there.
 
 `--teach-waves` asks for five waves with each hand in each direction, then picks the highest limits that still notice them.
 
@@ -90,7 +91,41 @@ A vote comes from one of two places. Without training, it compares the two dista
 
 This is what allows tapping on and on without ever opening the hand wide.
 
+**A click has to be real.** The gap in the picture can bounce while the fingers close, and a finger can pass in front of the thumb without touching it. The tracker also guesses the hand in 3D, and there neither happens. So, for a pinch that has not moved:
+
+- An opening that the 3D gap does not confirm, by rising 0.08, must last 100 ms instead of 30.
+- The 3D gap must have fallen by at least 0.06, or it is not a click.
+- The palm may move 0.2 hand sizes at most.
+- If the index fingertip jumps onto the middle one from one frame to the next, the tracker has probably mixed them up. For 200 ms after that, an opening must last 100 ms.
+- The longest tap, 0.8 seconds, is timed from when the fingers came close to their tightest, because they can rest nearly closed before it. The shortest, 50 ms, is timed until the release is certain.
+- After a move, an index finger pinch is measured from where it settles, like any other. Before, a quick tap there counted as more moving.
+
 **Every tap is exactly one click.** Windows turns two clicks into a double-click by itself if they are close enough in time. Its usual limit is 0.5 seconds, which some real double taps missed. While Wisp has control it raises the limit to 0.8 seconds, and then restores the person's own setting.
+
+## Pointing with the index finger
+
+Off by default. Turn it on in Settings, "Move the pointer with", or with `pointer = "finger"`. Not yet tried with a real hand (D74).
+
+| Hand | What happens |
+|---|---|
+| Only the index finger straight | The pointer follows it. The little finger does not matter. |
+| Any other pose | The pointer stays, so the hand can come back, like lifting a mouse |
+| Thumb and index tap | Click, where the pointer was 150 ms before the fingers met |
+| Thumb and index pinched and moved by 0.1 hand sizes | Drag, without a tap first |
+
+The middle finger, waves and the fist work as always. The pointer stands still during them.
+
+- The pose must be there, or gone, for 100 ms. The index fingertip must be 1.05 times as far from the wrist as its middle joint, and those of the middle and ring finger less than 1.0 times. A public photo of a pointing hand gives 1.33 and about 0.6. In 4113 frames of normal use, a stricter form of this test saw one pointing hand, so it should rarely start by accident.
+- While the finger points, the same place of the finger is the same place on the screen. Moving it by 1.4 hand sizes crosses the height of the screen.
+- Slow movement has less than half of that gain, for precision, and falls behind by up to 0.2 screen heights. Fast movement catches up, by at most 30% of its own size.
+- Every start begins from where the pointer is, so it never jumps. Pushing past an edge of the screen moves the whole area along.
+- The pointer follows the base of the index finger (the middle of landmarks 5 and 6), which a pinch hardly moves. `finger_point = "tip"` follows its upper joints (6, 7 and 8).
+- A pinch takes the pointer back by at most 0.1 screen heights.
+- The thumb may rest on the folded middle finger. While the hand points, its middle finger cannot pinch. In 13 recorded middle finger pinches the ring finger stayed straight, so those never looked like pointing at their start.
+- After a pinch the pointer waits 150 ms, because opening the fingers moves the hand.
+- If a real mouse moves the pointer, pointing goes on from there.
+
+In the debug window with `--control`, `i` switches between the two ways, `u` between the two points, and `+` and `-` change the speed of the current one.
 
 ## Where the numbers come from
 
@@ -150,14 +185,22 @@ The numbers were tuned on these same recordings, and neither contains a middle f
 | `slow_gain`, `fast_gain` | 0.33, 2.65 | Screen heights moved per hand size of movement, slow and fast |
 | `slow_below`, `fast_above` | 0.5, 2.5 | Hand sizes per second that count as slow and fast |
 | `speed_smoothing_ms` | 50 | Evens out acceleration |
-| `min_cutoff`, `beta` | 1.0, 20 | One Euro filter: steadiness and response |
+| `min_cutoff`, `beta` | 0.5, 40 | One Euro filter: steadiness and response |
 | `still_radius` | 0.0025 | Wobble smaller than this share of the screen height is hidden |
 | `rewind_ms`, `rewind_max` | 90, 0.08 | On release, go back to where the pointer was when the fingers began to open, if it had settled there |
 | `glide`, `glide_ms` | on, 24 | Small steps between camera frames |
+| `pointer` | pinch | "finger" points with the index finger |
+| `finger_speed` | 1.0 | Its speed |
+| `finger_slow`, `finger_fast` | 0.33, 0.71 | Screen heights per hand size when it points, slow and fast |
+| `finger_slow_below`, `finger_fast_above` | 0.5, 1.5 | Hand sizes per second that count as slow and fast then |
+| `finger_point` | knuckle | "tip" follows its upper joints |
+| `finger_back_ms` | 150 | How far back in time a pinch looks for its place |
+| `finger_drag` | 0.1 | Hand sizes a pinch must move to drag |
 | `anchor` | pinch | Point the pointer follows, "pinch" or "palm" |
 | `waves` | on | Waving switches desktops |
 | `wave_left` | next | Set to "previous" to swap the directions |
 | `flick_distance`, `wave_distance`, `wave_ms` | 1.0, 1.15, 350 | How far the fingertips swing, or the whole hand travels, and how fast |
+| `tap_max_ms` | 800 | A pinch held longer does not click. Called "Time for a click" in the window |
 | `select_ms` | 400 | How soon after a tap the next pinch must close to select. 1 turns it off. |
 | `drag_hold_ms` | 500 | How long a middle finger pinch must be still before moving it drags. 1 makes it drag at once, without scrolling. |
 | `scroll_speed` | 1.0 | Overall scrolling speed |
@@ -180,6 +223,23 @@ The numbers were tuned on these same recordings, and neither contains a middle f
 | `LOST` | frozen | unchanged | Hand back in time: the state before. Otherwise: `NO_HAND` |
 | `SCROLL` | frozen | up | Release: `HOVER` |
 | `PAUSED` | frozen | up | Fist held and opened again, or the `p` key. Applies to both hands. |
+
+## The dot by the pointer
+
+White means that nothing is decided yet. Colour means that it is happening. The shape is that of what would come next.
+
+| Dot | Meaning |
+|---|---|
+| White ring | Ready |
+| Small white dot | Thumb and index pinched. Letting go clicks |
+| White bar | Thumb and middle pinched. Letting go right-clicks, moving scrolls |
+| White square | Moving now would select or drag |
+| Teal dot | Moving the pointer, or a pinch held too long to click |
+| Blue bar, orange square | Scrolling, dragging |
+| Two orange bars | Paused |
+| Teal or blue ring around a dot, for 0.15 seconds | Clicked, or right-clicked |
+
+After a wave, a label says "Next desktop" or "Previous desktop" for as long as a wave back does not count.
 
 ## Safety rules
 

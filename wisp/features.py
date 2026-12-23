@@ -16,6 +16,9 @@ INDEX_GRIP, MIDDLE_GRIP = [2, 3, 4, 6, 7, 8], [2, 3, 4, 10, 11, 12]
 # Fingertip distance from the wrist compared with the middle joint's. Public
 # test photos gave 0.61 to 0.68 for curled fingers and 1.32 to 1.38 for straight.
 CURLED_BELOW, STRAIGHT_ABOVE = 0.85, 1.15
+# Pointing: the index finger is straight, and the middle and ring finger are folded. A public photo gave
+# 1.33 and 0.6. While pointing, the index finger may bend more than otherwise.
+POINTS_ABOVE, FOLDED_BELOW = 1.05, 1.0
 # A finger verdict above this means the index finger. It is not 0, because a wrong left
 # click does more harm than a wrong right-click, and hardly any index pinch scores lower.
 INDEX_ABOVE = 0.3
@@ -41,6 +44,13 @@ class Features:
     index_curled: bool
     middle_curled: bool
     fingers_in_view: bool  # thumb, index and middle fingertips
+    tips_apart: float  # index tip to middle tip, in hand sizes
+    is_pointing: bool  # only the index finger is straight. The little finger does not matter.
+    knuckle: np.ndarray  # the middle of the index finger's two lower joints
+    finger: np.ndarray  # the middle of its three upper ones
+    # The two gaps as the tracker guesses them in 3D. Noisy, but fingers cannot hide behind each other there.
+    pinch_3d: float | None = None
+    middle_pinch_3d: float | None = None
 
 
 def which_finger(index_gap, middle_gap):
@@ -72,6 +82,15 @@ def measure(hand, aspect, model=None):
         if by_distance < INDEX_ABOVE:
             # The middle finger is closer. That never happened in an index finger pinch while teaching.
             which = min(which, by_distance)
+    index_3d = middle_3d = None
+    if hand.world is not None:
+        needed = [THUMB_TIP, INDEX_TIP, MIDDLE_TIP, WRIST, MIDDLE_KNUCKLE, INDEX_TIP - 2]
+        thumb, index, middle, wrist, knuckle, joint = hand.world[needed].tolist()
+        size = max(math.dist(wrist, knuckle), 1e-6)
+        index_3d, middle_3d = math.dist(thumb, index) / size, math.dist(thumb, middle) / size
+    index_reach = reach[0]
+    if hand.world is not None:  # a finger that points at the camera looks short in the picture
+        index_reach = max(index_reach, math.dist(index, wrist) / max(math.dist(joint, wrist), 1e-6))
     return Features(
         pinch=index_gap,
         middle_pinch=middle_gap,
@@ -87,4 +106,10 @@ def measure(hand, aspect, model=None):
         index_curled=reach[0] < CURLED_BELOW,
         middle_curled=reach[1] < CURLED_BELOW,
         fingers_in_view=bool(((tips > EDGE) & (tips < 1 - EDGE)).all()),
+        tips_apart=distance(INDEX_TIP, MIDDLE_TIP) / scale,
+        is_pointing=index_reach > POINTS_ABOVE and max(reach[1:3]) < FOLDED_BELOW,
+        knuckle=points[5:7].mean(axis=0),
+        finger=points[6:9].mean(axis=0),
+        pinch_3d=index_3d,
+        middle_pinch_3d=middle_3d,
     )

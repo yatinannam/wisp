@@ -19,7 +19,7 @@ from wisp.features import measure as measure_hand
 from wisp.hand_model import load_model
 from wisp.input_win import DoubleClickTime, Mouse, screens, use_real_pixels
 from wisp.pipeline import Pipeline
-from wisp.recorder import Recorder, recording_path
+from wisp.recorder import SAMPLES, Recorder, recording_path
 from wisp.stats import CpuMeter
 
 
@@ -29,7 +29,7 @@ def main(argv=None):
         if args.doctor:
             return doctor.run()
         if not (args.list_cameras or args.debug or args.teach or args.teach_waves or args.setup or args.measure):
-            return app.run(show_window=not args.hidden, updated=args.updated)
+            return app.run(show_window=not args.hidden, updated=args.updated, stay_off=args.off)
         if args.list_cameras:
             for camera in list_cameras():
                 print(camera.name + (" (virtual)" if camera.is_virtual else ""))
@@ -96,7 +96,7 @@ def run_debug(camera, args, record_to):
 
 def run_teach(camera):
     use_real_pixels()
-    samples_path = hand_model_path().with_name("hand_samples.npz")
+    samples_path = hand_model_path().with_name(SAMPLES)
     session = teach.TeachSession(earlier=teach.load_samples(samples_path))
 
     def on_result(result):
@@ -171,6 +171,7 @@ def parse(argv):
     action.add_argument("--doctor", action="store_true", help="check the camera, the speed and the settings")
     action.add_argument("--hidden", action="store_true", help="start the app without opening its window")
     parser.add_argument("--updated", action="store_true", help=argparse.SUPPRESS)  # given by the installer after an update
+    parser.add_argument("--off", action="store_true", help="start the app without turning the camera on")
     action.add_argument("--debug", action="store_true", help="show the camera with the tracked hand")
     action.add_argument("--teach", action="store_true", help="teach Wisp your hand, takes about 90 seconds")
     action.add_argument("--setup", action="store_true", help="a guided setup of about a minute")

@@ -2,11 +2,16 @@
 
 import json
 import re
+import threading
+from collections import deque
 
 import numpy as np
 
 from wisp.config import settings_path
 from wisp.tracker import Hand, TrackResult
+
+
+SAMPLES = "hand_samples.npz"  # from the finger lesson, so that the next one can add to them
 
 
 def recording_path(name):
@@ -48,6 +53,43 @@ class Recorder:
         }
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data, separators=(",", ":")), "utf-8")
+
+
+class LastSeconds:
+    """The last seconds of hand positions and what Wisp did, only in memory until someone says it was wrong."""
+
+    def __init__(self, seconds=20):
+        self._seconds = seconds
+        self._results, self._did = deque(), deque()
+        self._lock = threading.Lock()
+
+    def add(self, result):
+        with self._lock:
+            self._results.append(result)
+            for old, time_of in ((self._results, lambda r: r.captured_at), (self._did, lambda d: d[0])):
+                while old and time_of(old[0]) < result.captured_at - self._seconds:
+                    old.popleft()
+
+    def note(self, now, what):
+        with self._lock:
+            self._did.append((now, what))
+
+    def save(self, path, **extra):
+        """False if no hand was seen, so there is nothing to save."""
+        with self._lock:
+            recorder, did = Recorder(), list(self._did)
+            recorder._results = list(self._results)
+        if not any(r.hands for r in recorder._results):
+            return False
+        start = recorder._results[0].captured_at
+        recorder.save(path, did=[{"t": round(t - start, 3), "what": what} for t, what in did], **extra)
+        return True
+
+
+def saved_recordings():
+    """The files with hand positions on this computer. What Wisp learned from them is not one."""
+    folder = settings_path().parent
+    return [*sorted((folder / "recordings").glob("*.json")), *folder.glob(SAMPLES)]
 
 
 def _rounded(points):

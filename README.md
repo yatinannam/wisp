@@ -24,7 +24,7 @@ https://github.com/user-attachments/assets/28c10767-f332-47d4-9a42-b24ca52c2606
 - **Pause** with a fist, so you can talk with your hands without clicking anything.
 - **Learns your hand.** A one-minute setup fits Wisp to where you sit and how you pinch. A 90-second lesson teaches it to tell your index and middle finger apart.
 - **Stays out of the way:** a tray icon, a global hotkey, and a small dot by the pointer that shows what Wisp sees.
-- **Private.** Camera pictures never leave memory, and there are no accounts. A library Wisp uses sends usage statistics to Google, see [Privacy](#privacy).
+- **Private.** Camera pictures never leave memory. No accounts and no telemetry since 0.3.0, see [Privacy](#privacy).
 - **Light.** About 6% of a laptop processor while tracking, and 1% when no hand is in view.
 - **Updates itself** from this repository's releases.
 
@@ -40,18 +40,22 @@ Version 0.1.0 cannot update itself. Install a newer version once by hand, and Wi
 
 ## Gestures
 
-| Fingers | Gesture | Action |
-|---|---|---|
-| Thumb and index | Pinch and move | Move the pointer. Release to reposition your hand, like lifting a mouse |
-| | Tap | Click. Two taps double-click |
-| | Tap, then pinch again and move | Select text, or drag |
-| Thumb and middle | Pinch and move | Scroll. Release while moving to throw the page |
-| | Tap | Right-click |
-| | Pinch, hold still for 0.5 s, then move | Drag |
-| Open hand | Flick the wrist left or right | Next or previous virtual desktop |
-| Fist | Hold for 1 to 3 s, then open | Pause or resume |
+| | Fingers | Gesture | Action |
+|---|---|---|---|
+| <img src="docs/pictures/index-move.png" width="108" alt="Thumb and index finger pinched, moving"> | Thumb and index | Pinch and move | Move the pointer. Release to reposition your hand, like lifting a mouse |
+| <img src="docs/pictures/index-tap.png" width="108" alt="Thumb and index finger tapping"> | Thumb and index | Tap | Click. Two taps double-click |
+| <img src="docs/pictures/index-tap-and-move.png" width="108" alt="Thumb and index finger tapping, then moving"> | Thumb and index | Tap, then pinch again and move | Select text, or drag |
+| <img src="docs/pictures/middle-scroll.png" width="108" alt="Thumb and middle finger pinched, moving up and down"> | Thumb and middle | Pinch and move | Scroll. Release while moving to throw the page |
+| <img src="docs/pictures/middle-tap.png" width="108" alt="Thumb and middle finger tapping"> | Thumb and middle | Tap | Right-click |
+| <img src="docs/pictures/middle-hold-and-move.png" width="108" alt="Thumb and middle finger held, then moving"> | Thumb and middle | Pinch, hold still for 0.5 s, then move | Drag |
+| <img src="docs/pictures/open-wave.png" width="108" alt="An open hand waving"> | Open hand | Flick the wrist left or right | Next or previous virtual desktop |
+| <img src="docs/pictures/fist-hold.png" width="108" alt="A fist"> | Fist | Hold for 1 to 3 s, then open | Pause or resume |
 
-**Ctrl+Alt+H** turns Wisp and the camera on and off from anywhere. The dot next to the pointer changes shape with what your hand is doing: ready, moving, scrolling, dragging or paused.
+**Ctrl+Alt+H** turns Wisp and the camera on and off from anywhere. The dot next to the pointer changes shape with your hand. White shows what letting go or moving would do, colour shows what is happening. The Gestures page in the app lists every shape.
+
+<img src="docs/pictures/point-move.png" width="108" alt="A hand pointing with the index finger">
+
+You can also **point with your index finger**: choose "Your finger" under Settings, "Move the pointer with". The pointer then follows the finger, a pinch clicks, and a pinch that moves drags. This is new and still being tuned.
 
 The [gesture specification](docs/GESTURES.md) has every threshold and the recordings behind them.
 
@@ -104,12 +108,11 @@ The full list, with what each value does, is in [docs/GESTURES.md](docs/GESTURES
 
 ## Privacy
 
-Camera pictures are processed in memory and never written to disk or sent anywhere. The lessons and `--record` store hand positions only: 21 points per hand, as numbers.
+Camera pictures are processed in memory and never written to disk or sent anywhere. The lessons and `--record` store hand positions only: 21 points per hand, as numbers. Errors are written to `%APPDATA%\Wisp\wisp.log`, without hand positions, and stay on your computer.
 
-Wisp goes online for two things:
+Wisp goes online for one thing, the update check. Every 6 hours Wisp asks this repository's GitHub releases for a newer installer. Nothing about you or your camera is sent. **Keep Wisp up to date** in Settings turns the check off. Downloads are only taken from this repository, and are checked against the SHA-256 that GitHub publishes for every file.
 
-- **MediaPipe's statistics.** [MediaPipe](https://github.com/google-ai-edge/mediapipe), the Google library that finds the hand, sends usage statistics to Google about once a minute while tracking runs. They hold version numbers, the kind of system, times and speed, but no pictures and no hand positions. Google also sees the IP address, and handles the data under its [privacy policy](https://policies.google.com/privacy). MediaPipe has no setting to turn this off. This was found on 2026-12-23 and affects every version up to 0.2.0. Earlier versions of this page wrongly said that there was no telemetry. The next version is meant to block it.
-- **The update check.** Every 6 hours Wisp asks this repository's GitHub releases for a newer installer. Nothing about you or your camera is sent. **Keep Wisp up to date** in Settings turns the check off. Downloads are only taken from this repository, and are checked against the SHA-256 that GitHub publishes for every file.
+**Versions up to 0.2.0 also sent usage statistics to Google.** They came from [MediaPipe](https://github.com/google-ai-edge/mediapipe), the library that finds the hand: version numbers, the kind of system, times and speed, about once a minute while tracking. They held no pictures and no hand positions. This page wrongly said that there was no telemetry. Later versions block it, see [D67](docs/DECISIONS.md).
 
 ## Troubleshooting
 
@@ -118,7 +121,12 @@ Wisp goes online for two things:
 | The camera does not start | Close other apps that use it. In Windows Settings, Privacy and security, Camera, allow desktop apps |
 | Shaky pointer, or the hand is lost | More light on the hand, and sit a little closer. Run the setup again |
 | Clicks with the wrong finger | Run **Teach Wisp your fingers** again, where you normally sit |
+| A click does not register | Let go sooner, or raise **Time for a click** in Settings. A click is a pinch shorter than 0.8 seconds that stays in place |
+| Text gets selected when you only want to move | After a click, wait half a second before you pinch to move |
+| Desktops switch by themselves | Bring your hand back slowly after a wave, run **Teach Wisp your waves**, or turn waving off in Settings |
+| Something else goes wrong | Choose **That was wrong** in the tray menu right away. It keeps your last 20 seconds of hand positions, never pictures, in `%APPDATA%\Wisp\recordings`. Nothing is sent. You can attach the file to an issue |
 | Nothing happens in one program | Windows blocks simulated input in programs that run as administrator |
+| A screen reader finds nothing in the window | Known, and not solved yet. The tray menu can be read |
 | Anything else | Run `%LOCALAPPDATA%\Programs\Wisp\wisp-console.exe --doctor` and add its output to an [issue](https://github.com/yatinannam/wisp/issues) |
 
 ## Development
@@ -129,7 +137,7 @@ Requires Windows 11 and [uv](https://docs.astral.sh/uv/).
 uv sync
 uv run python -m wisp             # the app
 uv run python -m wisp --debug     # camera window with the tracked hand and live numbers
-uv run pytest                     # about 725 tests, no camera needed
+uv run pytest                     # no camera needed
 ```
 
 | Command | Purpose |

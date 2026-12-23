@@ -103,6 +103,37 @@ def test_waving_the_other_way_works_after_a_moment(detector):
     assert found + sweep(detector, -2.2, 0.35, now, x=0.5 + 2.2 * SCALE)[0] == ["right", "left"]
 
 
+@pytest.mark.parametrize("wait", [0.1, 0.5, 0.9, 1.1])
+def test_a_quick_way_back_never_counts_however_long_the_hand_waited(detector, wait):
+    """Recorded: three of six waves went the other way 1.2 to 1.5 s after another one."""
+    found, now = sweep(detector, -2.2, 0.35, rest(detector, 0, x=0.8), x=0.8)
+    now = rest(detector, now, x=0.8 - 2.2 * SCALE, seconds=wait)
+    back, now = sweep(detector, 2.2, 0.35, now, x=0.8 - 2.2 * SCALE)
+    assert found + back + sweep(detector, 0, 0.5, now, x=0.8)[0] == ["left"]
+
+
+def test_one_long_stroke_counts_once(detector):
+    """Recorded: the palm went first, so the wave was noticed while the hand still leaned the other way."""
+    found, start = flick(detector, 0, turn(0, 60, 1.0) + [60] * 10, x=0.8)
+    for i, lean in enumerate([60] * 5 + turn(60, -50, 0.3), 1):
+        at = (0.8 - 0.06 * min(i, 5) + 0.6 * SCALE * np.sin(np.radians(lean)), 0.5)
+        found.append(detector.update(start + i / 30, features(1.0, at, SCALE, straight=4, lean=lean)))
+    assert [f for f in found if f] == ["left"]
+
+
+def test_a_blurred_hand_that_looks_small_still_waves(detector):
+    """Recorded: after the gap the hand measured half its size, so its jump looked impossibly fast."""
+    now = rest(detector, 0, x=0.9)
+    for x in (0.88, 0.84, 0.78):
+        now += 1 / 30
+        assert detector.update(now, features(1.0, (x, 0.5), SCALE, straight=4)) is None
+    found = []
+    for x in (0.6, 0.59, 0.58):
+        now += 0.1 if x == 0.6 else 1 / 30
+        found.append(detector.update(now, features(1.0, (x, 0.5), 0.55 * SCALE, straight=4)))
+    assert [f for f in found if f] == ["left"]
+
+
 def test_a_hand_that_vanishes_for_long_and_returns_elsewhere_is_not_a_wave(detector):
     found, _ = blurred(detector, 0, [1.0] * 15 + [LOST] * 12 + [4.0] * 10)
     assert found == []
@@ -221,6 +252,17 @@ def test_waves_switch_desktops_like_a_touchpad():
     play.hold(1.2)
     wave(play, "right")
     assert play.mouse.events == ["next desktop", "previous desktop"]
+
+
+def test_a_hand_that_waved_itself_out_of_view_can_come_back():
+    play = Play()
+    for x in [0.6] * 15 + [0.6 - 0.05 * i for i in range(1, 11)]:
+        play.send(open_hand((x, 0.5)))
+    for _ in range(15):
+        play.send(None)
+    for x in [0.1 + 0.05 * i for i in range(10)] + [0.55] * 15:
+        play.send(open_hand((x, 0.5)))
+    assert play.mouse.events == ["next desktop"]
 
 
 def test_the_direction_can_be_swapped():

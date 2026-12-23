@@ -85,15 +85,38 @@ def test_sweeping_an_open_hand_gives_the_same_speed():
     assert setup(reach=3.0, open_sweep=True).settings.speed == pytest.approx(0.67, abs=0.06)
 
 
-def test_without_a_hand_the_setup_does_not_count_as_done():
+def test_the_setup_waits_for_a_hand():
     session = SetupSession(Settings())
     now = 0.0
-    while not session.done:
+    while now < 60:
         now += 1 / 30
         session.add(TrackResult(0, now, now, (), ASPECT), 150)
-    report = session.finish()
+    assert session.step == "spot" and "hand" in session.status.lower()
+    report = session.finish()  # even if the window ends it
     assert report.settings == Settings()
     assert "no hand" in verdicts(report)["Distance"]
+    Person().take_part(session, start=now)
+    assert session.done and session.finish().settings.set_up
+
+
+def test_the_next_finger_is_named_before_the_bar_turns_green():
+    session, shown = SetupSession(Settings()), []
+
+    class Reader(Person):
+        def take_part(self, session, start=0.0):
+            add = session.add
+
+            def note(result, light):
+                add(result, light)
+                shown.append((session.step, session.cue_age is not None, session.cue_number, session.status))
+
+            session.add = note
+            return super().take_part(session, start)
+
+    Reader().take_part(session)
+    waiting = [(number, words) for step, green, number, words in shown if step == "pinch" and not green]
+    assert any("INDEX" in words for number, words in waiting if number == 0)
+    assert all("MIDDLE" in words for number, words in waiting if number == 4)
 
 
 @pytest.mark.parametrize(("size", "word"), [(0.09, "closer"), (0.45, "back")])

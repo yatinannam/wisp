@@ -160,6 +160,15 @@ def test_letting_go_during_a_flick_does_not_jump_back():
     assert hand.mover.end(hand.now) == where
 
 
+def test_a_hand_that_starts_back_while_the_fingers_open_does_not_pull_the_pointer_back():
+    hand = Hand()
+    there = hand.move((0.6, 0), 0.3)
+    for i in range(1, 4):
+        hand.now += hand.step
+        where = hand.mover.move(hand.now, hand.palm - np.array([0.05 * i * SCALE, 0]), SCALE, onwards=True)
+    assert where[0] >= there[0]
+
+
 def test_points_are_kept_on_real_screens():
     small_right = Screen(1920, 200, 1280, 720)
     screens = [FULL_HD, small_right]

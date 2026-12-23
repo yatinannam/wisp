@@ -4,12 +4,14 @@ import threading
 import time
 from dataclasses import dataclass
 
-from wisp import power
+from wisp import log, power
 from wisp.camera import Frame
 from wisp.stats import CpuMeter, DelayMeter, RateMeter, low_light_warning
 from wisp.tracker import Tracker, TrackResult
 
 CPU_REFRESH_S = 1.0
+AFTER_ERROR_S = 0.5  # before a new tracker is made
+ERRORS_TO_REPORT = 3  # in a row
 IDLE_PAUSE_S = 0.2  # between looks for a hand when there has been none for a while
 
 
@@ -48,6 +50,7 @@ class Pipeline:
         self._cpu = CpuMeter()
         self._cpu_percent = 0.0
         self._cpu_read_at = self._started_at = 0.0
+        self._errors = 0  # of the tracker, in a row
 
     def start(self):
         self._tracker = self._make_tracker(self._finished)
@@ -81,6 +84,8 @@ class Pipeline:
         status, camera_fps = self._camera.status, self._camera.fps()
         if status == "lost":
             warning = "Camera lost. Trying to reconnect."
+        elif self._errors >= ERRORS_TO_REPORT:
+            warning = "Hand tracking keeps failing. Turn Wisp off and on again."
         else:
             warning = low_light_warning(camera_fps, now - self._started_at)
         return Snapshot(
@@ -107,7 +112,25 @@ class Pipeline:
                 continue
             last = frame.number
             self._free.clear()
-            self._tracker.submit(frame)
+            try:
+                self._tracker.submit(frame)
+            except Exception:
+                log.error("Hand tracking failed")
+                self._errors += 1
+                self._replace_tracker()
+
+    def _replace_tracker(self):
+        """MediaPipe does not recover from an error, so start it afresh."""
+        try:
+            self._tracker.close()
+        except Exception:
+            log.error("Closing the failed tracker")
+        self._stopping.wait(AFTER_ERROR_S)
+        try:
+            self._tracker = self._make_tracker(self._finished)
+        except Exception:
+            log.error("Starting hand tracking again")
+        self._free.set()
 
     def _rest_if_idle(self):
         idle = time.perf_counter() - self._hand_seen_at > self._idle_after_s
@@ -118,7 +141,7 @@ class Pipeline:
             self._stopping.wait(IDLE_PAUSE_S)
 
     def _finished(self, result):
-        self._result = result
+        self._result, self._errors = result, 0
         if result.hands:
             self._hand_seen_at = result.finished_at
         self._tracking.tick(result.finished_at)

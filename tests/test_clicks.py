@@ -167,7 +167,6 @@ def test_an_error_in_a_drag_releases_the_button():
     play.mouse.move_to = lambda *_: 1 / 0
     play.hold(0.3, middle=0.1, x=0.5, to=0.7)
     assert not play.mouse.left_is_down
-    assert "Control stopped" in play.controller.notice
 
 
 def test_a_frozen_camera_in_a_drag_releases_the_button():

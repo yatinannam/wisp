@@ -8,15 +8,17 @@ pictures, and nothing leaves this computer.
 
 import zipfile
 from dataclasses import dataclass
+from math import ceil
 
 import cv2
 import numpy as np
 
-from wisp.debug import ESC, TITLE, draw
+from wisp.debug import ESC, draw
 from wisp.features import INDEX_ABOVE, measure
 from wisp.hand_model import HandModel, train
 from wisp.window import SmoothDrag
 
+TITLE = "Wisp lesson. Esc stops it."
 SAMPLE_FIELDS = ("session", "lesson", "finger", "world", "image")
 STILL_PINCHED = 0.45  # a wider gap means the fingers came apart
 GOOD_ENOUGH = 0.9
@@ -88,7 +90,7 @@ class TeachSession:
     def status(self):
         step = f"Step {min(self.number + 1, len(self._lessons))} of {len(self._lessons)}. "
         if self.is_waiting:
-            return step + f"Starting in {int(self.seconds_left) + 1}"
+            return step + f"Starting in {ceil(self.seconds_left)}"
         return step + ("Keep going" if self.progress else "Show the pinch to the camera")
 
     highlight = False

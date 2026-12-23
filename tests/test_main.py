@@ -195,9 +195,11 @@ def test_window_error_still_stops_the_camera(monkeypatch):
 @pytest.mark.parametrize(("options", "opens"), [([], True), (["--hidden"], False)])
 def test_without_a_task_the_app_starts(monkeypatch, options, opens):
     started = []
-    monkeypatch.setattr(cli.app, "run", lambda show_window, updated: started.append(show_window) or 0)
+    monkeypatch.setattr(cli.app, "run", lambda show_window, updated, stay_off: started.append((show_window, stay_off)) or 0)
     assert cli.main(options) == 0
-    assert started == [opens]
+    assert started == [(opens, False)]
+    assert cli.main([*options, "--off"]) == 0
+    assert started[-1] == (opens, True)
 
 
 def test_the_doctor_gives_its_verdict(monkeypatch):

@@ -1,3 +1,4 @@
+import json
 import subprocess
 import time
 from types import SimpleNamespace
@@ -6,17 +7,25 @@ import pytest
 
 from wisp import app as app_module
 from wisp import doctor
-from wisp.app import BLOCKED, App, own_command
+from wisp.app import BLOCKED, STOPPED, App, own_command
 from wisp.config import Settings, load, save, settings_path
 from wisp.gestures import State
+from wisp.recorder import LastSeconds, load as load_recording, recording_path
+from wisp.tracker import TrackResult
 
 
 class FakeEngine:
     def __init__(self):
         self.status, self.state, self.hint, self.problem, self.pipeline, self.model = "off", None, None, None, None, None
         self.mouse = SimpleNamespace(release_all=lambda: None)
-        self.controller = SimpleNamespace(toggle_pause=lambda: self.calls.append("pause"))
+        self.error = None
+        self.controller = SimpleNamespace(toggle_pause=lambda: self.calls.append("pause"), paused=True)
+        self.recent = LastSeconds()
         self.applied, self.calls = None, []
+
+    @property
+    def look(self):
+        return self.state
 
     def turn_on(self):
         self.calls.append("on")
@@ -87,8 +96,9 @@ class FakeUpdater:
     def __init__(self, status="idle", version=None):
         self.status, self.version, self.installed, self.on_change = status, version, [], None
 
-    def install(self, restart=True):
-        self.installed.append(restart)
+    def install(self, restart=True, stay_off=False, asked=False):
+        self.installed.append("stay off" if stay_off else restart)
+        self.asked = asked
         return True
 
     def clean(self):
@@ -118,6 +128,17 @@ def test_a_waiting_update_installs_once_wisp_has_been_quiet_for_a_while(app):
     assert app.updater.installed == [True]
     app._maybe_update(now + 2001 + 700)
     assert app.updater.installed == [True]  # only once
+
+
+def test_an_update_never_turns_the_camera_on(app, monkeypatch):
+    """Someone who turned Wisp off may be in a call when the update comes."""
+    app.updater = FakeUpdater("ready", "0.9.0")
+    app.quit = lambda: None
+    app.engine.status, app.engine.state = "off", None
+    app._maybe_update(app._quiet_since + 700)
+    assert app.updater.installed == ["stay off"]
+    app._begin(stay_off=True)
+    assert app.settings.start_on and "on" not in app.engine.calls
 
 
 def test_an_open_window_keeps_an_update_waiting(app):
@@ -176,11 +197,91 @@ def test_menu_commands_that_touch_the_window_wait_for_its_thread(app):
     assert app.window.calls == [("show", "Settings")]
 
 
+def test_the_first_entry_is_what_a_click_on_the_icon_does(app):
+    assert app._menu()[0][0] == "Open Wisp"
+    assert app._menu()[-1][0] == "Quit Wisp"
+
+
+def test_the_last_seconds_are_kept_only_when_asked(app):
+    from tests.hands import ASPECT, hand
+
+    app.settings = Settings(camera="Living room", speed=0.7)
+    app.engine.status = "on"
+    recent = app.engine.recent
+    assert not app.that_was_wrong() and app.recordings() == (0, 0)
+    for i in range(900):  # 30 seconds
+        recent.add(TrackResult(i, i / 30, i / 30, (hand(),), ASPECT))
+        if i % 300 == 150:
+            recent.note(i / 30, "click")
+    assert app.recordings() == (0, 0)
+    entries(app)["That was wrong"]()
+    do_waiting(app)
+    assert app.recordings()[0] == 1 and "Saved" in app._look()[1]
+    file = next(recording_path("x").parent.glob("wrong-*.json"))
+    kept = load_recording(file)
+    assert 19.9 < kept[-1].captured_at - kept[0].captured_at < 20.1
+    data = json.loads(file.read_text("utf-8"))
+    assert [d["what"] for d in data["did"]] == ["click"] * 2 and data["settings"]["speed"] == 0.7
+    assert "Living room" not in file.read_text("utf-8")  # names of cameras are nobody's business
+    app.delete_recordings()
+    assert app.recordings() == (0, 0)
+
+
+def test_no_update_installs_while_the_computer_is_locked(app):
+    """Wisp is off then, and the new one would stay off."""
+    installed = []
+    app.quit = lambda: None
+    app.updater = SimpleNamespace(status="ready", version="9.0", install=lambda **how: installed.append(how) or True)
+    app.engine.status = "on"
+    app._away(True)
+    app.engine.status = "off"
+    now = time.monotonic()
+    app._maybe_update(now)
+    app._maybe_update(now + 5000)
+    assert installed == []
+    app._away(False)
+    app.engine.status = "on"
+    app._maybe_update(now + 5700)
+    assert installed == [{"restart": True, "stay_off": False, "asked": False}]
+
+
+def test_the_finger_lesson_counts_as_saved_positions(app):
+    file = settings_path().with_name("hand_samples.npz")
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_bytes(b"12345")
+    model = settings_path().with_name("hand_model.npz")
+    model.write_bytes(b"what Wisp learned")
+    assert app.recordings() == (1, 5)
+    app.delete_recordings()
+    assert app.recordings() == (0, 0) and model.exists()
+
+
+def test_going_on_from_the_window_never_pauses(app):
+    app.go_on()
+    assert app.engine.calls == ["pause"]
+    app.engine.controller.paused = False
+    app.go_on()
+    assert app.engine.calls == ["pause"]
+
+
+def test_problems_show_in_the_icon(app, monkeypatch):
+    shown = []
+    monkeypatch.setattr(app.tray, "show", lambda picture, tip: shown.append(tip))
+    app.engine.status, app.engine.error = "on", "broken"
+    app._look_around(time.monotonic())
+    assert app.warning == STOPPED and STOPPED in shown[-1]
+    app.engine.status, app.engine.error, app.engine.problem = "off", None, "The camera is in use."
+    app._look_around(time.monotonic())
+    assert shown[-1].startswith("Wisp could not start") and "in use" in shown[-1]
+
+
 def test_what_the_dot_shows(app):
     app.engine.status, app.engine.state = "on", State.MOVE
     assert app._look() == (State.MOVE, None)
-    app._blocked = True
+    app._blocked_at = time.monotonic()
     assert app._look()[1] == BLOCKED
+    app._blocked_at -= 4  # it covers what is next to the pointer
+    assert app._look()[1] is None
     app.engine.hint = "Open your hand to pause"
     assert app._look()[1] == "Open your hand to pause"
     app.settings = Settings(show_dot=False)
@@ -231,11 +332,21 @@ def test_a_lesson_turns_wisp_off_and_on_again_and_passes_on_the_result(app, monk
     app.engine.status = "on"
     app._teaching = True
     app._teach("--teach-waves")
-    assert app.message == message
+    assert app.message == ("a\n" + message if code == 0 else message)  # every result, not only the last
     assert app.settings.flick_distance == 0.8
     assert app.engine.calls == ["off", "on"]
     do_waiting(app)
     assert "refresh" in app.window.calls
+
+
+def test_nothing_else_takes_the_camera_during_a_lesson(app):
+    app.toggle()
+    assert app.engine.calls == ["toggle"]
+    app._teaching = True
+    app.toggle()
+    assert app.engine.calls == ["toggle"]
+    assert app.teaching
+    assert "Turn on" not in [entry[0] for entry in app._menu() if entry]
 
 
 def test_wisp_knows_how_to_start_itself(monkeypatch):
@@ -314,3 +425,70 @@ def test_the_doctor_looks_for_updates(answer, verdict, words):
     check = doctor._updates(Settings(), fetch)
     assert check.verdict == verdict and words in check.text
     assert doctor._updates(Settings(updates=False), fetch).text == "turned off in Settings"
+
+
+def test_uninstalling_does_not_install_the_waiting_update(app, monkeypatch):
+    """The installer and the uninstaller ask Wisp to quit. Two installers at once would fight."""
+    app.updater = FakeUpdater("ready", "0.9.0")
+    for part in (app.tray, app.overlay):
+        monkeypatch.setattr(part, "stop", lambda: None)
+    app.engine.quit = lambda: None
+    app.window.quit = lambda: None
+    app.tray._on_quit()
+    do_waiting(app)
+    app.close()
+    assert app.updater.installed == []
+
+
+def test_the_doctor_does_not_name_the_person(monkeypatch, tmp_path):
+    """People paste its answer into public issues."""
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    shown = next(c.text for c in doctor.checks() if c.name == "Settings")
+    assert shown == r"%APPDATA%\Wisp\settings.toml"
+
+
+def test_an_error_does_not_stop_the_window(app, monkeypatch):
+    waits, done = [], []
+    app.window.after = lambda ms, command: waits.append(command)
+    app.window.update_camera = app.window.tick = lambda: None
+
+    def explode():
+        raise RuntimeError("broken")
+
+    app._later(explode)
+    app._later(lambda: done.append(True))
+    app._tick()
+    assert len(waits) == 1 and done == [True]
+    app.window.update_camera = explode
+    app._tick()
+    assert len(waits) == 2
+
+
+def test_settings_that_could_not_be_saved_are_saved_later(app, monkeypatch):
+    refused = [True]
+
+    def fragile(settings, path):
+        if refused[0]:
+            raise PermissionError("a virus scanner has it open")
+        save(settings, path)
+
+    monkeypatch.setattr(app_module, "save", fragile)
+    app.apply(Settings(speed=2.0))
+    now = time.monotonic() + 1
+    app._look_around(now)
+    refused[0] = False
+    app._look_around(now + 3)
+    assert load(settings_path())[0].speed == 2.0
+
+
+def test_wisp_lets_go_of_the_camera_while_the_computer_is_locked(app):
+    app.engine.status = "on"
+    app._away(True)
+    app._away(True)  # locking and then sleeping
+    assert app.engine.calls == ["off"]
+    app.engine.status = "off"
+    app._away(False)
+    assert app.engine.calls == ["off", "on"]
+    app._away(True)
+    app._away(False)
+    assert app.engine.calls == ["off", "on"]  # it was off, so it stays off

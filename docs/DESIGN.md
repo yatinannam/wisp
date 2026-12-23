@@ -35,7 +35,7 @@ Any of these makes v1 a failure even if the feature list is complete:
 ## Constraints
 
 - Windows 11, Intel Core Ultra 5 225U (12 cores, 14 threads), 16 GB RAM, CPU only.
-- Free and offline. Permissive licences preferred. No GPL code in this repo.
+- Free. Works offline: the internet is only used to look for updates, which can be turned off. Permissive licences preferred. No GPL code in this repo.
 - Ask before adding any dependency over 20 MB or with a non-permissive licence.
 - No emojis anywhere: code, interface, docs, commits or pull requests.
 
@@ -75,15 +75,15 @@ Measured on the target laptop. The delay inside the camera itself, before Window
 | Step | 30 FPS | 15 FPS |
 |---|---|---|
 | Wait for next camera frame, worst case | 33 ms | 67 ms |
-| Hand tracking, median, watching both hands | 17 ms | 17 ms |
+| Hand tracking, median, two processor threads | 13 ms | 13 ms |
 | Mouse injection | under 1 ms | under 1 ms |
-| Total before camera delay, worst case | about 51 ms | about 85 ms |
+| Total before camera delay, worst case | about 47 ms | about 81 ms |
 
-Steadying adds about 11 ms for fast moves and 34 ms for slow, careful ones. Gliding adds up to 16 ms. A fast move therefore takes about 55 ms on average, and a slow one about 80 ms, before the camera's own delay. Slow moves miss the 60 ms target on purpose, because steadiness matters more there. `beta`, `min_cutoff` and `glide` trade one for the other.
+Steadying adds about 12 ms in recorded moves (25 ms before D73), and gliding up to 16 ms. A move therefore takes about 57 ms on average, before the camera's own delay. The 13 ms were measured on a photo of a hand, and still have to be measured on a real one. `beta`, `min_cutoff` and `glide` trade one for the other.
 
 Windows can also hand over pictures late and in clumps, which adds up to about 30 ms on some frames. D33 evens out the movement, but cannot make a late picture arrive sooner.
 
-At 30 FPS the tracking steps alone leave about 9 ms for the camera's own delay. The 17 ms depends on D13 in [DECISIONS.md](DECISIONS.md): without it, tracking alone takes 55 ms or more.
+At 30 FPS the tracking steps alone leave about 13 ms for the camera's own delay. The 13 ms depend on D13 in [DECISIONS.md](DECISIONS.md): without it, tracking alone takes 55 ms or more.
 
 At 15 FPS the target is missed before any processing starts. Many webcams drop to about that rate indoors (see [RESEARCH.md](RESEARCH.md)), so Wisp must ask the camera for a fixed 30 FPS, measure what it actually gets, and warn when it falls short.
 
@@ -104,7 +104,7 @@ One addition: M1 also runs an early PyInstaller size check, so a packaging probl
 
 ## Left to the builder
 
-- Cursor anchor: the palm centre is the default. The `k` key compares it with the index knuckle.
+- Cursor anchor: decided. The pointer follows the pinch itself, and the palm while the fingers open. The `k` key compares it with the palm alone. Pointing with the index finger is a setting (D74).
 - Filter parameters and the acceleration curve: first values are set, to be tuned by feel.
 - Python 3.11 or 3.12, whichever gives the smaller working bundle.
 - Overlay drawing details, within the rule that it stays click-through and out of the tracking thread.

@@ -10,10 +10,13 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from wisp.gestures import State
+from wisp.gestures import Look, State
 
 # Blue, green, red
 TEAL, ORANGE, BLUE, WHITE, GREY = (166, 184, 20), (22, 115, 249), (246, 130, 59), (255, 255, 255), (150, 150, 150)
+RED = (149, 159, 255)
+# For the icon on a light taskbar. The colours above are too faint there: 2.2 to 1, and 3 is needed.
+DARK_TEAL, DARK_ORANGE, DARK_RED, DARK_GREY = (116, 127, 11), (0, 69, 138), (30, 38, 179), (92, 96, 81)
 DARK = (27, 28, 22)  # the dark of the settings window, for the edge of the dot and behind messages
 RIM = (58, 60, 54)  # a lighter line around messages, so they also stand out on dark windows
 LARGER = 4
@@ -29,13 +32,18 @@ FONTS = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
 FONT_FILES = ("SegUIVar.ttf", "seguisb.ttf", "segoeui.ttf")  # Windows 11 first, then Windows 10
 WEIGHT = 600  # semibold, where the font has weights
 ICON_FILE = Path(__file__).parent / "wisp.ico"  # made by packaging/make_icon.py
+DOT_COLOURS = {
+    State.MOVE: TEAL, State.DRAG: ORANGE, State.SCROLL: BLUE, State.PAUSED: ORANGE,
+    Look.CLICKED: TEAL, Look.RIGHT_CLICKED: BLUE,
+}  # fmt: skip
 NOTHING = (None, State.NO_HAND, State.ARMING, State.LOST)
 _font = None
 
 
-def icon(size, status):
-    """A ring that is nearly closed around a dot, like two fingertips about to meet."""
-    colour = {"on": TEAL, "starting": TEAL, "paused": ORANGE}.get(status, GREY)
+def icon(size, status, on_light=False):
+    """A ring that is nearly closed around a dot, like two fingertips about to meet. Darker for a light taskbar."""
+    colour = {"on": 0, "starting": 0, "paused": 1, "problem": 2}.get(status, 3)
+    colour = ((DARK_TEAL, DARK_ORANGE, DARK_RED, DARK_GREY) if on_light else (TEAL, ORANGE, RED, GREY))[colour]
     big = size * LARGER
     picture = np.zeros((big, big, 4), np.uint8)
     middle, radius, line = big // 2, int(big * 0.36), int(big * 0.15)
@@ -44,6 +52,9 @@ def icon(size, status):
         for side in (-1, 1):
             x = middle + side * int(big * 0.085)
             cv2.line(picture, (x, int(big * 0.42)), (x, int(big * 0.58)), (*colour, 255), int(big * 0.09), cv2.LINE_AA)
+    elif status == "problem":
+        cv2.line(picture, (middle, int(big * 0.37)), (middle, int(big * 0.51)), (*colour, 255), int(big * 0.1), cv2.LINE_AA)
+        cv2.circle(picture, (middle, int(big * 0.66)), int(big * 0.055), (*colour, 255), -1, cv2.LINE_AA)
     elif status != "off":
         cv2.circle(picture, (middle, middle), int(big * 0.12), (*colour, 255), -1, cv2.LINE_AA)
     return _shrink(picture, size, size)
@@ -85,12 +96,16 @@ def _dot(state, scale):
         colour, thick = (*colour, 255), lambda width: int((width + 2 * grow) * unit)
         if state is State.HOVER:  # a ring, open in the middle: the fingers are apart
             cv2.circle(picture, (c, c), int(4.5 * unit), colour, thick(1.9), cv2.LINE_AA)
+        elif state in (Look.CLICKED, Look.RIGHT_CLICKED):  # a ring around a small dot, or a small bar
+            cv2.circle(picture, (c, c), int(5.4 * unit), colour, thick(1.5), cv2.LINE_AA)
+            reach = 0 if state is Look.CLICKED else int(1.2 * unit)
+            cv2.line(picture, (c, c - reach), (c, c + reach), colour, thick(3.2), cv2.LINE_AA)
         elif state is State.PRESSED:  # the ring closes to a smaller dot: the fingers meet
             cv2.circle(picture, (c, c), int((3.6 + grow) * unit), colour, -1, cv2.LINE_AA)
-        elif state is State.DRAG:
+        elif state in (State.DRAG, Look.WILL_DRAG):
             r = int((3.9 + grow) * unit)
             cv2.rectangle(picture, (c - r, c - r), (c + r, c + r), colour, -1, cv2.LINE_AA)
-        elif state is State.SCROLL:
+        elif state in (State.SCROLL, Look.MIDDLE):
             reach = int(3.2 * unit)
             cv2.line(picture, (c, c - reach), (c, c + reach), colour, thick(5), cv2.LINE_AA)
         elif state is State.PAUSED:
@@ -100,7 +115,7 @@ def _dot(state, scale):
             cv2.circle(picture, (c, c), int((4.9 + grow) * unit), colour, -1, cv2.LINE_AA)
 
     shape(DARK, EDGE)  # an edge, so it shows on any background
-    shape({State.MOVE: TEAL, State.DRAG: ORANGE, State.SCROLL: BLUE, State.PAUSED: ORANGE}.get(state, WHITE), 0)
+    shape(DOT_COLOURS.get(state, WHITE), 0)  # white: not decided yet
     return _shrink(picture, size, size)
 
 

@@ -12,11 +12,11 @@ import cv2
 import numpy as np
 import pytest
 
-from wisp.gestures import State
+from wisp.gestures import Look, State
 from wisp.overlay import GAP, SIDES, STAY, WORDS_GAP, Overlay, pointer_shape, user32
 from wisp.pictures import AFTER_DOT, PAD, TEXT_WIDTH, TEAL, pointer_mark, pointer_mark_at, square
 
-STATES = (State.HOVER, State.PRESSED, State.MOVE, State.SCROLL, State.DRAG, State.PAUSED)
+STATES = (State.HOVER, State.PRESSED, State.MOVE, State.SCROLL, State.DRAG, State.PAUSED, *Look)
 POINTERS = {"arrow": 32512, "text": 32513, "hand": 32649, "busy": 32650, "move": 32646}
 LONG = "Windows blocks Wisp here (administrator window)"
 SIXTY = "A sixty character sentence that keeps going a little longer"
@@ -150,6 +150,13 @@ def test_words_sit_at_the_same_height_whatever_their_letters():
 
     assert top_of_words("Wisp is on") == top_of_words("Wisp is ON")
     assert top_of_words("Hello") == top_of_words("Hello gyp")
+
+
+def test_every_look_has_a_shape_or_colour_of_its_own_and_fits_its_square():
+    pictures = [pointer_mark(state, None, 2.0) for state in STATES]
+    for i, one in enumerate(pictures):
+        assert one[0].max() == one[-1].max() == one[:, 0].max() == one[:, -1].max() == 0
+        assert all(np.abs(one.astype(int) - other).max() > 100 for other in pictures[:i])
 
 
 def test_nothing_is_drawn_without_a_hand_or_message():

@@ -1,12 +1,16 @@
+import runpy
 from itertools import product
+from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
 
 from wisp import widgets as ui
-from wisp.settings_window import FIRST_GESTURES, GESTURES
+from wisp.settings_window import FIRST_GESTURES, GESTURES, WITH_FINGER
 
 DRAWINGS = [drawing for _, gestures in GESTURES for _, _, drawing, _ in gestures]
+DRAWINGS += sorted({drawing for _, drawing in WITH_FINGER.values()} - set(DRAWINGS))
 PAPER, SKIN, ACTIVE, INK = "#ffffff", "#bbbbbb", "#00ff00", "#000000"
 
 
@@ -83,3 +87,13 @@ def test_fonts_that_are_missing_are_replaced(monkeypatch, installed, name, bold,
     monkeypatch.setattr(ui, "_installed", lambda: installed)
     assert ui.font(14) == (name, 14) and ui.font(14, bold=True) == (bold, 14)
     assert ui.symbols(20) == symbols
+
+
+def test_the_pictures_in_the_readme_are_up_to_date():
+    root = Path(__file__).parent.parent
+    module = runpy.run_path(str(root / "packaging" / "make_gesture_pictures.py"))
+    readme = (root / "README.md").read_text("utf-8")
+    for name, drawing in module["pictures"]():
+        saved = cv2.imread(str(root / "docs" / "pictures" / f"{name}.png"))
+        assert np.array_equal(saved, module["draw"](drawing)), name
+        assert f"docs/pictures/{name}.png" in readme

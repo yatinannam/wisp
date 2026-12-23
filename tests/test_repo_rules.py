@@ -1,6 +1,7 @@
 """Project rules that are easy to break by accident."""
 
 import re
+import runpy
 import subprocess
 import sys
 import tomllib
@@ -47,7 +48,10 @@ def test_the_app_never_saves_camera_frames():
 
 def test_no_pictures_or_videos_are_committed():
     media = {".jpg", ".jpeg", ".png", ".bmp", ".mp4", ".avi", ".mov", ".mkv"}
-    assert [p.name for p in tracked_files() if p.suffix.lower() in media] == []
+    # Except the drawings in the README. test_widgets.py checks that they are exactly what the code draws.
+    script = runpy.run_path(str(ROOT / "packaging" / "make_gesture_pictures.py"))
+    drawings = {ROOT / "docs" / "pictures" / f"{name}.png" for name, _ in script["pictures"]()}
+    assert [p.name for p in tracked_files() if p.suffix.lower() in media and p not in drawings] == []
 
 
 def test_no_module_hides_one_of_pythons_own():
@@ -63,5 +67,6 @@ def test_the_version_is_the_same_everywhere():
 
 def test_the_installer_uses_the_right_messages():
     script = (ROOT / "packaging" / "installer.nsi").read_text("utf-8")
-    assert f'!define TRAY_WINDOW "{WINDOW_CLASS}"' in script
+    assert '!define NAME "Wisp"' in script and '!define TRAY_WINDOW "${NAME}Tray"' in script
+    assert WINDOW_CLASS == "WispTray"
     assert f"!define QUIT_YOURSELF {QUIT_YOURSELF:#06x}" in script

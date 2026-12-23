@@ -12,6 +12,13 @@ from wisp.winapi import CLOSE, DESTROY, WINDOW_PROCEDURE, kernel32, make_icon, m
 
 WINDOW_CLASS = "WispTray"
 FROM_ICON, SHOW_YOURSELF, NEW_HOTKEY = 0x8001, 0x8002, 0x8003
+SESSION_CHANGED, POWER_CHANGED = 0x02B1, 0x0218
+# Locked, or another person signed in. The computer goes to sleep. And the ways back.
+AWAY = {
+    (SESSION_CHANGED, 7): ("locked", True), (SESSION_CHANGED, 8): ("locked", False),
+    (SESSION_CHANGED, 2): ("switched", True), (SESSION_CHANGED, 1): ("switched", False),
+    (POWER_CHANGED, 4): ("asleep", True), (POWER_CHANGED, 0x12): ("asleep", False),
+}  # fmt: skip
 QUIT_YOURSELF = 0x8004  # sent by the installer, see packaging/installer.nsi
 HOTKEY, LEFT_CLICK, DOUBLE_CLICK, RIGHT_CLICK, BALLOON_CLICK = 0x0312, 0x0202, 0x0203, 0x0205, 0x0405
 ADD, CHANGE, REMOVE = 0, 1, 2
@@ -51,13 +58,14 @@ kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
 
 
 def parse_hotkey(text):
-    """(modifiers, key) for text like "Ctrl+Alt+H". Raises ValueError if Windows could not use it."""
+    """(modifiers, key) for text like "Ctrl+Alt+H" or "F9". Raises ValueError if Windows could not use it."""
     *names, key = [part.strip().lower() for part in text.split("+")]
-    if not names or any(name not in MODIFIERS for name in names):
+    is_function_key = key[:1] == "f" and key[1:].isdigit() and 1 <= int(key[1:]) <= 24
+    if (not names and not is_function_key) or any(name not in MODIFIERS for name in names):
         raise ValueError(f'"{text}" needs Ctrl, Alt, Shift or Win and one more key, for example Ctrl+Alt+H.')
     if len(key) == 1 and key.isascii() and key.isalnum():
         code = ord(key.upper())
-    elif key[:1] == "f" and key[1:].isdigit() and 1 <= int(key[1:]) <= 24:
+    elif is_function_key:
         code = 0x6F + int(key[1:])
     else:
         raise ValueError(f'"{text}" must end with a letter, a digit or F1 to F24.')
@@ -85,9 +93,10 @@ class SingleInstance:
 class Tray:
     """`menu` returns a list of (label, is_checked, command), or None for a line between entries."""
 
-    def __init__(self, menu, on_click, on_hotkey, on_show, on_quit, hotkey):
+    def __init__(self, menu, on_click, on_hotkey, on_show, on_quit, hotkey, on_away=lambda away: None):
         self._menu, self._on_click, self._on_hotkey = menu, on_click, on_hotkey
-        self._on_show, self._on_quit = on_show, on_quit
+        self._on_show, self._on_quit, self._on_away = on_show, on_quit, on_away
+        self._away_for = set()  # reasons
         self._hotkey = hotkey
         self.hotkey_problem = None  # why the hotkey does not work, if it does not
         self._procedure = WINDOW_PROCEDURE(self._handle)  # Windows keeps a pointer to this
@@ -133,6 +142,7 @@ class Tray:
     def _run(self):
         self._window = make_window(WINDOW_CLASS, "Wisp", self._procedure)
         self._register_hotkey()
+        ctypes.windll.wtsapi32.WTSRegisterSessionNotification(wintypes.HWND(self._window), 0)  # about locking
         self._send(ADD, HAS_MESSAGE | HAS_ICON | HAS_TIP)
         self._ready.set()
         message = wintypes.MSG()
@@ -156,6 +166,11 @@ class Tray:
         if message == SHOW_YOURSELF:
             self._on_show()
             return 0
+        if (message, wparam) in AWAY:
+            reason, away = AWAY[message, wparam]
+            (self._away_for.add if away else self._away_for.discard)(reason)
+            self._on_away(bool(self._away_for))  # a computer can wake up and still be locked
+            return 1
         if message == QUIT_YOURSELF:
             self._on_quit()
             return 0
@@ -193,6 +208,7 @@ class Tray:
                 user32.AppendMenuW(menu, SEPARATOR, 0, None)
             else:
                 user32.AppendMenuW(menu, CHECKED if entry[1] else 0, i, entry[0])
+        user32.SetMenuDefaultItem(menu, 1, 0)  # what a click on the icon does, in bold
         point = wintypes.POINT()
         user32.GetCursorPos(ctypes.byref(point))
         user32.SetForegroundWindow(window)  # otherwise the menu stays open when clicking elsewhere

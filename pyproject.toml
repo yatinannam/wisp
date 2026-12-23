@@ -1,6 +1,6 @@
 [project]
 name = "wisp"
-version = "0.2.0"
+version = "0.3.0"
 description = "Control the Windows mouse with one hand through your laptop webcam."
 readme = "README.md"
 license = "MIT"

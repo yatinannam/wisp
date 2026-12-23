@@ -1,3 +1,5 @@
+import time
+
 import numpy as np
 import pytest
 
@@ -25,6 +27,7 @@ def test_buttons_follow_the_swap_setting():
 @pytest.fixture
 def sent(monkeypatch):
     flags = []
+    monkeypatch.setattr("wisp.input_win.main_button_is_pressed", lambda: False)
     monkeypatch.setattr(Mouse, "_send", lambda self, f, dx=0, dy=0: flags.append(f))
     monkeypatch.setattr("wisp.input_win.buttons_are_swapped", lambda: False)
     return flags
@@ -98,3 +101,47 @@ def test_switching_desktops_presses_and_releases_every_key(monkeypatch):
     keys.clear()
     Mouse().switch_desktop(forward=False)
     assert (0x25, True) in keys
+
+
+def test_a_release_that_windows_refused_is_tried_again(monkeypatch):
+    """Windows ignores Wisp during a UAC prompt, on the lock screen and in administrator windows."""
+    sent, refusing, pressed = [], [True], [False]
+
+    def send(self, flags, dx=0, dy=0, data=0):
+        sent.append(flags)
+        if flags == 0x02:
+            pressed[0] = True
+        elif flags == 0x04 and not refusing[0]:
+            pressed[0] = False
+
+    monkeypatch.setattr(Mouse, "_send", send)
+    monkeypatch.setattr("wisp.input_win.buttons_are_swapped", lambda: False)
+    monkeypatch.setattr("wisp.input_win.main_button_is_pressed", lambda: pressed[0])
+    monkeypatch.setattr("wisp.input_win.RETRY_S", 0.005)
+    mouse = Mouse()
+    mouse.left_down()
+    mouse.left_up()
+    assert pressed[0] and not mouse.left_is_down
+    refusing[0] = False
+    end = time.monotonic() + 2
+    while pressed[0] and time.monotonic() < end:
+        time.sleep(0.005)
+    assert not pressed[0]
+    time.sleep(0.03)
+    count = len(sent)
+    time.sleep(0.03)
+    assert len(sent) == count  # it stops once the button is up
+
+
+def test_pressing_again_ends_the_retries(monkeypatch):
+    sent = []
+    monkeypatch.setattr(Mouse, "_send", lambda self, f, dx=0, dy=0, data=0: sent.append(f))
+    monkeypatch.setattr("wisp.input_win.buttons_are_swapped", lambda: False)
+    monkeypatch.setattr("wisp.input_win.main_button_is_pressed", lambda: True)
+    monkeypatch.setattr("wisp.input_win.RETRY_S", 0.03)
+    mouse = Mouse()
+    mouse.left_down()
+    mouse.left_up()
+    mouse.left_down()  # a new drag must not be dropped by the old release
+    time.sleep(0.1)
+    assert sent == [0x02, 0x04, 0x02] and mouse.left_is_down

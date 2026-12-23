@@ -279,3 +279,23 @@ Mausely's model on labelled parts of Yatin's first recording:
 It learned from computer-made hands whose pinches are under 0.15 hand sizes apart. Yatin's are often 0.15 to 0.25. The test was also not quite fair: the model expects MediaPipe's separate 3D points, which the recordings did not contain yet. They do now.
 
 Its measurements are still useful. A model trained on them with wider computer-made pinches was right 99.7% of the time for side-on hands, against 96.9% for distance in the picture. Computer-made hands are easier than real ones, so only a real `--teach` session will show the true difference.
+
+## Pointing with the index finger
+
+Date: 2026-12-23. Question: which tools point from the index finger, and what makes that accurate? Statements come from code, from papers, or only from a product's own page, as noted.
+
+| Tool | What it does | Licence |
+|---|---|---|
+| [NonMouse](https://github.com/takeyamayuki/NonMouse) | Draws a circle on the index fingertip. The most popular one found | Apache-2.0 |
+| [AirPoint](https://github.com/Notmytypeo/AirPoint) | "Move right index finger: Move pointer". The most refined pointer code found | None, so nothing may be reused |
+| [Cenno](https://cennoapp.com/) | Index finger points, pinch clicks (its own page) | Closed source |
+| [HandGestureAutomation](https://github.com/uni-creator/HandGestureAutomation) and many copies | A dot on the fingertip | MIT |
+
+| Finding | Source |
+|---|---|
+| Selecting from 4 m with a bare hand: 22.5% errors for a finger ray, 3.5% for relative movement | [Vogel and Balakrishnan 2005](https://www.dgp.toronto.edu/public_user/ravin/papers/uist2005_distantpointing.pdf) |
+| Less gain when slow and catching up later: 5.4% errors against 14.8%, and 19% faster. Tested with a laser pointer | [Koenig et al. 2009](https://kops.uni-konstanz.de/server/api/core/bitstreams/8296f462-e601-479e-8563-7226e29ea971/content) |
+| 72% of the errors with bare-hand pinches came from the pinch itself. Its direction differs between people, so a fixed correction does not work | [Wolf et al. 2020](https://www.uni-ulm.de/fileadmin/website_uni_ulm/iui.inst.100/institut/mitarbeiterbereiche/wolf/HeisenbergCHI20.pdf), [Qiu et al. 2026](https://arxiv.org/abs/2602.01061) |
+| The direction of the finger is a poor guide: 24.6% errors, against 16.9% for the wrist | [Sultana et al. 2026](https://cs.uwaterloo.ca/~dvogel/gi2026/papers/1023a.pdf) |
+
+What follows for Wisp: use the position of the finger and never its direction, keep a way to reposition, slow down for precision, and take the place of a click from before the pinch. See D74.

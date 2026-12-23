@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from wisp.hand_model import HandModel, load_model, shape_of, train
+from wisp.hand_model import VERSION, HandModel, load_model, shape_of, train
 
 KNUCKLES = {5: (0.26, 1.02, 0.05), 9: (0, 1, 0), 13: (-0.27, 0.89, 0), 17: (-0.44, 0.73, 0.05)}
 
@@ -101,3 +101,13 @@ def test_an_older_version_asks_to_be_taught_again(model, tmp_path, monkeypatch):
     monkeypatch.undo()
     assert load_model(path)[0] is None
     assert isinstance(model, HandModel)
+
+
+def test_a_model_with_the_wrong_shape_is_refused(tmp_path):
+    path = tmp_path / "hand_model.npz"
+    np.savez(path, version=VERSION, mean=np.zeros(3), spread=np.ones(3), w1=np.zeros((2, 2)), b1=0, w2=np.zeros(1), b2=0)
+    model, problem = load_model(path)
+    assert model is None and "could not be read" in problem
+    np.save(tmp_path / "plain.npy", np.zeros(3))
+    (tmp_path / "plain.npy").replace(path)
+    assert load_model(path)[0] is None
