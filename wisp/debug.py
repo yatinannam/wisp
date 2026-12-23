@@ -3,6 +3,7 @@
 import cv2
 import numpy as np
 
+from wisp.config import Settings
 from wisp.control import adjust
 from wisp.window import SmoothDrag
 
@@ -71,7 +72,7 @@ def describe_control(controller):
 def settings_lines(s):
     glide = "on" if s.glide else "off"
     return [
-        f"Speed {s.speed:.2f} (+ -), steadiness {1 / s.min_cutoff:.2f} (] [), tap {s.tap_max_ms:.0f} ms (. ,)",
+        f"Speed {s.speed:.2f} (+ -), steadiness {Settings.min_cutoff / s.min_cutoff:.2f} (] [), tap {s.tap_max_ms:.0f} ms (. ,)",
         f"Scroll speed {s.scroll_speed:.2f} (9 0)",
         f"Glide {glide} (g), follows {s.anchor} (k), reset (r), pause (p)",
     ]

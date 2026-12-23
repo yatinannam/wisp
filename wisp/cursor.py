@@ -40,6 +40,7 @@ class HandMotion:
         self._time = now
         self._scale = None
         self._speed = 0.0  # hand sizes per second, smoothed
+        self._heading = np.zeros(2)  # mostly the last few movements
         self.restart(now, anchor)
 
     def restart(self, now, anchor):
@@ -47,8 +48,11 @@ class HandMotion:
         self._filter = OneEuroFilter(self.settings.min_cutoff, self.settings.beta)
         self._hand = self._filter(now, anchor)
 
-    def moved(self, now, anchor, scale):
-        """Movement since the last call, or None if no time has passed."""
+    def moved(self, now, anchor, scale, onwards=False):
+        """Movement since the last call, or None if no time has passed.
+
+        With `onwards` it cannot turn back. Hands often start back while the fingers still open.
+        """
         step = now - self._time
         if step <= 0:
             return None
@@ -61,6 +65,9 @@ class HandMotion:
         speed = float(np.linalg.norm(moved)) / step
         self._speed += step / (step + self.settings.speed_smoothing_ms / 1000) * (speed - self._speed)
         self._hand, self._time = hand, now
+        if onwards and moved @ self._heading < 0:
+            return np.zeros(2)
+        self._heading = 0.8 * self._heading + moved
         return moved
 
     def gain(self, slow, fast):
@@ -87,10 +94,10 @@ class CursorMover:
         self._unit = min(self.screens, key=lambda screen: _gap(screen, at)).height
         self._history = deque([(now, self._shown)])
 
-    def move(self, now, anchor, scale):
+    def move(self, now, anchor, scale, onwards=False):
         """The new pointer position for a hand at `anchor`, `scale` frame heights in size."""
         self._motion.settings = s = self.settings
-        moved = self._motion.moved(now, anchor, scale)
+        moved = self._motion.moved(now, anchor, scale, onwards)
         if moved is not None:
             wanted = self._target + moved * s.speed * self._motion.gain(s.slow_gain, s.fast_gain) * self._unit
             self._target = np.array(clamp_to_screens(wanted, self.screens), float)

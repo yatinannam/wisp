@@ -7,7 +7,7 @@ import math
 
 import numpy as np
 
-SPEED_CUTOFF = 1.0  # Hz, the value the authors suggest
+SPEED_CUTOFF = 3.0  # Hz. The authors suggest 1, but then it takes 0.16 s to notice that a hand has started to move.
 
 
 class OneEuroFilter:

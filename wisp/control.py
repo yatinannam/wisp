@@ -261,7 +261,7 @@ class Controller:
             if self._moving and active.machine.is_opening and self._mover.has_settled(now):
                 self._mover.wait(now, anchor, features.scale)
             elif self._moving:
-                self._go(self._mover.move(now, anchor, features.scale))
+                self._go(self._mover.move(now, anchor, features.scale, onwards=active.machine.is_opening))
             else:
                 self._glider.finish()
                 self._mover.begin(now, anchor, self._mouse.position())
@@ -283,7 +283,7 @@ class Controller:
                 self._scroller.catch()
                 self._stroke = Stroke(self.settings, now, anchor)
             else:
-                self._scroller.push(self._stroke.move(now, anchor, features.scale))
+                self._scroller.push(self._stroke.move(now, anchor, features.scale, active.machine.is_opening))
             self.last_action = "scroll"
         elif self._stroke is not None:
             # Opening the fingers changes the movement, so throw the page with the speed from before.

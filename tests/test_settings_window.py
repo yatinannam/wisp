@@ -124,7 +124,7 @@ def test_choosing_a_camera(opened):
 
 def test_the_window_shows_saved_settings(opened):
     window, app = opened
-    app.settings = Settings(speed=2.0, min_cutoff=0.5, waves=False, hand="left", camera="Camera Share", hotkey="Alt+F9")
+    app.settings = Settings(speed=2.0, min_cutoff=0.25, waves=False, hand="left", camera="Camera Share", hotkey="Alt+F9")
     window.refresh()
     window.tick()
     assert [s.label.cget("text") for s in every(window, ui.Stepper)] == ["200%", "200%", "100%", "0.5 s"]

@@ -9,6 +9,7 @@ import customtkinter as ctk
 import cv2
 
 from wisp import widgets as ui
+from wisp.config import Settings
 from wisp.debug import draw
 from wisp.gestures import State
 from wisp.pictures import ICON_FILE
@@ -377,7 +378,7 @@ class SettingsWindow(ctk.CTk):
         card = self._group(page, "Pointer")
         self._slider(card, "Pointer speed", "speed", NORMAL)
         self._slider(
-            card, "Steadiness", "min_cutoff", NORMAL, show=lambda v: 1 / v, store=lambda v: 1 / v,
+            card, "Steadiness", "min_cutoff", NORMAL, show=lambda v: Settings.min_cutoff / v, store=lambda v: Settings.min_cutoff / v,
             help="Higher is calmer. Lower follows your hand faster.",
         )  # fmt: skip
         self._toggle(card, "Show a dot by the pointer", "show_dot", "Its shape shows what your hand is doing.")

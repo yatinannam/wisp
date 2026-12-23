@@ -695,3 +695,25 @@ Considered:
 - For the last wrong drag: a shorter time for selecting, or asking for a still pinch first. Both break selections that Yatin made on purpose. It needs a recording with notes.
 
 The limits come from one person. The one for bounces gives the same result from 0.06 to 0.14, and the one for passing fingers from 0.02 to 0.10.
+
+## D73. Less delay between hand and pointer
+
+Date: 2026-12-23. Decided by: Claude, after two reviews came to the same numbers.
+
+| Change | Before | Now | Measured on |
+|---|---|---|---|
+| MediaPipe uses two processor threads | 19.6 ms a frame | 13.0 ms, for about 1% more CPU | A public photo at 1280x720 and 30 FPS, two runs each. Three threads: 17.6 ms |
+| The filter notices faster that the hand has started (its speed limit 3 Hz, was 1), and trusts fast movement more (`beta` 40, was 20) | 25 ms behind | 11.7 ms | 31 recorded pointer moves |
+| The same, distance between hand and pointer while moving | 0.031 hand sizes | 0.017 | The same |
+| The same, shaking of a resting hand | 3.8 | 3.3 | The same, in thousandths of a hand size per frame |
+
+`min_cutoff` went from 1.0 to 0.5, because with the old value a still hand moved the pointer by one more pixel. Steadiness in the settings still shows 100% for the normal value.
+
+The old filter was so slow that it hid something else: hands often start back while the fingers still open. Now the pointer and the page ignore movement backwards during that moment.
+
+Considered:
+
+- Watching for only one hand while one has control. Would save about as much as the second thread, but switching costs a second copy of the model and a moment without tracking. Not needed now.
+- Predicting where the hand will be. More than 20 ms overshoots at 30 FPS.
+- Starting to move at once, and jumping back if it was a tap. The pointer would twitch at every click.
+- A lower overlap limit in MediaPipe, so it finds fewer ghosts. It has only been tried on photos, and the larger hand already wins (D65).

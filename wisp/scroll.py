@@ -37,9 +37,9 @@ class Stroke:
         self._gone = np.zeros(2)
         self._path = deque([(now, self._gone)])
 
-    def move(self, now, anchor, scale):
+    def move(self, now, anchor, scale, onwards=False):
         """Units to scroll for a hand that is now at `anchor`."""
-        moved = self._motion.moved(now, anchor, scale)
+        moved = self._motion.moved(now, anchor, scale, onwards)
         if moved is None:
             return np.zeros(2)
         if self._axis is None:

@@ -34,7 +34,7 @@ Either hand works. The first to pinch has control until it lets go. Two hands cl
 **The pointer follows the pinch itself**, the middle of the outer joints of the thumb and the pinching finger. With the wrist resting on the desk, only the fingers move, and a point in the palm would hardly notice. Two details keep it steady:
 
 - Closing the fingers moves that point a little, so travel is measured from 60 ms after closing.
-- Opening them moves it a lot. As soon as they begin to open, Wisp follows the palm until the pinch ends.
+- Opening them moves it a lot. As soon as they begin to open, Wisp follows the palm until the pinch ends, and only onwards. Hands often start back before the fingers are open.
 
 **A wave is fast, sideways and open.** Either hand can wave either way, in one of two styles. At least three fingers must be straight, and the hand must move mostly sideways, all within 0.35 seconds.
 
@@ -160,7 +160,7 @@ The numbers were tuned on these same recordings, and neither contains a middle f
 | `slow_gain`, `fast_gain` | 0.33, 2.65 | Screen heights moved per hand size of movement, slow and fast |
 | `slow_below`, `fast_above` | 0.5, 2.5 | Hand sizes per second that count as slow and fast |
 | `speed_smoothing_ms` | 50 | Evens out acceleration |
-| `min_cutoff`, `beta` | 1.0, 20 | One Euro filter: steadiness and response |
+| `min_cutoff`, `beta` | 0.5, 40 | One Euro filter: steadiness and response |
 | `still_radius` | 0.0025 | Wobble smaller than this share of the screen height is hidden |
 | `rewind_ms`, `rewind_max` | 90, 0.08 | On release, go back to where the pointer was when the fingers began to open, if it had settled there |
 | `glide`, `glide_ms` | on, 24 | Small steps between camera frames |
