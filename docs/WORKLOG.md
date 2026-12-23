@@ -42,7 +42,13 @@ Went wrong:
 - One commit went in with a failing test and was corrected right after.
 - `uv.lock` still had the version from before 0.1.0. The packages were right.
 
-Next: Yatin tries both ways of pointing, with the target page, and says which clicks in the old recording were meant. Then 0.3.0 can be published. Waiting for Yatin's decision: signed updates with our own key.
+Then Yatin asked to publish it, so that the installed 0.2.0 can update itself, and 0.3.0 went out on GitHub before a real hand had tried the new rules. The notes say so.
+
+Checked for the release: the real app installed from a real installer under a test name, every file the same as the built one, and removed again. The updater of 0.2.0 finds 0.3.0 on GitHub, and the download has the right SHA-256.
+
+Went wrong: a download was tried before the release existed. GitHub remembered that answer, and kept saying "not found" to plain requests for a while. Wisp and browsers were not affected. Next time, ask for the file only after publishing.
+
+Next: see whether the installed 0.2.0 updates itself, which nobody has seen happen from the real page yet. Yatin tries both ways of pointing, with the target page, and says which clicks in the old recording were meant. Waiting for Yatin's decision: signed updates with our own key.
 
 ## 2026-12-23: The README was wrong about telemetry
 
