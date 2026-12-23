@@ -11,7 +11,7 @@ from enum import Enum
 import numpy as np
 
 from wisp.features import INDEX_ABOVE
-from wisp.pinch import Pinch, _ms
+from wisp.pinch import Depth, Pinch, _ms
 
 
 class State(Enum):
@@ -40,6 +40,13 @@ ENOUGH_VOTES = 6  # otherwise, frames to look at first
 SETTLE_MS = 60  # closing the fingers moves them a little, so measure from here
 WRONG_HAND_MS = 250  # labels flicker, mostly in quick waves, so a hand must be the wrong one for this long
 FIST_MS = 100  # a pinch that is a fist for this long was never a pinch
+TAP_PALM = 0.2  # hand sizes the palm may move in a tap. Real ones: 0.055. A blur in a fast movement: 0.41.
+# In 3D. The two recorded bounces rose by 0.01 and 0.05, and the smallest real release by 0.14.
+RISES_3D = 0.08
+FALLS_3D = 0.06  # a finger that only passed the thumb fell by 0.02, real taps by 0.11 or more
+# The tracker sometimes puts the index fingertip on the middle one for a frame or two, 6 cm from where it is.
+MIXED_UP, JUMPED = 0.22, 0.2  # so close, and by so much closer than in the frame before
+MIXED_UP_MS = 200  # it tends to happen again soon
 
 
 class GestureMachine:
@@ -52,6 +59,7 @@ class GestureMachine:
         self._pinch = Pinch(settings)
 
         self._appeared_at = 0.0
+        self._closed_palm = None
         self._closed_at = self._settled_at = None  # where the pinch was, for either finger
         self._moved, self._moved_at = False, 0.0
         self._votes = []  # which finger it looks like, one per frame of this pinch
@@ -66,6 +74,9 @@ class GestureMachine:
         self._fist_since = None
         self._wrong_hand_since = None
         self._before_lost = State.NO_HAND
+        self._depth = Depth()
+        self._tips_apart = 0.0  # in the frame before
+        self._mixed_up_at = -10.0
 
     @property
     def settings(self):
@@ -145,6 +156,7 @@ class GestureMachine:
             return
 
         self._watch_fingers(now, f)
+        self._depth.update(now, _depths(f), self.state is State.PRESSED and self._pinch.closed)
         self._watch_fist(now, f)
         if self.state is State.ARMING:
             self._arming(now, f, side)
@@ -178,7 +190,18 @@ class GestureMachine:
             State.SCROLL: s.move_release_ms,
             State.DRAG: s.drag_release_ms,
         }.get(self.state)
-        self._pinch.update(now, gap, release_ms)
+        self._pinch.update(now, gap, release_ms, is_sure=self._is_sure(now, f))
+
+    def _is_sure(self, now, f):
+        """Whether the fingers of a still pinch can really be opening."""
+        jumped = self._tips_apart - f.tips_apart
+        self._tips_apart = f.tips_apart
+        if self.state is not State.PRESSED:
+            return True
+        finger = int(self._is_middle_finger())
+        if finger == 0 and f.tips_apart < MIXED_UP and jumped > JUMPED:
+            self._mixed_up_at = now
+        return _ms(now - self._mixed_up_at) >= MIXED_UP_MS and self._depth.has_risen(_depths(f), finger, RISES_3D)
 
     def _watch_fist(self, now, f):
         if not f.is_fist:
@@ -199,12 +222,14 @@ class GestureMachine:
     def _press(self, now, f):
         s = self._settings
         self._votes = [f.which]
+        self._depth.press(_depths(f))
+        self._closed_palm = f.palm
         self._closed_at, self._settled_at, self._moved = _grips(f), None, False
         self._other_finger_since = None
         regrip = _ms(now - self._move_ended_at) < s.regrip_ms
         self._tap_move_max = s.regrip_move_max if regrip else s.tap_move_max
         self._after_click = _ms(now - self._clicked_at) < s.select_ms
-        if regrip:
+        if regrip and self._is_middle_finger():
             self._settled_at = self._closed_at
         # Arriving and leaving hands make false pinches, so be strict about clicks.
         seen_long_enough = _ms(now - self._appeared_at) >= s.click_after_ms
@@ -216,9 +241,13 @@ class GestureMachine:
         s = self._settings
         self._can_be_tap &= f.fingers_in_view
         if not self._pinch.closed:
-            duration = _ms((self._pinch.opened_at or now) - self._since)
+            began = max(self._since, self._pinch.tight_since())
+            is_short = _ms((self._pinch.opened_at or now) - began) <= s.tap_max_ms
+            is_blip = self._elapsed(now) < s.tap_min_ms
             closed_to_fist = self._fist_since is not None and _ms(now - self._fist_since) >= s.tap_release_ms
-            if self._can_be_tap and not closed_to_fist and s.tap_min_ms <= duration <= s.tap_max_ms and not self._moved:
+            is_real = self._depth.had_fallen(int(self._is_middle_finger()), FALLS_3D)
+            is_real &= np.linalg.norm(f.palm - self._closed_palm) <= TAP_PALM * f.scale
+            if self._can_be_tap and is_real and is_short and not is_blip and not closed_to_fist and not self._moved:
                 if self._is_middle_finger():
                     self._actions.append(Action.RIGHT_CLICK)
                 else:
@@ -297,3 +326,7 @@ class GestureMachine:
 
 def _grips(f):
     return f.index_grip, f.middle_grip
+
+
+def _depths(f):
+    return f.pinch_3d, f.middle_pinch_3d

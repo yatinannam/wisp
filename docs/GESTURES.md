@@ -91,6 +91,15 @@ A vote comes from one of two places. Without training, it compares the two dista
 
 This is what allows tapping on and on without ever opening the hand wide.
 
+**A click has to be real.** The gap in the picture can bounce while the fingers close, and a finger can pass in front of the thumb without touching it. The tracker also guesses the hand in 3D, and there neither happens. So, for a pinch that has not moved:
+
+- An opening that the 3D gap does not confirm, by rising 0.08, must last 100 ms instead of 30.
+- The 3D gap must have fallen by at least 0.06, or it is not a click.
+- The palm may move 0.2 hand sizes at most.
+- If the index fingertip jumps onto the middle one from one frame to the next, the tracker has probably mixed them up. For 200 ms after that, an opening must last 100 ms.
+- The longest tap, 0.8 seconds, is timed from when the fingers came close to their tightest, because they can rest nearly closed before it. The shortest, 50 ms, is timed until the release is certain.
+- After a move, an index finger pinch is measured from where it settles, like any other. Before, a quick tap there counted as more moving.
+
 **Every tap is exactly one click.** Windows turns two clicks into a double-click by itself if they are close enough in time. Its usual limit is 0.5 seconds, which some real double taps missed. While Wisp has control it raises the limit to 0.8 seconds, and then restores the person's own setting.
 
 ## Where the numbers come from

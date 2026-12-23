@@ -666,3 +666,32 @@ Considered:
 - Turning waves off by default. Kept on for now. All evidence is from one person.
 
 Not certain: whether Yatin meant the three opposite waves. If a quick there and back is wanted, 1.0 seconds is the number to try.
+
+## D72. Clicks are checked in 3D
+
+Date: 2026-12-23. Decided by: Claude, after Yatin reported wrong clicks and drags.
+
+A review of all 60 pinches in 152 seconds of normal use found three wrong clicks, three wrong drags and three missed taps. Yatin has not confirmed these. They are judgements from the hand positions, for example a tap that was repeated half a second later because nothing had happened.
+
+| Cause | Times | Fix |
+|---|---|---|
+| The gap bounced while the fingers closed. Wisp saw a tap, and then took the rest of the pinch for a drag | 2 clicks, 2 drags | The 3D gap must confirm an opening, or it must last 100 ms |
+| A finger passed in front of the thumb without touching | 1 click | The 3D gap must have fallen |
+| The tracker put the index fingertip on the middle one for single frames | 2 clicks, 1 drag, in the setup recording | Openings must last longer after such a jump |
+| A tap lasted one frame, came right after a move, or started from fingers that rested nearly closed | 3 missed taps | Timed and measured more fairly |
+| Moving away quickly after a click counts as selecting | 1 drag | None yet |
+
+| | Before | Now |
+|---|---|---|
+| Clicks judged meant | 14 of 14 | 14 of 14, none later |
+| Clicks judged wrong | 3 of 3 | 0 |
+| Taps judged missed, now noticed | 0 of 3 | 3 of 3 |
+| The same with noise, or at 15 and 20 FPS: wrong clicks | 0 to 3 | 0 |
+
+Considered:
+
+- Longer release times for everyone. 60 ms still let one of the bounces through, and 100 ms lost a real click and made most others later.
+- Ignoring frames in which the index and middle fingertips are close together. Someone who holds them together could then never let go.
+- For the last wrong drag: a shorter time for selecting, or asking for a still pinch first. Both break selections that Yatin made on purpose. It needs a recording with notes.
+
+The limits come from one person. The one for bounces gives the same result from 0.06 to 0.14, and the one for passing fingers from 0.02 to 0.10.

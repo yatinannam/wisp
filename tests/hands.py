@@ -44,7 +44,7 @@ def hand(pinch=1.0, at=(0.5, 0.5), size=0.3, curled=False, side="Right", aspect=
 
 
 def features(pinch=1.0, at=(0.5, 0.5), scale=0.3, curled=False, middle=1.0, middle_curled=False, in_view=True,
-             grip=None, straight=2, lean=0.0, fist=False):
+             grip=None, straight=2, lean=0.0, fist=False, depth=None, tips_apart=0.5):
     return Features(
         pinch=pinch,
         middle_pinch=middle,
@@ -60,6 +60,9 @@ def features(pinch=1.0, at=(0.5, 0.5), scale=0.3, curled=False, middle=1.0, midd
         index_curled=curled or fist,
         middle_curled=middle_curled or fist,
         fingers_in_view=in_view,
+        tips_apart=tips_apart,
+        pinch_3d=depth,
+        middle_pinch_3d=None if depth is None else middle,
     )
 
 

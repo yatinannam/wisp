@@ -41,6 +41,10 @@ class Features:
     index_curled: bool
     middle_curled: bool
     fingers_in_view: bool  # thumb, index and middle fingertips
+    tips_apart: float  # index tip to middle tip, in hand sizes
+    # The two gaps as the tracker guesses them in 3D. Noisy, but fingers cannot hide behind each other there.
+    pinch_3d: float | None = None
+    middle_pinch_3d: float | None = None
 
 
 def which_finger(index_gap, middle_gap):
@@ -72,6 +76,11 @@ def measure(hand, aspect, model=None):
         if by_distance < INDEX_ABOVE:
             # The middle finger is closer. That never happened in an index finger pinch while teaching.
             which = min(which, by_distance)
+    index_3d = middle_3d = None
+    if hand.world is not None:
+        thumb, index, middle, wrist, knuckle = hand.world[[THUMB_TIP, INDEX_TIP, MIDDLE_TIP, WRIST, MIDDLE_KNUCKLE]].tolist()
+        size = max(math.dist(wrist, knuckle), 1e-6)
+        index_3d, middle_3d = math.dist(thumb, index) / size, math.dist(thumb, middle) / size
     return Features(
         pinch=index_gap,
         middle_pinch=middle_gap,
@@ -87,4 +96,7 @@ def measure(hand, aspect, model=None):
         index_curled=reach[0] < CURLED_BELOW,
         middle_curled=reach[1] < CURLED_BELOW,
         fingers_in_view=bool(((tips > EDGE) & (tips < 1 - EDGE)).all()),
+        tips_apart=distance(INDEX_TIP, MIDDLE_TIP) / scale,
+        pinch_3d=index_3d,
+        middle_pinch_3d=middle_3d,
     )

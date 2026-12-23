@@ -13,6 +13,7 @@ Fixed so far:
 - The setup and lessons wait for a hand, name the next finger and show their results (D69).
 - One error no longer freezes the window, tracking or control, and the mouse button cannot stay down (D70).
 - Swipes: the hand coming back no longer switches desktops, and two missed kinds of wave count (D71).
+- Clicks and drags: the wrong clicks and two of the three wrong drags in the recording are gone, and three missed taps count (D72).
 
 ## 2026-12-23: The README was wrong about telemetry
 
