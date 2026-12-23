@@ -17,13 +17,13 @@ RARE_HOTKEY = "Ctrl+Alt+Shift+F23"
 
 @pytest.mark.parametrize(
     ("text", "modifiers", "key"),
-    [("Ctrl+Alt+H", 3, 0x48), ("ctrl + shift + f5", 6, 0x74), ("Win+Alt+9", 9, 0x39), ("Alt+F24", 1, 0x87)],
+    [("Ctrl+Alt+H", 3, 0x48), ("ctrl + shift + f5", 6, 0x74), ("Win+Alt+9", 9, 0x39), ("Alt+F24", 1, 0x87), ("F9", 0, 0x78)],
 )
 def test_hotkeys_are_understood(text, modifiers, key):
     assert parse_hotkey(text) == (modifiers, key)
 
 
-@pytest.mark.parametrize("text", ["", "H", "Ctrl", "Ctrl+", "Ctrl+Alt", "Hyper+H", "Ctrl+Alt+Escape", "Alt+F25", "Ctrl+\u00e4"])
+@pytest.mark.parametrize("text", ["", "H", "F25", "Ctrl", "Ctrl+", "Ctrl+Alt", "Hyper+H", "Ctrl+Alt+Escape", "Alt+F25", "Ctrl+\u00e4"])
 def test_hotkeys_that_cannot_work_are_refused(text):
     with pytest.raises(ValueError):
         parse_hotkey(text)

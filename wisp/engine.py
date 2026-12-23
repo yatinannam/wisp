@@ -55,6 +55,12 @@ class Engine:
         return controller.state if controller is not None and self._wanted else None
 
     @property
+    def error(self):
+        """Why control of the mouse stopped, or None."""
+        controller = self.controller
+        return controller.error if controller is not None and self._wanted else None
+
+    @property
     def look(self):
         """What the dot by the pointer shows, or None while off."""
         controller = self.controller

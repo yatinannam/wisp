@@ -1,3 +1,4 @@
+import json
 import subprocess
 import time
 from types import SimpleNamespace
@@ -6,16 +7,19 @@ import pytest
 
 from wisp import app as app_module
 from wisp import doctor
-from wisp.app import BLOCKED, App, own_command
+from wisp.app import BLOCKED, STOPPED, App, own_command
 from wisp.config import Settings, load, save, settings_path
 from wisp.gestures import State
+from wisp.recorder import LastSeconds, load as load_recording, recording_path
+from wisp.tracker import TrackResult
 
 
 class FakeEngine:
     def __init__(self):
         self.status, self.state, self.hint, self.problem, self.pipeline, self.model = "off", None, None, None, None, None
         self.mouse = SimpleNamespace(release_all=lambda: None)
-        self.controller = SimpleNamespace(toggle_pause=lambda: self.calls.append("pause"))
+        self.error = None
+        self.controller = SimpleNamespace(toggle_pause=lambda: self.calls.append("pause"), paused=True, recent=LastSeconds())
         self.applied, self.calls = None, []
 
     @property
@@ -192,11 +196,62 @@ def test_menu_commands_that_touch_the_window_wait_for_its_thread(app):
     assert app.window.calls == [("show", "Settings")]
 
 
+def test_the_first_entry_is_what_a_click_on_the_icon_does(app):
+    assert app._menu()[0][0] == "Open Wisp"
+    assert app._menu()[-1][0] == "Quit Wisp"
+
+
+def test_the_last_seconds_are_kept_only_when_asked(app):
+    from tests.hands import ASPECT, hand
+
+    app.settings = Settings(camera="Living room", speed=0.7)
+    app.engine.status = "on"
+    recent = app.engine.controller.recent
+    assert not app.that_was_wrong() and app.recordings() == (0, 0)
+    for i in range(900):  # 30 seconds
+        recent.add(TrackResult(i, i / 30, i / 30, (hand(),), ASPECT))
+        if i % 300 == 150:
+            recent.note(i / 30, "click")
+    assert app.recordings() == (0, 0)
+    entries(app)["That was wrong"]()
+    do_waiting(app)
+    assert app.recordings()[0] == 1 and "Saved" in app._look()[1]
+    file = next(recording_path("x").parent.glob("wrong-*.json"))
+    kept = load_recording(file)
+    assert 19.9 < kept[-1].captured_at - kept[0].captured_at < 20.1
+    data = json.loads(file.read_text("utf-8"))
+    assert [d["what"] for d in data["did"]] == ["click"] * 2 and data["settings"]["speed"] == 0.7
+    assert "Living room" not in file.read_text("utf-8")  # names of cameras are nobody's business
+    app.delete_recordings()
+    assert app.recordings() == (0, 0)
+
+
+def test_going_on_from_the_window_never_pauses(app):
+    app.go_on()
+    assert app.engine.calls == ["pause"]
+    app.engine.controller.paused = False
+    app.go_on()
+    assert app.engine.calls == ["pause"]
+
+
+def test_problems_show_in_the_icon(app, monkeypatch):
+    shown = []
+    monkeypatch.setattr(app.tray, "show", lambda picture, tip: shown.append(tip))
+    app.engine.status, app.engine.error = "on", "broken"
+    app._look_around(time.monotonic())
+    assert app.warning == STOPPED and STOPPED in shown[-1]
+    app.engine.status, app.engine.error, app.engine.problem = "off", None, "The camera is in use."
+    app._look_around(time.monotonic())
+    assert shown[-1].startswith("Wisp could not start") and "in use" in shown[-1]
+
+
 def test_what_the_dot_shows(app):
     app.engine.status, app.engine.state = "on", State.MOVE
     assert app._look() == (State.MOVE, None)
-    app._blocked = True
+    app._blocked_at = time.monotonic()
     assert app._look()[1] == BLOCKED
+    app._blocked_at -= 4  # it covers what is next to the pointer
+    assert app._look()[1] is None
     app.engine.hint = "Open your hand to pause"
     assert app._look()[1] == "Open your hand to pause"
     app.settings = Settings(show_dot=False)

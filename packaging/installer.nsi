@@ -127,6 +127,7 @@ Section "Uninstall"
   RMDir "$LOCALAPPDATA\Wisp"  ; only if it is empty
   RMDir /r "$TEMP\Wisp updates"  ; where version 0.2.0 kept them
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Wisp"  ; see wisp/startup.py
   ; Silent uninstalls keep the settings.
   MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Also delete your Wisp settings, what Wisp learned about your hand, and your recordings in $APPDATA\Wisp?" /SD IDNO IDNO keep
     RMDir /r "$APPDATA\Wisp"

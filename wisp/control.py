@@ -15,6 +15,7 @@ from wisp.gestures import Action, FOLLOWING, GestureMachine, Look, PINCHING, Sta
 from wisp.hand_wave import RETURN_S, WaveDetector
 from wisp.pause import FistHold
 from wisp.pointing import HOLD_S, FingerMover, PointingPose
+from wisp.recorder import LastSeconds
 from wisp.scroll import Scroller, Stroke
 
 GLIDE_STEPS = 3
@@ -125,6 +126,7 @@ class Controller:
         self._confirmed = None, -10.0  # the last click, for the dot, and when by the clock
         self._switched_to = None  # what the last wave did
         self._last_wave = None  # time, 1 for right or -1 for left. Outlives the hand that made it.
+        self.recent = LastSeconds()
         self._error = None
         self._errors_at = deque(maxlen=MOST_ERRORS)
         self._stopped = False
@@ -148,6 +150,11 @@ class Controller:
                 return State.MOVE if state is State.HOVER and self._moving else state  # only pointing does this
             states = [f.machine.state for f in self._followers]
             return max(states, key=READINESS.index, default=State.NO_HAND)
+
+    @property
+    def error(self):
+        """Why control stopped for good, or None."""
+        return self._error
 
     @property
     def look(self):
@@ -224,6 +231,8 @@ class Controller:
             self._last_result_at = time.monotonic()
             if self._error or self._stopped:
                 return
+            if seen is None:
+                self.recent.add(result)
             try:
                 self._handle(result.captured_at, measure_hands(result, self.model) if seen is None else seen)
             except Exception as error:
@@ -284,6 +293,7 @@ class Controller:
         self._mouse.switch_desktop(forward)
         self.last_action = "next desktop" if forward else "previous desktop"
         self._switched_to = self.last_action.capitalize()
+        self.recent.note(now, self.last_action)
 
     @property
     def _points(self):
@@ -395,6 +405,7 @@ class Controller:
             return
         self._glider.finish()  # buttons act where the pointer ends up, not on the way there
         for action in actions:
+            self.recent.note(now, action.value)
             if action is Action.LEFT_DOWN:
                 self._start_watchdog()
                 self._mouse.start_drag()

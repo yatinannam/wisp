@@ -7,25 +7,53 @@ import numpy as np
 import pytest
 
 from wisp import widgets as ui
+from wisp.app import STOPPED
 from wisp.camera import Frame
 from wisp.config import Settings
 from wisp.gestures import State
 from wisp.pictures import ICON_FILE
+from wisp.stats import low_light_warning
 from wisp.settings_window import GESTURES, PAGES, TURNED_OFF, SettingsWindow, status
 
 
+class FakeEngine(SimpleNamespace):
+    @property
+    def look(self):
+        return self.state
+
+
 class FakeApp:
+    version = "9.8.7"
+
     def __init__(self):
         self.settings = Settings()
         self.message = self.hotkey_problem = None
         self.lessons, self.toggled, self.closed = [], 0, 0
-        self.engine = SimpleNamespace(
+        self.went_on, self.kept, self.warning = 0, 2, None
+        self.windows = SimpleNamespace(can=False, on=False)
+        self.startup = SimpleNamespace(
+            is_possible=lambda: self.windows.can, is_on=lambda: self.windows.on,
+            turn=lambda on: setattr(self.windows, "on", on),
+        )  # fmt: skip
+        self.engine = FakeEngine(
             status="off", state=None, problem=None, ignored_side=None, pipeline=None
         )
         self.teaching = False
 
     def toggle(self):
         self.toggled += 1
+
+    def go_on(self):
+        self.went_on += 1
+
+    def that_was_wrong(self):
+        self.kept += 1
+
+    def recordings(self):
+        return self.kept, self.kept * 600_000
+
+    def delete_recordings(self):
+        self.kept = 0
 
     def cameras(self):
         return ["1080p FHD Camera", "Camera Share"]
@@ -54,6 +82,7 @@ def opened(shared):
     window, app = shared
     app.settings, app.message, app.hotkey_problem = Settings(), None, None
     app.toggled, app.closed, app.lessons, app.teaching = 0, 0, [], False
+    app.went_on, app.kept, app.warning = 0, 2, None
     app.engine.status, app.engine.state, app.engine.problem, app.engine.ignored_side = "off", None, None, None
     window._held = window._before_reset = None
     window.refresh()
@@ -93,7 +122,7 @@ def test_every_switch_changes_one_setting_and_back(opened):
 def test_every_number_changes_one_setting_within_sense(opened):
     window, app = opened
     steppers = list(every(window, ui.Stepper))
-    assert len(steppers) == 4
+    assert len(steppers) == 5
     for stepper in steppers:
         for button, end in ((stepper.less, stepper.stops[0]), (stepper.more, stepper.stops[-1])):
             for _ in stepper.stops:
@@ -145,7 +174,7 @@ def test_the_window_shows_saved_settings(opened):
     app.settings = Settings(speed=2.0, min_cutoff=0.25, waves=False, hand="left", camera="Camera Share", hotkey="Alt+F9")
     window.refresh()
     window.tick()
-    assert [s.label.cget("text") for s in every(window, ui.Stepper)] == ["200%", "200%", "100%", "0.5 s"]
+    assert [s.label.cget("text") for s in every(window, ui.Stepper)] == ["200%", "200%", "100%", "0.8 s", "0.5 s"]
     assert next(every(window, ui.Choice)).get() == "left"
     assert [s.get() for s in every(window, ui.Switch)] == [True, True, False, True, True, True]
     texts = [t.cget("text") for t in every(window, ui.Text)]
@@ -351,6 +380,75 @@ def test_the_camera_picture_opens_updates_and_closes(opened):
     window.update_camera()
     window.toggle_camera()
     assert not window.camera_is_shown
+
+
+def button(window, text):
+    return next(b for b in every(window, ui.Button) if b.cget("text") == text)
+
+
+def test_a_paused_wisp_can_go_on_from_the_window(opened):
+    window, app = opened
+    app.engine.status, app.engine.state = "on", State.HOVER
+    window.tick()
+    assert not window._go_on.winfo_manager()
+    app.engine.state = State.PAUSED
+    window.tick()
+    assert window._go_on.winfo_manager() and window._switch.cget("text") == "Turn off"
+    window._go_on.invoke()
+    assert app.went_on == 1 and app.toggled == 0
+    app.engine.state = State.HOVER
+    window.tick()
+    assert not window._go_on.winfo_manager()
+
+
+@pytest.mark.parametrize(
+    ("warning", "headline"),
+    [
+        (low_light_warning(12, 60), "The camera is slow"), (low_light_warning(0, 60), "No picture from the camera"),
+        ("Camera lost. Trying to reconnect.", "No picture from the camera"), (STOPPED, "Wisp needs a restart"),
+    ],
+)  # fmt: skip
+def test_the_window_never_says_all_is_well_when_it_is_not(opened, warning, headline):
+    window, app = opened
+    app.engine.status, app.engine.state, app.warning = "on", State.NO_HAND, warning
+    window.tick()
+    assert window._title.cget("text") == headline and window._detail.cget("text") == warning
+    assert window._switch.cget("text") == "Turn off"  # it is on
+    app.warning = None
+    window.tick()
+    assert window._title.cget("text") == "Wisp is on"
+
+
+def test_saved_positions_are_only_deleted_after_a_second_press(opened):
+    window, app = opened
+    button(window, "Keep").invoke()
+    window.refresh()
+    assert app.kept == 3
+    button(window, "Delete").invoke()
+    assert app.kept == 3
+    button(window, "Delete all").invoke()
+    assert app.kept == 0
+    assert button(window, "Delete").cget("state") == "disabled"
+
+
+def test_starting_with_windows():
+    app = FakeApp()
+    app.windows.can = True
+    window = SettingsWindow(app)
+    window.withdraw()
+    try:
+        row = next(r for r in every(window, ui.Row) if r.title.cget("text") == "Start with Windows")
+        next(every(row, ui.Switch)).toggle()
+        assert app.windows.on
+        next(every(row, ui.Switch)).toggle()
+        assert not app.windows.on
+    finally:
+        window.destroy()
+
+
+def test_the_version_is_shown(opened):
+    window, _ = opened
+    assert any("Wisp 9.8.7" in t.cget("text") for t in every(window._pages["Settings"], ui.Text))
 
 
 def test_all_gestures_are_explained():

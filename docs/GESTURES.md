@@ -198,6 +198,7 @@ The numbers were tuned on these same recordings, and neither contains a middle f
 | `waves` | on | Waving switches desktops |
 | `wave_left` | next | Set to "previous" to swap the directions |
 | `flick_distance`, `wave_distance`, `wave_ms` | 1.0, 1.15, 350 | How far the fingertips swing, or the whole hand travels, and how fast |
+| `tap_max_ms` | 800 | A pinch held longer does not click. Called "Time for a click" in the window |
 | `select_ms` | 400 | How soon after a tap the next pinch must close to select. 1 turns it off. |
 | `drag_hold_ms` | 500 | How long a middle finger pinch must be still before moving it drags. 1 makes it drag at once, without scrolling. |
 | `scroll_speed` | 1.0 | Overall scrolling speed |

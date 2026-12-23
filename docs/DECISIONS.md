@@ -747,3 +747,22 @@ All five drags in Yatin's recording began as a pinch just after a click, and the
 The dot now has a white shape for what would happen next, and a ring for 0.15 seconds after a click. A label names the desktop switch. The shapes are in [GESTURES.md](GESTURES.md).
 
 This explains mistakes, and does not prevent them: some of those drags began 0.07 seconds after the click, which is too soon to react to. A sound was considered and rejected, because it would be heard hundreds of times a day.
+
+## D76. The window tells the truth, and people can say "that was wrong"
+
+Date: 2026-12-23. Decided by: Claude, after a design review.
+
+| Before | Now |
+|---|---|
+| With an unplugged camera, a dark room or stopped control, Home said "Wisp is on. Hold up a hand" | Home and the tray icon show the problem |
+| A paused Wisp could only be turned off from the window | "Go on" is the main button |
+| Nobody could say which clicks were wrong, so tuning depended on guesses | "That was wrong", in the tray menu and on Home, saves the last 20 seconds of hand positions with what Wisp did |
+| Recordings stayed forever, with no way to delete them | Settings shows how many there are, and deletes them after a second press |
+| The time for a click was fixed at 0.8 seconds | "Time for a click", 0.5 to 1.3 seconds |
+| The label about administrator windows stayed on top of the work | It goes after 3 seconds |
+| The tray icon was faint on a light taskbar, 2.2 to 1 | Darker colours there |
+| No starting with Windows, no version, no F-key alone as the hotkey | Added. Starting with Windows is off until someone turns it on |
+
+"That was wrong" keeps the last 20 seconds in memory while Wisp is on, and writes them only when asked. The file has hand positions, what Wisp did, and the settings without the camera's name and the hotkey. It is never sent. A list of recent actions with a button for each was considered and left out: twenty seconds hold them all.
+
+Left for later: lessons drawn in the style of the window, screen reader support (tkinter offers none), and undoing a single setting.

@@ -13,7 +13,7 @@ from wisp.gestures import State
 
 TESTED_HERE = {
     "hand", "speed", "min_cutoff", "scroll_speed", "scroll_natural", "waves", "wave_left", "pause", "drag_hold_ms",
-    "pointer", "finger_speed",
+    "pointer", "finger_speed", "tap_max_ms",
 }  # fmt: skip
 TESTED_IN_TEST_APP_AND_ENGINE = {"camera", "start_on", "show_dot", "hotkey", "updates"}
 
@@ -207,6 +207,15 @@ def test_turning_the_fist_off_while_paused_does_not_trap_anyone():
     assert hold_a_fist(play)
     change(play, pause=False)
     assert not play.controller.paused
+
+
+def test_time_for_a_click():
+    play = Play().hold(0.5)
+    play.hold(1.0, pinch=0.1).hold(0.4)
+    assert "click" not in play.mouse.events
+    change(play, tap_max_ms=1300)
+    play.hold(1.0, pinch=0.1).hold(0.4)
+    assert "click" in play.mouse.events
 
 
 def test_holding_before_dragging():

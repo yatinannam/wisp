@@ -40,18 +40,20 @@ Version 0.1.0 cannot update itself. Install a newer version once by hand, and Wi
 
 ## Gestures
 
-| Fingers | Gesture | Action |
-|---|---|---|
-| Thumb and index | Pinch and move | Move the pointer. Release to reposition your hand, like lifting a mouse |
-| | Tap | Click. Two taps double-click |
-| | Tap, then pinch again and move | Select text, or drag |
-| Thumb and middle | Pinch and move | Scroll. Release while moving to throw the page |
-| | Tap | Right-click |
-| | Pinch, hold still for 0.5 s, then move | Drag |
-| Open hand | Flick the wrist left or right | Next or previous virtual desktop |
-| Fist | Hold for 1 to 3 s, then open | Pause or resume |
+| | Fingers | Gesture | Action |
+|---|---|---|---|
+| <img src="docs/pictures/index-move.png" width="108" alt="Thumb and index finger pinched, moving"> | Thumb and index | Pinch and move | Move the pointer. Release to reposition your hand, like lifting a mouse |
+| <img src="docs/pictures/index-tap.png" width="108" alt="Thumb and index finger tapping"> | Thumb and index | Tap | Click. Two taps double-click |
+| <img src="docs/pictures/index-tap-and-move.png" width="108" alt="Thumb and index finger tapping, then moving"> | Thumb and index | Tap, then pinch again and move | Select text, or drag |
+| <img src="docs/pictures/middle-scroll.png" width="108" alt="Thumb and middle finger pinched, moving up and down"> | Thumb and middle | Pinch and move | Scroll. Release while moving to throw the page |
+| <img src="docs/pictures/middle-tap.png" width="108" alt="Thumb and middle finger tapping"> | Thumb and middle | Tap | Right-click |
+| <img src="docs/pictures/middle-hold-and-move.png" width="108" alt="Thumb and middle finger held, then moving"> | Thumb and middle | Pinch, hold still for 0.5 s, then move | Drag |
+| <img src="docs/pictures/open-wave.png" width="108" alt="An open hand waving"> | Open hand | Flick the wrist left or right | Next or previous virtual desktop |
+| <img src="docs/pictures/fist-hold.png" width="108" alt="A fist"> | Fist | Hold for 1 to 3 s, then open | Pause or resume |
 
-**Ctrl+Alt+H** turns Wisp and the camera on and off from anywhere. The dot next to the pointer changes shape with what your hand is doing: ready, moving, scrolling, dragging or paused.
+**Ctrl+Alt+H** turns Wisp and the camera on and off from anywhere. The dot next to the pointer changes shape with your hand. White shows what letting go or moving would do, colour shows what is happening. The Gestures page in the app lists every shape.
+
+<img src="docs/pictures/point-move.png" width="108" alt="A hand pointing with the index finger">
 
 You can also **point with your index finger**: choose "Your finger" under Settings, "Move the pointer with". The pointer then follows the finger, a pinch clicks, and a pinch that moves drags. This is new and still being tuned.
 
@@ -119,7 +121,12 @@ Wisp goes online for one thing, the update check. Every 6 hours Wisp asks this r
 | The camera does not start | Close other apps that use it. In Windows Settings, Privacy and security, Camera, allow desktop apps |
 | Shaky pointer, or the hand is lost | More light on the hand, and sit a little closer. Run the setup again |
 | Clicks with the wrong finger | Run **Teach Wisp your fingers** again, where you normally sit |
+| A click does not register | Let go sooner, or raise **Time for a click** in Settings. A click is a pinch shorter than 0.8 seconds that stays in place |
+| Text gets selected when you only want to move | After a click, wait half a second before you pinch to move |
+| Desktops switch by themselves | Bring your hand back slowly after a wave, run **Teach Wisp your waves**, or turn waving off in Settings |
+| Something else goes wrong | Choose **That was wrong** in the tray menu right away. It keeps your last 20 seconds of hand positions, never pictures, in `%APPDATA%\Wisp\recordings`. Nothing is sent. You can attach the file to an issue |
 | Nothing happens in one program | Windows blocks simulated input in programs that run as administrator |
+| A screen reader finds nothing in the window | Known, and not solved yet. The tray menu can be read |
 | Anything else | Run `%LOCALAPPDATA%\Programs\Wisp\wisp-console.exe --doctor` and add its output to an [issue](https://github.com/yatinannam/wisp/issues) |
 
 ## Development
@@ -130,7 +137,7 @@ Requires Windows 11 and [uv](https://docs.astral.sh/uv/).
 uv sync
 uv run python -m wisp             # the app
 uv run python -m wisp --debug     # camera window with the tracked hand and live numbers
-uv run pytest                     # about 725 tests, no camera needed
+uv run pytest                     # no camera needed
 ```
 
 | Command | Purpose |

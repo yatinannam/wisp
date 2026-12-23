@@ -58,13 +58,14 @@ kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
 
 
 def parse_hotkey(text):
-    """(modifiers, key) for text like "Ctrl+Alt+H". Raises ValueError if Windows could not use it."""
+    """(modifiers, key) for text like "Ctrl+Alt+H" or "F9". Raises ValueError if Windows could not use it."""
     *names, key = [part.strip().lower() for part in text.split("+")]
-    if not names or any(name not in MODIFIERS for name in names):
+    is_function_key = key[:1] == "f" and key[1:].isdigit() and 1 <= int(key[1:]) <= 24
+    if (not names and not is_function_key) or any(name not in MODIFIERS for name in names):
         raise ValueError(f'"{text}" needs Ctrl, Alt, Shift or Win and one more key, for example Ctrl+Alt+H.')
     if len(key) == 1 and key.isascii() and key.isalnum():
         code = ord(key.upper())
-    elif key[:1] == "f" and key[1:].isdigit() and 1 <= int(key[1:]) <= 24:
+    elif is_function_key:
         code = 0x6F + int(key[1:])
     else:
         raise ValueError(f'"{text}" must end with a letter, a digit or F1 to F24.')
@@ -207,6 +208,7 @@ class Tray:
                 user32.AppendMenuW(menu, SEPARATOR, 0, None)
             else:
                 user32.AppendMenuW(menu, CHECKED if entry[1] else 0, i, entry[0])
+        user32.SetMenuDefaultItem(menu, 1, 0)  # what a click on the icon does, in bold
         point = wintypes.POINT()
         user32.GetCursorPos(ctypes.byref(point))
         user32.SetForegroundWindow(window)  # otherwise the menu stays open when clicking elsewhere

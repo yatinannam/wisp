@@ -197,11 +197,11 @@ class Choice(ctk.CTkFrame):
     """A few answers side by side, one of them chosen."""
 
     def __init__(self, parent, options, command):
-        super().__init__(parent, fg_color=CONTROL, corner_radius=8)
+        super().__init__(parent, fg_color=CONTROL, corner_radius=10)
         self._value, self._enabled, self.buttons = None, True, {}
         for i, (label, value) in enumerate(options.items()):
-            button = Button(self, label, lambda value=value: command(value), "bare", width=0, corner_radius=7)
-            button.pack(side="left", padx=(2 if i == 0 else 0, 2), pady=2)
+            button = Button(self, label, lambda value=value: command(value), "bare", width=0, corner_radius=7, bg_color=CONTROL)
+            button.pack(side="left", padx=(4 if i == 0 else 0, 4), pady=4)
             self.buttons[value] = button
 
     def get(self):
